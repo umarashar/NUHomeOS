@@ -45,7 +45,12 @@ export function onSubmit(root, fn) {
 }
 // Radio buttons drawn as chips.
 export const choice = (name, options, on) => `<div class="chips">${options.map(([v, label]) =>
-  `<label class="chip radio"><input type="radio" name="${name}" value="${esc(v)}" ${v === on ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('')}</div>`;
+  `<label class="chip radio ${v === on ? 'on' : ''}"><input type="radio" name="${name}" value="${esc(v)}" ${v === on ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('')}</div>`;
+// Some screen browsers cannot style a chip from the box inside it, so the chip itself is marked.
+export function syncChips(root) {
+  for (const chip of root.querySelectorAll('.chip.radio')) chip.classList.toggle('on', chip.querySelector('input').checked);
+}
+globalThis.document?.addEventListener('change', (e) => { const chips = e.target.closest?.('.chips'); if (chips) syncChips(chips); });
 
 let toastTimer;
 export function toast(msg, undo) {

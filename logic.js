@@ -98,3 +98,41 @@ export function toCSV(entries, members) {
     [cell(e.date), cell(e.kind), cell(e.cat), cell(e.note), cell(name(e.by)), (e.sen / 100).toFixed(2), e.own ? 'yes' : 'no', e.hasReceipt ? 'yes' : 'no'].join(','));
   return [head, ...rows].join('\n');
 }
+
+// How far into night it is, from 0 (day) to 1 (night), in minutes after midnight in Malaysia.
+// The family screen dims through the evening and lightens again at dawn.
+export const DUSK = [18 * 60, 20 * 60];
+export const DAWN = [6 * 60 + 30, 7 * 60 + 30];
+export function nightLevel(min) {
+  if (min >= DUSK[1] || min < DAWN[0]) return 1;
+  if (min >= DUSK[0]) return (min - DUSK[0]) / (DUSK[1] - DUSK[0]);
+  if (min < DAWN[1]) return 1 - (min - DAWN[0]) / (DAWN[1] - DAWN[0]);
+  return 0;
+}
+export function minuteOfDay(date) {
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date).split(':').map(Number);
+  return h * 60 + m;
+}
+
+// The family calendar. Weekly events come round on the same weekday from their first day, yearly ones on the same date.
+export function eventOn(e, day) {
+  if (day === e.day) return true;
+  if (day < e.day) return false;
+  if (e.repeat === 'week') return weekday(day) === weekday(e.day);
+  // a 29 February date falls on the 28th in other years
+  if (e.repeat === 'year') return day.slice(5, 7) === e.day.slice(5, 7) && day === monthDue(day, Number(e.day.slice(8)));
+  return false;
+}
+export const eventsOn = (events, day) => events.filter((e) => eventOn(e, day))
+  .sort((a, b) => (a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title));
+
+// Every task that falls on a day, for the calendar.
+export function tasksOn(tasks, day) {
+  return tasks.filter((t) => {
+    if (t.repeat === 'none') return t.date === day;
+    if (day < dayOf(t.createdAt)) return false;
+    if (t.repeat === 'daily') return true;
+    if (t.repeat === 'weekly') return t.day === weekday(day);
+    return day === monthDue(day, t.day);
+  }).sort((a, b) => a.title.localeCompare(b.title));
+}

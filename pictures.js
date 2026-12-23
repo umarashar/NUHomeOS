@@ -97,3 +97,15 @@ const TASKS = [
   ['doctor|clinic|vaccine|klinik|dokter|doktor', '🩺'],
 ].map(([words, pic]) => ({ re: new RegExp(`(^|[^a-z])(${words})($|[^a-z])`, 'i'), pic }));
 export const taskPic = (title) => TASKS.find((x) => x.re.test(String(title)))?.pic || '📌';
+
+// Calendar pictures, chosen from the wording in any of the three languages.
+const EVENTS = [
+  [/birthday|hari jadi|ulang tahun|hari lahir/i, '🎂'],
+  [/dinner|lunch|breakfast|makan|buka puasa|iftar/i, '🍽️'],
+  [/appointment|doctor|clinic|hospital|dentist|temu ?janji|janji temu|doktor|dokter|klinik/i, '🏥'],
+  [/working late|overtime|work|meeting|balik lewat|lembur|kerja|mesyuarat|rapat/i, '💼'],
+  [/travel|flight|trip|holiday|melancong|bercuti|bepergian|liburan|balik kampung/i, '✈️'],
+  [/school|class|sekolah|kelas|tadika/i, '🏫'],
+  [/party|kenduri|majlis|wedding|kahwin|hajatan|acara|raya/i, '🎉'],
+];
+export const eventPic = (title) => EVENTS.find(([words]) => words.test(title))?.[1] || '📅';

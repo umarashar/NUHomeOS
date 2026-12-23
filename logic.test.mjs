@@ -146,3 +146,38 @@ test('usuals, thank-yous, stars and rewards', async () => {
   assert.deepEqual([p.stars, p.balance, p.level, p.step], [11, 6, 2, 1]);
   assert.deepEqual(p.badges, ['badgeFirst', 'badgeHands']);
 });
+
+test('the family screen darkens through the evening and lightens at dawn', async () => {
+  const { nightLevel, minuteOfDay } = await import('./logic.js');
+  const at = (h, m = 0) => nightLevel(h * 60 + m);
+  assert.equal(at(12), 0);
+  assert.equal(at(18), 0);
+  assert.equal(at(19), 0.5);
+  assert.equal(at(20), 1);
+  assert.equal(at(2), 1);
+  assert.equal(at(7), 0.5);
+  assert.equal(at(7, 30), 0);
+  assert.equal(minuteOfDay(new Date('2026-12-23T11:15:00Z')), 19 * 60 + 15); // 7:15 pm in Malaysia
+});
+
+test('calendar: events repeat weekly or yearly, and tasks land on their days', async () => {
+  const { eventOn, eventsOn, tasksOn } = await import('./logic.js');
+  const e = (day, repeat, title = 'x', time = '') => ({ day, repeat, title, time });
+  assert.equal(eventOn(e('2026-12-24', 'none'), '2026-12-24'), true);
+  assert.equal(eventOn(e('2026-12-24', 'none'), '2026-12-31'), false);
+  assert.equal(eventOn(e('2026-12-24', 'week'), '2026-12-31'), true);
+  assert.equal(eventOn(e('2026-12-24', 'week'), '2026-12-17'), false);
+  assert.equal(eventOn(e('2026-12-24', 'year'), '2027-12-24'), true);
+  assert.equal(eventOn(e('2028-02-29', 'year'), '2029-02-28'), true);
+  assert.deepEqual(eventsOn([e('2026-12-24', 'none', 'b', '19:00'), e('2026-12-24', 'none', 'a')], '2026-12-24').map((x) => x.title), ['a', 'b']);
+  const made = Date.parse('2026-12-01T02:00:00Z');
+  const tasks = [
+    { title: 'once', repeat: 'none', date: '2026-12-24', createdAt: made },
+    { title: 'daily', repeat: 'daily', createdAt: made },
+    { title: 'thu', repeat: 'weekly', day: 4, createdAt: made },
+    { title: 'end', repeat: 'monthly', day: 31, createdAt: made },
+  ];
+  assert.deepEqual(tasksOn(tasks, '2026-12-24').map((x) => x.title), ['daily', 'once', 'thu']);
+  assert.deepEqual(tasksOn(tasks, '2027-02-28').map((x) => x.title), ['daily', 'end']);
+  assert.deepEqual(tasksOn(tasks, '2026-11-26'), []);
+});

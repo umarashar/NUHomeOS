@@ -185,10 +185,57 @@ test('family screen: ticks and adds, but no money and nothing to manage', async 
   await assertSucceeds(s.a.setDone(by('once'), true));
   await assertSucceeds(s.a.addItem({ name: 'Milk', cat: 'groceries' }));
   await assertSucceeds(s.a.addNote('from the kitchen'));
-  await assertFails(s.a.addTask({ title: 'x', who: '', repeat: 'daily' }));
+  await assertSucceeds(s.a.addTask({ title: 'from the screen', who: DAD, repeat: 'daily' }));
   await assertFails(s.a.removeTask(by('dads')));
   await assertFails(read(s, 'cash/box'));
   await assertFails(s.a.addExpense({ sen: 100, cat: 'other', note: '', date: TODAY }));
+});
+
+test('a child\'s task can be ticked by the helper', async () => {
+  const d = as(DAD), h = as(HELPER);
+  await assertSucceeds(d.a.addTask({ title: 'toys', who: 'kid:abc', repeat: 'daily' }));
+  await assertSucceeds(d.a.addTask({ title: 'shoes', who: 'kid:abc', repeat: 'none', date: TODAY }));
+  const all = await d.store.all('tasks');
+  await assertSucceeds(h.a.setDone(all.find((x) => x.title === 'toys'), true));
+  await assertSucceeds(h.a.setDone(all.find((x) => x.title === 'shoes'), true));
+});
+
+test('shopping: someone can be asked to buy an item', async () => {
+  const d = as(DAD), h = as(HELPER), s = as(SCREEN);
+  await assertSucceeds(d.a.addItem({ name: 'Bread', cat: 'groceries' }));
+  const get = async () => (await d.store.all('shopping'))[0];
+  await assertSucceeds(d.a.assignItems([await get()], HELPER));
+  await assertSucceeds(h.a.setBought(await get(), true));
+  await assertSucceeds(s.a.addAgain(await get()));
+  await assertSucceeds(s.a.assignItems([await get()], DAD));
+  await assertFails(d.a.assignItems([await get()], 'x'.repeat(101)));
+});
+
+test('calendar: anyone at home can add, only parents or the adder can change', async () => {
+  const d = as(DAD), h = as(HELPER), s = as(SCREEN);
+  const dinner = { title: 'Dinner', day: TODAY, time: '19:00', who: [], repeat: 'none' };
+  await assertSucceeds(d.a.addEvent(dinner));
+  await assertSucceeds(h.a.addEvent({ ...dinner, title: 'Day off', time: '' }));
+  await assertSucceeds(s.a.addEvent({ ...dinner, title: 'Party', who: ['kid:abc'], repeat: 'year' }));
+  const by = async (title) => (await d.store.all('events')).find((x) => x.title === title);
+  await assertFails(h.a.removeEvent(await by('Dinner')));
+  await assertFails(s.a.editEvent(await by('Dinner'), { ...dinner, time: '20:00' }));
+  await assertSucceeds(d.a.editEvent(await by('Day off'), { ...dinner, title: 'Day off' }));
+  await assertSucceeds(h.a.removeEvent(await by('Day off')));
+  await assertFails(d.a.addEvent({ ...dinner, time: 'soon' }));
+  await assertFails(d.a.addEvent({ ...dinner, repeat: 'daily' }));
+});
+
+test('notifications: anyone at home can leave one, only the reader sees it', async () => {
+  const d = as(DAD), h = as(HELPER), s = as(SCREEN);
+  const note = { to: HELPER, title: '✅ NUHomeOS', body: 'New task for you: x' };
+  await assertSucceeds(d.a.keepNotices([note]));
+  await assertSucceeds(s.a.keepNotices([note]));
+  const mine = await h.store.recent(`inbox/${HELPER}/items`, 10);
+  await assertSucceeds(h.a.seenNotices(mine));
+  await assertFails(d.store.recent(`inbox/${HELPER}/items`, 10));
+  await assertFails(h.a.keepNotices([{ ...note, to: HELPER }])); // not to yourself
+  await assertFails(d.a.keepNotices([{ ...note, body: 'x'.repeat(501) }]));
 });
 
 test('monthly tasks', async () => {

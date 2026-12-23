@@ -30,7 +30,7 @@ export function createActions(store, ctx) {
     saveMember: (email, m) => logged(['person_save', m.name], set('members', email, { name: m.name, role: m.role, lang: m.lang, money: !!m.money, active: m.active !== false })),
     setLang: (lang) => run(upd('members', me(), { lang })),
 
-    addTask: (t) => logged(['task_add', t.title], set('tasks', store.newId('tasks'), {
+    addTask: (t) => logged(['task_add', t.title], set('tasks', t.id || store.newId('tasks'), {
       title: t.title, who: t.who || '', repeat: t.repeat,
       day: t.repeat === 'weekly' || t.repeat === 'monthly' ? t.day : null, date: t.repeat === 'none' ? t.date : null,
       doneAt: null, doneBy: null, live: true, createdBy: me(), createdAt: store.now(),
@@ -43,13 +43,15 @@ export function createActions(store, ctx) {
       return logged(line, done ? set('done', id, { task: task.id, date: ctx().today, by: me(), at: store.now() }) : del('done', id));
     },
 
-    addItem: (i) => logged(['item_add', i.name], set('shopping', store.newId('shopping'), {
+    addItem: (i) => logged(['item_add', i.name], set('shopping', i.id || store.newId('shopping'), {
       name: i.name, qty: i.qty || '', cat: i.cat, status: 'need', staple: !!i.staple,
       gone: false, live: true, addedBy: me(), boughtBy: null, at: store.now(),
     })),
     setBought: (item, bought) => logged([bought ? 'item_bought' : 'item_unbought', item.name], upd('shopping', item.id, { status: bought ? 'bought' : 'need', boughtBy: bought ? me() : null })),
-    addAgain: (item, qty) => logged(['item_again', item.name], upd('shopping', item.id, { qty: qty || item.qty, status: 'need', gone: false, live: true, boughtBy: null, at: store.now() })),
-    editItem: (item, v) => logged(['item_edit', v.name], upd('shopping', item.id, { name: v.name, qty: v.qty, cat: v.cat, staple: !!v.staple, live: !item.gone || !!v.staple })),
+    addAgain: (item, qty) => logged(['item_again', item.name], upd('shopping', item.id, { qty: qty || item.qty, status: 'need', gone: false, live: true, boughtBy: null, at: store.now(), ...(item.who ? { who: '' } : {}) })),
+    editItem: (item, v) => logged(['item_edit', v.name], upd('shopping', item.id, { name: v.name, qty: v.qty, cat: v.cat, staple: !!v.staple, live: !item.gone || !!v.staple, ...(v.who || item.who ? { who: v.who || '' } : {}) })),
+    // who has been asked to buy these
+    assignItems: (items, who) => Promise.all(items.map((i) => logged(['item_assign', i.name], upd('shopping', i.id, { who })))),
     removeItem: (item) => logged(['item_remove', item.name], upd('shopping', item.id, { gone: true, staple: false, live: false })),
     restoreItem: (item) => logged(['item_restore', item.name], upd('shopping', item.id, { gone: false, staple: !!item.staple, live: true })),
     // one write each: a single large batch can exceed the security rules' lookup limit
@@ -75,6 +77,20 @@ export function createActions(store, ctx) {
     redeem: (kid, reward) => logged(['reward', kid.name + ' · ' + reward.name],
       set('redemptions', store.newId('redemptions'), { kid: kid.id, reward: reward.name, cost: reward.cost, by: me(), at: store.now() }),
       merge('kidStats', kid.id, { spent: store.inc(reward.cost) })),
+
+    addEvent: (e) => logged(['event_add', e.title], set('events', e.id || store.newId('events'), {
+      title: e.title, day: e.day, time: e.time || '', who: e.who || [], repeat: e.repeat || 'none', live: true, addedBy: me(), at: store.now(),
+    })),
+    editEvent: (ev, v) => logged(['event_edit', v.title], upd('events', ev.id, { title: v.title, day: v.day, time: v.time, who: v.who, repeat: v.repeat })),
+    removeEvent: (ev) => logged(['event_remove', ev.title], upd('events', ev.id, { live: false })),
+    restoreEvent: (ev) => logged(['event_add', ev.title], upd('events', ev.id, { live: true })),
+
+    // each person's own record of what they were told
+    keepNotices: (list) => Promise.all(list.map((m) => run(set(`inbox/${m.to}/items`, store.newId(`inbox/${m.to}/items`),
+      { from: me(), title: m.title, body: m.body, at: store.now(), seen: false })))),
+    seenNotices: (items) => Promise.all(items.map((x) => run(upd(`inbox/${me()}/items`, x.id, { seen: true })))),
+
+    notePassword: (name) => run(...logLine(['password', name])), // never the password itself
 
     addNote: (text) => logged(['note_add', text], set('notes', store.newId('notes'), { text, by: me(), at: store.now(), live: true })),
     hideNote: (note) => logged(['note_remove', note.text], upd('notes', note.id, { live: false })),

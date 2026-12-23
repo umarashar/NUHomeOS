@@ -15,6 +15,9 @@ service cloud.firestore {
     function isScreen() { return isMember() && member().role == 'screen'; }
     function canMoney() { return isMember() && (member().role == 'admin' || (member().role != 'screen' && member().money == true)); }
     function isOwner() { return isMember() && exists(/databases/$(database)/documents/owners/$(me())); }
+    // a task for a child (who has no login) can be ticked by any grown-up in the house
+    function forChild(who) { return who is string && who.matches('^kid:.+'); }
+    function mayTick(who) { return who in ['', me()] || forChild(who); }
     function isDay(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
 
     function exactly(list) {
@@ -57,9 +60,43 @@ service cloud.firestore {
         && request.resource.data.sen is int;
     }
 
+    // the family calendar: anyone in the house can add, including at the family screen
+    function goodEvent(d) {
+      return exactly(['title', 'day', 'time', 'who', 'repeat', 'live', 'addedBy', 'at'])
+        && filled(d.title, 80) && isDay(d.day)
+        && d.time is string && (d.time == '' || d.time.matches('^[0-2][0-9]:[0-5][0-9]$'))
+        && d.who is list && d.who.size() <= 14
+        && d.repeat in ['none', 'week', 'year']
+        && d.live is bool;
+    }
+    match /events/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && goodEvent(request.resource.data)
+        && request.resource.data.live == true
+        && request.resource.data.addedBy == me()
+        && request.resource.data.at == request.time;
+      // parents, or whoever added it
+      allow update: if isMember() && (isParent() || resource.data.addedBy == me())
+        && goodEvent(request.resource.data)
+        && changed().hasOnly(['title', 'day', 'time', 'who', 'repeat', 'live']);
+    }
+
+    // Each person's own list of notifications. Others can only drop a message in; only the reader sees it.
+    match /inbox/{email}/items/{id} {
+      allow read, delete: if isMember() && email == me();
+      allow create: if isMember() && email != me()
+        && exactly(['from', 'title', 'body', 'at', 'seen'])
+        && request.resource.data.from == me()
+        && text(request.resource.data.title, 80) && filled(request.resource.data.body, 500)
+        && request.resource.data.at == request.time
+        && request.resource.data.seen == false;
+      allow update: if isMember() && email == me() && changed().hasOnly(['seen']) && request.resource.data.seen == true;
+    }
+
     match /tasks/{id} {
       allow read: if isMember();
-      allow create: if isParent()
+      // parents, and anyone standing at the family screen
+      allow create: if (isParent() || isScreen())
         && exactly(['title', 'who', 'repeat', 'day', 'date', 'doneAt', 'doneBy', 'live', 'createdBy', 'createdAt'])
         && filled(request.resource.data.title, 120)
         && text(request.resource.data.who, 100)
@@ -73,7 +110,7 @@ service cloud.firestore {
       allow update: if isParent() && changed().hasOnly(['live']) && request.resource.data.live == false;
       // ticking a one-off or monthly task
       allow update: if isMember() && resource.data.repeat in ['none', 'monthly'] && changed().hasOnly(['doneAt', 'doneBy'])
-        && (isParent() || isScreen() || resource.data.who in ['', me()])
+        && (isParent() || isScreen() || resource.data.who in ['', me()] || forChild(resource.data.who))
         && ((request.resource.data.doneAt == request.time && request.resource.data.doneBy == me())
           || (request.resource.data.doneAt == null && request.resource.data.doneBy == null
               && (isParent() || resource.data.doneBy == me())));
@@ -86,12 +123,14 @@ service cloud.firestore {
         && request.resource.data.by == me()
         && request.resource.data.at == request.time
         && id == request.resource.data.task + '_' + request.resource.data.date
-        && (isParent() || isScreen() || get(/databases/$(database)/documents/tasks/$(request.resource.data.task)).data.who in ['', me()]);
+        && (isParent() || isScreen() || mayTick(get(/databases/$(database)/documents/tasks/$(request.resource.data.task)).data.who));
       allow delete: if isMember() && (isParent() || resource.data.by == me());
     }
 
     function goodItem(d) {
-      return exactly(['name', 'qty', 'cat', 'status', 'staple', 'gone', 'live', 'addedBy', 'boughtBy', 'at'])
+      let base = ['name', 'qty', 'cat', 'status', 'staple', 'gone', 'live', 'addedBy', 'boughtBy', 'at'];
+      return d.keys().hasAll(base) && d.keys().hasOnly(base.concat(['who']))
+        && (!('who' in d) || text(d.who, 100))
         && filled(d.name, 80) && text(d.qty, 40)
         && d.cat in ['groceries', 'cleaning', 'toiletries', 'baby', 'household']
         && d.status in ['need', 'bought']
