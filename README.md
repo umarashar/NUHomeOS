@@ -1,4 +1,4 @@
-# Home OS (phone app)
+# NUHomeOS (phone app and family screen)
 
 Tasks and family notes, a shared shopping list, and petty cash for your household. It installs on iPhone from Safari.
 
@@ -67,7 +67,7 @@ The security rules have **not yet been run against Google's test server** (it co
          - uses: actions/setup-node@v4
            with: { node-version: 22 }
          - uses: actions/setup-java@v4
-           with: { distribution: temurin, java-version: 21 }
+           with: { distribution: temurin, java-version: 25 }
          - run: npm install --no-audit --no-fund
          - run: npm test
          - run: npm run test:rules
@@ -76,19 +76,67 @@ The security rules have **not yet been run against Google's test server** (it co
 
 Then, on your own phones: record a test top-up, have your helper tap **Received**, record a test spend with a photo, and check all three phones show the same balance.
 
+## Everyday shortcuts
+
+- **＋ button:** buy something, spent money, a task, or a note.
+- **Usuals:** tap a picture to put it on the list, tap again to take it off. The app picks the aisle from the name.
+- **Start shopping:** big rows and the screen stays on. Bought things drop to the bottom.
+- **Record spending:** snap the receipt first, then type the amount.
+- **Every month** tasks for bills (TNB, water, internet, air-con). The next date shows under "Coming up".
+- **Low cash alert:** shows below RM 50 to begin with. Change it on the Money tab (0 switches it off).
+- **The house** lights a window for each task finished today. Tap ♡ on a finished task to thank whoever did it.
+- **Dinner wheel:** add family favourites and spin.
+- **Star missions:** parents add the children's names, missions and rewards. Children play on a grown-up's phone or the family screen; press and hold to close. A parent hands over each reward.
+
+## Family screen (LG Swing)
+
+The screen gets its own account. It shows tasks, shopping, notes and missions, and never money.
+
+1. Firebase → Authentication → Users → **Add user**, for example `yourname+screen@gmail.com`, with its own password.
+2. In the app: your initial → **Add person** → the same email, a name such as Kitchen screen, role **Family screen**.
+3. On the LG Swing, open the web browser, go to your app's link and sign in with that account.
+
+Anyone in the house can tick things on it, including stars. Parents approve at the reward step, and can untick a star.
+
+## Notifications (free Cloudflare account)
+
+An iPhone app on GitHub cannot send notifications by itself. A small "sender" on Cloudflare does it. It needs the activity log switched on first (see below), because only the owner may set the sender address.
+
+1. Create a free account at [dash.cloudflare.com](https://dash.cloudflare.com).
+2. **Workers & Pages → Create application** → the **Hello World** template → name it `nuhomeos` → **Deploy**.
+3. **Edit code**, delete everything, paste everything from `notifications-worker.js`, **Deploy**.
+4. **Storage & Databases → KV** (page title "Workers KV") → **Create instance**, name it `nuhomeos` → **Create**.
+5. Back in your Worker: **Bindings → Add binding → KV namespace**. Variable name `KV` (capitals), choose `nuhomeos`, save.
+6. Optional 8 am reminder: Worker → **Settings → Triggers → Cron Triggers** → add `0 0 * * *`.
+7. Copy the Worker's address (ends in `.workers.dev`). In the app: your initial → **Notifications** → paste it → **Save**.
+8. On each iPhone, open NUHomeOS from its Home Screen icon: your initial → **Turn on notifications** → Allow. Then **Send me a test**.
+
+Needs iOS 16.4 or newer. Messages go to the other people, not to whoever did the action. If you change the sender's code or project name, edit the three lines at the top of `notifications-worker.js`.
+
+## Updating from an earlier version
+
+1. Firebase → Firestore Database → **Rules**: replace with the new `firestore.rules` and **Publish**. Do this first.
+2. Upload the new files to GitHub (your `config.js` stays as it is) and wait for the green tick under **Actions**.
+3. Close the app fully on each phone and open it again, twice.
+
 ## Who can do what
 
-| | Admin | Adult | Helper |
-|---|---|---|---|
-| Add and delete tasks | yes | yes | no |
-| Tick tasks | any | any | own and "Anyone" |
-| Shopping list and notes | yes | yes | yes |
-| See and record petty cash | yes | if allowed | if allowed |
-| Count cash | yes | no | yes |
-| Top up, cancel a record, pay back, adjust | yes | no | no |
-| Edit or delete a money record | no | no | no |
+| | Admin | Adult | Helper | Family screen |
+|---|---|---|---|---|
+| Add and delete tasks | yes | yes | no | no |
+| Tick tasks | any | any | own and "Anyone" | any |
+| Shopping list and notes | yes | yes | yes | yes |
+| Set up missions, give rewards | yes | yes | no | no |
+| See and record petty cash | yes | if allowed | if allowed | never |
+| Count cash | yes | no | yes | no |
+| Top up, cancel a record, pay back, adjust | yes | no | no | no |
+| Edit or delete a money record | no | no | no | no |
 
 A wrong money record is cancelled (both stay in the history) and entered again. A record already paid back cannot be cancelled; fix any difference with a cash count.
+
+## Activity log (owner only)
+
+Shows who did what and when, from the day it is switched on. To switch it on, publish the latest `firestore.rules`, then in Firestore start a collection `owners` with a document whose ID is your email (any field, for example `log` = true). Open the app again, tap your initial, then **Activity log**. It records actions taken in the app.
 
 ## Good to know
 
@@ -96,4 +144,4 @@ A wrong money record is cancelled (both stay in the history) and entered again. 
 - **Free limits:** 1 GB of data, 50,000 reads and 20,000 writes a day, per project. Three people should use a small part of this. Receipt photos are shrunk and kept in the database (room for a few thousand).
 - **Backups:** the free plan does not back up for you. Now and then, use **Money → Export records**.
 - **Lost phone:** open your initial → the person → untick **Can use the app**.
-- **Not in this version:** the LG Swing screen, children's missions, phone notifications, and editing a task (delete it and add it again).
+- **Not in this version:** editing a task (delete it and add it again).

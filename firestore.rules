@@ -11,7 +11,11 @@ service cloud.firestore {
     }
     function isAdmin() { return isMember() && member().role == 'admin'; }
     function isParent() { return isMember() && member().role in ['admin', 'adult']; }
-    function canMoney() { return isMember() && (member().role == 'admin' || member().money == true); }
+    // the shared family screen: it can tick things off, but never see money or manage anything
+    function isScreen() { return isMember() && member().role == 'screen'; }
+    function canMoney() { return isMember() && (member().role == 'admin' || (member().role != 'screen' && member().money == true)); }
+    function isOwner() { return isMember() && exists(/databases/$(database)/documents/owners/$(me())); }
+    function isDay(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
 
     function exactly(list) {
       return request.resource.data.keys().hasOnly(list) && request.resource.data.keys().hasAll(list);
@@ -26,7 +30,8 @@ service cloud.firestore {
       allow create, update: if isAdmin()
         && exactly(['name', 'role', 'lang', 'money', 'active'])
         && filled(request.resource.data.name, 40)
-        && request.resource.data.role in ['admin', 'adult', 'helper']
+        && request.resource.data.role in ['admin', 'adult', 'helper', 'screen']
+        && (request.resource.data.role != 'screen' || request.resource.data.money == false)
         && request.resource.data.lang in ['en', 'ms', 'id']
         && request.resource.data.money is bool
         && request.resource.data.active is bool
@@ -37,21 +42,38 @@ service cloud.firestore {
         && request.resource.data.lang in ['en', 'ms', 'id'];
     }
 
+    // The activity log. Only accounts listed in `owners` can read it, and that list
+    // can only be edited by hand in the Firebase console.
+    match /owners/{email} {
+      allow get: if signedIn() && email == me();
+    }
+    match /log/{id} {
+      allow read: if isOwner();
+      allow create: if isMember() && exactly(['by', 'at', 'type', 'text', 'sen'])
+        && request.resource.data.by == me()
+        && request.resource.data.at == request.time
+        && filled(request.resource.data.type, 30)
+        && text(request.resource.data.text, 300)
+        && request.resource.data.sen is int;
+    }
+
     match /tasks/{id} {
       allow read: if isMember();
       allow create: if isParent()
         && exactly(['title', 'who', 'repeat', 'day', 'date', 'doneAt', 'doneBy', 'live', 'createdBy', 'createdAt'])
         && filled(request.resource.data.title, 120)
         && text(request.resource.data.who, 100)
-        && request.resource.data.repeat in ['none', 'daily', 'weekly']
+        && request.resource.data.repeat in ['none', 'daily', 'weekly', 'monthly']
+        && (request.resource.data.repeat != 'monthly'
+            || (request.resource.data.day is int && request.resource.data.day >= 1 && request.resource.data.day <= 31))
         && request.resource.data.doneAt == null && request.resource.data.doneBy == null
         && request.resource.data.live == true
         && request.resource.data.createdBy == me()
         && request.resource.data.createdAt == request.time;
       allow update: if isParent() && changed().hasOnly(['live']) && request.resource.data.live == false;
-      // ticking a one-off task
-      allow update: if isMember() && resource.data.repeat == 'none' && changed().hasOnly(['doneAt', 'doneBy'])
-        && (isParent() || resource.data.who in ['', me()])
+      // ticking a one-off or monthly task
+      allow update: if isMember() && resource.data.repeat in ['none', 'monthly'] && changed().hasOnly(['doneAt', 'doneBy'])
+        && (isParent() || isScreen() || resource.data.who in ['', me()])
         && ((request.resource.data.doneAt == request.time && request.resource.data.doneBy == me())
           || (request.resource.data.doneAt == null && request.resource.data.doneBy == null
               && (isParent() || resource.data.doneBy == me())));
@@ -64,7 +86,7 @@ service cloud.firestore {
         && request.resource.data.by == me()
         && request.resource.data.at == request.time
         && id == request.resource.data.task + '_' + request.resource.data.date
-        && (isParent() || get(/databases/$(database)/documents/tasks/$(request.resource.data.task)).data.who in ['', me()]);
+        && (isParent() || isScreen() || get(/databases/$(database)/documents/tasks/$(request.resource.data.task)).data.who in ['', me()]);
       allow delete: if isMember() && (isParent() || resource.data.by == me());
     }
 
@@ -96,6 +118,76 @@ service cloud.firestore {
         && request.resource.data.live == true;
       allow update: if isMember() && changed().hasOnly(['live']) && request.resource.data.live == false
         && (isParent() || resource.data.by == me());
+    }
+
+    // ---------- household settings, one document each ----------
+    match /settings/{id} {
+      allow read: if isMember();
+      allow create, update: if (id == 'home' && lowCash()) || (id == 'dinner' && dinners())
+        || (id == 'kids' && kidsSetup()) || (id == 'push' && sender());
+    }
+    function lowCash() {
+      return isAdmin() && exactly(['lowSen']) && request.resource.data.lowSen is int
+        && request.resource.data.lowSen >= 0 && request.resource.data.lowSen <= 100000000;
+    }
+    function dinners() {
+      return isMember() && exactly(['list']) && request.resource.data.list is list && request.resource.data.list.size() <= 24;
+    }
+    function kidsSetup() {
+      let d = request.resource.data;
+      return isParent() && exactly(['kids', 'missions', 'rewards'])
+        && d.kids is list && d.kids.size() <= 6
+        && d.missions is list && d.missions.size() <= 12
+        && d.rewards is list && d.rewards.size() <= 12;
+    }
+    // Where notifications are sent. Only the owner may set it, and only to a Cloudflare Worker.
+    function sender() {
+      return isOwner() && exactly(['url']) && request.resource.data.url is string
+        && request.resource.data.url.matches('^https://[a-z0-9-]+[.][a-z0-9-]+[.]workers[.]dev$');
+    }
+
+    // ---------- thank-yous: seen only by the two people involved ----------
+    match /thanks/{id} {
+      allow read: if isMember() && (resource.data.to == me() || resource.data.by == me());
+      allow create: if isMember() && exactly(['to', 'by', 'text', 'date', 'at', 'seen'])
+        && request.resource.data.by == me()
+        && request.resource.data.to != me()
+        && exists(/databases/$(database)/documents/members/$(request.resource.data.to))
+        && filled(request.resource.data.text, 120)
+        && isDay(request.resource.data.date)
+        && request.resource.data.at == request.time
+        && request.resource.data.seen == false;
+      allow update: if isMember() && resource.data.to == me() && changed().hasOnly(['seen']) && request.resource.data.seen == true;
+    }
+
+    // ---------- children's star missions (the children have no login) ----------
+    // one star per child, per mission, per day
+    match /stars/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && exactly(['kid', 'mission', 'date', 'by', 'at'])
+        && filled(request.resource.data.kid, 40) && filled(request.resource.data.mission, 40)
+        && isDay(request.resource.data.date)
+        && id == request.resource.data.kid + '__' + request.resource.data.mission + '__' + request.resource.data.date
+        && request.resource.data.by == me()
+        && request.resource.data.at == request.time;
+      allow delete: if isMember() && (isParent() || resource.data.by == me());
+    }
+    // running totals. Anyone but a parent can only move them one star at a time.
+    match /kidStats/{kid} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.keys().hasOnly(['stars', 'spent'])
+        && (isParent() || (request.resource.data.keys().hasOnly(['stars']) && request.resource.data.stars == 1));
+      allow update: if isMember() && request.resource.data.keys().hasOnly(['stars', 'spent'])
+        && (isParent() || (changed().hasOnly(['stars']) && (request.resource.data.stars - resource.data.stars) in [1, -1]));
+    }
+    // rewards are handed over by a parent
+    match /redemptions/{id} {
+      allow read: if isMember();
+      allow create: if isParent() && exactly(['kid', 'reward', 'cost', 'by', 'at'])
+        && filled(request.resource.data.kid, 40) && filled(request.resource.data.reward, 40)
+        && request.resource.data.cost is int && request.resource.data.cost >= 1 && request.resource.data.cost <= 1000
+        && request.resource.data.by == me()
+        && request.resource.data.at == request.time;
     }
 
     // ---------- petty cash: records are added, never edited away or deleted ----------

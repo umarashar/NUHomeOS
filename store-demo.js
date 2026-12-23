@@ -1,7 +1,7 @@
 // "Try it" mode: sample data kept only on this phone, until config.js is filled in.
 import { todayStr } from './logic.js';
 
-const KEY = 'homeos-demo-v1';
+const KEY = 'homeos-demo-v2';
 
 function seed() {
   const now = Date.now(), today = todayStr();
@@ -13,6 +13,7 @@ function seed() {
       'dad@demo': { name: 'Dad', role: 'admin', lang: 'en', money: true, active: true },
       'mum@demo': { name: 'Mum', role: 'admin', lang: 'en', money: true, active: true },
       'helper@demo': { name: 'Helper', role: 'helper', lang: 'en', money: true, active: true },
+      'screen@demo': { name: 'Kitchen screen', role: 'screen', lang: 'en', money: false, active: true },
     },
     tasks: {
       t1: task('Water the plants', 'helper@demo', 'daily'),
@@ -33,7 +34,7 @@ function seed() {
       c1: e('topup', 30000, 'dad@demo', '', 'Weekly cash', 7200000),
       c2: e('expense', -4250, 'helper@demo', 'groceries', 'Vegetables and fish', 3600000),
     },
-    receipts: {}, cashCounts: {},
+    receipts: {}, cashCounts: {}, thanks: {}, stars: {}, kidStats: {}, redemptions: {}, settings: {}, log: {}, owners: { 'dad@demo': { log: true } },
   };
 }
 
@@ -44,9 +45,10 @@ export function demoStore(storage = globalThis.localStorage) {
   const subs = new Set();
   const copy = (v) => JSON.parse(JSON.stringify(v));
   const read = (spec) => {
-    if (spec.id) { const d = db[spec.col][spec.id]; return d ? { id: spec.id, ...copy(d) } : null; }
-    let rows = Object.entries(db[spec.col]).map(([id, d]) => ({ id, ...copy(d) }));
-    if (spec.where) rows = rows.filter((r) => r[spec.where[0]] === spec.where[1]);
+    if (spec.id) { const d = (db[spec.col] || {})[spec.id]; return d ? { id: spec.id, ...copy(d) } : null; }
+    let rows = Object.entries(db[spec.col] || {}).map(([id, d]) => ({ id, ...copy(d) }));
+    const wheres = !spec.where ? [] : Array.isArray(spec.where[0]) ? spec.where : [spec.where];
+    for (const [field, value] of wheres) rows = rows.filter((r) => r[field] === value);
     if (spec.order) rows.sort((a, b) => b[spec.order] - a[spec.order]);
     return spec.limit ? rows.slice(0, spec.limit) : rows;
   };
@@ -64,9 +66,11 @@ export function demoStore(storage = globalThis.localStorage) {
     },
     batch(ops) {
       for (const o of ops) {
+        db[o.col] = db[o.col] || {};
         if (o.op === 'delete') delete db[o.col][o.id];
         else if (o.op === 'set') db[o.col][o.id] = copy(o.data);
         else {
+          if (o.op === 'merge') db[o.col][o.id] = db[o.col][o.id] || {};
           const cur = db[o.col][o.id];
           if (!cur) return Promise.reject(new Error('missing ' + o.col + '/' + o.id));
           for (const [k, v] of Object.entries(o.data)) cur[k] = v && v.__inc !== undefined ? (cur[k] || 0) + v.__inc : v;
@@ -78,5 +82,6 @@ export function demoStore(storage = globalThis.localStorage) {
     },
     get: (col, id) => Promise.resolve(read({ col, id })),
     all: (col) => Promise.resolve(read({ col })),
+    recent: (col, n) => Promise.resolve(read({ col, order: 'at', limit: n })),
   };
 }

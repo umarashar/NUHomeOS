@@ -2,19 +2,20 @@
 // Run: npm run test:rules   (needs Java; GitHub runs it for you, see .github/workflows/test.yml)
 import test from 'node:test';
 import fs from 'node:fs';
+import assert from 'node:assert/strict';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import * as firestore from 'firebase/firestore';
 import { createActions } from './actions.js';
 import { firebaseStore } from './store-firebase.js';
 
 const TODAY = '2026-12-23';
-const DAD = 'dad@example.com', MUM = 'mum@example.com', HELPER = 'helper@example.com', KID = 'aunt@example.com';
+const DAD = 'dad@example.com', MUM = 'mum@example.com', HELPER = 'helper@example.com', KID = 'aunt@example.com', SCREEN = 'screen@example.com';
 let env;
 
 const as = (email) => {
   const db = env.authenticatedContext(email.split('@')[0], { email }).firestore();
   const store = firebaseStore(db, firestore);
-  return { db, store, a: createActions(store, () => ({ me: email, today: TODAY })) };
+  return { db, store, a: createActions(store, () => ({ me: email, today: TODAY, log: true })) };
 };
 const read = (who, path) => firestore.getDoc(firestore.doc(who.db, path));
 const write = (who, path, data) => firestore.setDoc(firestore.doc(who.db, path), data);
@@ -33,6 +34,7 @@ test.beforeEach(async () => {
     await put('members/' + MUM, person('Mum', 'admin', true));
     await put('members/' + HELPER, person('Helper', 'helper', true));
     await put('members/' + KID, person('Aunt', 'adult', false));
+    await put('members/' + SCREEN, person('Screen', 'screen', false));
     await put('cash/box', { balanceSen: 10000, last: '' });
   });
 });
@@ -80,8 +82,8 @@ test('only an admin tops up, cancels and pays back; the helper confirms cash', a
   await assertFails(h.a.addTopup({ sen: 5000, note: '' }));
   await assertSucceeds(d.a.addTopup({ sen: 5000, note: '' }));
   const top = (await entries(d))[0];
-  await assertFails(d.a.confirmTopup(top.id));
-  await assertSucceeds(h.a.confirmTopup(top.id));
+  await assertFails(d.a.confirmTopup(top));
+  await assertSucceeds(h.a.confirmTopup(top));
 
   await h.a.addExpense({ sen: 700, cat: 'transport', note: 'bus', own: true, date: TODAY });
   const own = (await entries(d)).find((e) => e.note === 'bus');
@@ -124,8 +126,8 @@ test('tasks: parents manage, helper ticks only their own or shared', async () =>
   await assertFails(h.a.setDone(by('dads'), true));
   await assertSucceeds(h.a.setDone(by('weekly'), true));
   await assertSucceeds(h.a.setDone(by('weekly'), false));
-  await assertFails(h.a.removeTask(by('mine').id));
-  await assertSucceeds(d.a.removeTask(by('mine').id));
+  await assertFails(h.a.removeTask(by('mine')));
+  await assertSucceeds(d.a.removeTask(by('mine')));
 });
 
 test('shopping: everyone adds, buys, restores', async () => {
@@ -151,4 +153,105 @@ test('admin manages people but cannot lock themselves out', async () => {
   await assertFails(d.a.saveMember(DAD, person('Dad', 'helper', true)));
   await assertFails(h.a.saveMember(HELPER, person('Helper', 'admin', true)));
   await assertSucceeds(h.a.setLang('id'));
+});
+
+test('activity log: saved with the change, readable only by the owner, never altered', async () => {
+  await env.withSecurityRulesDisabled((ctx) => firestore.setDoc(firestore.doc(ctx.firestore(), 'owners/' + DAD), { log: true }));
+  const d = as(DAD), m = as(MUM), h = as(HELPER);
+  await assertSucceeds(h.a.addNote('milk is finished'));
+  const rows = await assertSucceeds(d.store.recent('log', 10));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].by, HELPER);
+  await assertFails(m.store.recent('log', 10));
+  await assertFails(h.store.recent('log', 10));
+  await assertFails(firestore.deleteDoc(firestore.doc(d.db, 'log/' + rows[0].id)));
+  await assertFails(firestore.updateDoc(firestore.doc(d.db, 'log/' + rows[0].id), { text: 'changed' }));
+  await assertFails(write(h, 'log/fake', { by: DAD, at: firestore.serverTimestamp(), type: 'note_add', text: 'x', sen: 0 }));
+  await assertFails(write(m, 'owners/' + MUM, { log: true }));
+  await assertSucceeds(read(m, 'owners/' + MUM));
+  await assertFails(read(m, 'owners/' + DAD));
+});
+
+test('family screen: ticks and adds, but no money and nothing to manage', async () => {
+  const d = as(DAD), s = as(SCREEN);
+  await assertFails(d.a.saveMember('tv@example.com', person('TV', 'screen', true)));
+  await assertSucceeds(d.a.saveMember('tv@example.com', person('TV', 'screen', false)));
+  await assertSucceeds(d.a.addTask({ title: 'dads', who: DAD, repeat: 'daily' }));
+  await assertSucceeds(d.a.addTask({ title: 'once', who: DAD, repeat: 'none', date: TODAY }));
+  const all = await d.store.all('tasks');
+  const by = (t) => all.find((x) => x.title === t);
+  await assertSucceeds(s.a.setDone(by('dads'), true));
+  await assertSucceeds(s.a.setDone(by('dads'), false));
+  await assertSucceeds(s.a.setDone(by('once'), true));
+  await assertSucceeds(s.a.addItem({ name: 'Milk', cat: 'groceries' }));
+  await assertSucceeds(s.a.addNote('from the kitchen'));
+  await assertFails(s.a.addTask({ title: 'x', who: '', repeat: 'daily' }));
+  await assertFails(s.a.removeTask(by('dads')));
+  await assertFails(read(s, 'cash/box'));
+  await assertFails(s.a.addExpense({ sen: 100, cat: 'other', note: '', date: TODAY }));
+});
+
+test('monthly tasks', async () => {
+  const d = as(DAD), h = as(HELPER);
+  await assertFails(d.a.addTask({ title: 'bad', who: '', repeat: 'monthly', day: 40 }));
+  await assertSucceeds(d.a.addTask({ title: 'TNB', who: '', repeat: 'monthly', day: 5 }));
+  const [task] = await d.store.all('tasks');
+  await assertSucceeds(h.a.setDone(task, true));
+  await assertSucceeds(h.a.setDone(task, false));
+});
+
+test('usuals: taken off the list and put back', async () => {
+  const h = as(HELPER), s = as(SCREEN);
+  await assertSucceeds(h.a.addItem({ name: 'Eggs', cat: 'groceries', staple: true }));
+  const get = async () => (await h.store.all('shopping'))[0];
+  await assertSucceeds(h.a.unlist(await get()));
+  await assertSucceeds(s.a.addAgain(await get()));
+});
+
+test('settings: each only by the right person', async () => {
+  await env.withSecurityRulesDisabled((ctx) => firestore.setDoc(firestore.doc(ctx.firestore(), 'owners/' + DAD), { log: true }));
+  const d = as(DAD), m = as(MUM), h = as(HELPER), s = as(SCREEN);
+  await assertSucceeds(m.a.setLow(3000));
+  await assertFails(h.a.setLow(0));
+  await assertSucceeds(h.a.setDinners(['Sup ayam', 'Nasi goreng']));
+  const kids = { kids: [{ id: 'k1', name: 'A' }], missions: [], rewards: [] };
+  await assertSucceeds(m.a.setKids(kids));
+  await assertFails(h.a.setKids(kids));
+  await assertFails(s.a.setKids(kids));
+  await assertSucceeds(d.a.setPushUrl('https://nuhomeos.example.workers.dev'));
+  await assertFails(m.a.setPushUrl('https://nuhomeos.example.workers.dev'));
+  await assertFails(d.a.setPushUrl('https://evil.example.com'));
+  await assertFails(write(d, 'settings/other', { x: 1 }));
+  await assertSucceeds(read(h, 'settings/push'));
+});
+
+test('thank-you: only the two people involved can see it', async () => {
+  const d = as(DAD), m = as(MUM), h = as(HELPER);
+  await assertSucceeds(d.a.thank({ taskId: 't1', to: HELPER, title: 'Water the plants' }));
+  await assertFails(d.a.thank({ taskId: 't2', to: DAD, title: 'x' }));
+  await assertFails(d.a.thank({ taskId: 't3', to: 'nobody@example.com', title: 'x' }));
+  const mine = firestore.query(firestore.collection(h.db, 'thanks'), firestore.where('to', '==', HELPER), firestore.where('seen', '==', false));
+  const got = await assertSucceeds(firestore.getDocs(mine));
+  assert.equal(got.size, 1);
+  const id = got.docs[0].id;
+  await assertFails(read(m, 'thanks/' + id));
+  await assertFails(firestore.getDocs(firestore.collection(m.db, 'thanks')));
+  await assertFails(d.a.seenThanks([{ id }]));
+  await assertSucceeds(h.a.seenThanks([{ id }]));
+});
+
+test('stars: one a day per mission, rewards by parents only', async () => {
+  const d = as(DAD), h = as(HELPER), s = as(SCREEN);
+  const kid = { id: 'k1', name: 'A' }, mission = { id: 'toys', name: 'Toys' }, reward = { name: 'Story', cost: 1 };
+  await assertSucceeds(h.a.addStar(kid, mission));
+  await assertFails(h.a.addStar(kid, mission));
+  await assertSucceeds(h.a.removeStar(kid, mission));
+  await assertSucceeds(s.a.addStar(kid, mission));
+  await assertFails(h.a.removeStar(kid, mission));
+  await assertSucceeds(d.a.removeStar(kid, mission));
+  await assertSucceeds(d.a.addStar(kid, mission));
+  await assertFails(write(h, 'kidStats/k1', { stars: 500 }));
+  await assertFails(write(h, 'kidStats/k2', { stars: 500 }));
+  await assertFails(h.a.redeem(kid, reward));
+  await assertSucceeds(d.a.redeem(kid, reward));
 });
