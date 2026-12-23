@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NUHomeOS Screen Check</title>
+<style>
+  body { margin: 0; padding: 24px; background: #fff; color: #111; font: 22px/1.4 sans-serif; }
+  h1 { margin: 0 0 16px; font-size: 30px; }
+  button { font: bold 28px sans-serif; padding: 20px 28px; border: 0; border-radius: 14px; background: #2f6f5e; color: #fff; }
+  li { margin: 0 0 10px; overflow-wrap: anywhere; }
+  b { display: inline-block; margin-right: 8px; }
+</style>
+</head>
+<body>
+<h1>NUHomeOS Screen Check</h1>
+<button id="fix" type="button">Clear Stored App and Open It</button>
+<p id="status">This should keep you signed in. If it asks, sign in again.</p>
+<ul id="report"></ul>
+<script>
+// A page of its own, so a screen that is stuck on an old copy of the app still receives it fresh.
+var FILES = ['./', './index.html', './styles.css', './app.js', './i18n.js', './logic.js', './actions.js',
+  './store-firebase.js', './store-demo.js', './config.js', './firebase.js', './manifest.webmanifest',
+  './ui.js', './pictures.js', './push.js', './fun.js', './shop.js', './kids.js', './bigscreen.js',
+  './calendar.js', './daylight.js', './outbox.js', './holidays.js', './sw.js'];
+var report = document.getElementById('report');
+function line(label, text) {
+  var li = document.createElement('li');
+  var b = document.createElement('b');
+  b.textContent = label;
+  li.appendChild(b);
+  li.appendChild(document.createTextNode(text));
+  report.appendChild(li);
+}
+window.onerror = function (message) { line('Error:', String(message)); };
+
+line('Browser:', navigator.userAgent);
+line('Screen:', window.innerWidth + ' x ' + window.innerHeight);
+
+function read(file) {
+  return fetch(file, { cache: 'reload' }).then(function (r) { if (!r.ok) throw new Error(file + ' ' + r.status); return r.text(); });
+}
+
+function check() {
+  var stored = window.caches ? caches.keys() : Promise.resolve([]);
+  return stored.then(function (names) {
+    line('Stored on this screen:', names.join(', ') || 'nothing');
+    line('Helper running:', navigator.serviceWorker && navigator.serviceWorker.controller ? 'yes' : 'no');
+    return Promise.all([read('./sw.js'), read('./bigscreen.js')]);
+  }).then(function (texts) {
+    var version = (texts[0].match(/homeos-v\d+/) || ['unknown'])[0];
+    var bar = (texts[1].match(/class="boardbar">([\s\S]*?)<\/footer>/) || ['', ''])[1];
+    line('This screen receives:', version + ', ' + (bar.match(/<button/g) || []).length + ' bottom buttons');
+  }).catch(function (e) { line('Could not download:', e.message); }).then(function () {
+    var load;
+    try { load = new Function('u', 'return import(u)'); } catch (e) { line('App files:', 'this browser is too old (' + e.message + ')'); return; }
+    var names = ['i18n', 'logic', 'ui', 'holidays', 'daylight', 'outbox', 'actions', 'calendar', 'bigscreen'];
+    var failed = 0;
+    return names.reduce(function (before, name) {
+      return before.then(function () { return load(new URL('./' + name + '.js', location.href).href); })
+        .catch(function (e) { failed++; line('Cannot run ' + name + '.js:', e.name + ' ' + e.message); });
+    }, Promise.resolve()).then(function () { line('App files:', failed ? failed + ' would not run' : 'all run'); });
+  });
+}
+
+// Throws away the stored copy of the app, not the sign-in, then opens it again.
+function fix() {
+  var button = document.getElementById('fix');
+  var status = document.getElementById('status');
+  button.disabled = true;
+  status.textContent = 'Clearing. Please wait...';
+  var quiet = function (p) { return p.catch(function () {}); };
+  Promise.all(FILES.map(function (f) { return quiet(read(f)); }))
+    .then(function () { return navigator.serviceWorker ? navigator.serviceWorker.getRegistrations() : []; })
+    .then(function (list) { return Promise.all(list.map(function (r) { return r.unregister(); })); })
+    .then(function () { return window.caches ? caches.keys() : []; })
+    .then(function (names) { return Promise.all(names.map(function (n) { return caches.delete(n); })); })
+    .then(function () { location.replace('./?fresh=' + Date.now()); })
+    .catch(function (e) { button.disabled = false; status.textContent = 'Could not clear: ' + e.message; });
+}
+document.getElementById('fix').onclick = fix;
+check();
+</script>
+</body>
+</html>
