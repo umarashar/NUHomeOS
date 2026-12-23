@@ -1,5 +1,5 @@
 // Keeps the app opening with no signal. Newest files when online, saved copy otherwise.
-const CACHE = 'homeos-v4';
+const CACHE = 'homeos-v5';
 const FILES = ['./', './index.html', './styles.css', './app.js', './i18n.js', './logic.js', './actions.js',
   './store-firebase.js', './store-demo.js', './config.js', './firebase.js', './manifest.webmanifest',
   './ui.js', './pictures.js', './push.js', './fun.js', './shop.js', './kids.js', './bigscreen.js',
