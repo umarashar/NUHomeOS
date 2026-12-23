@@ -121,7 +121,7 @@ addEventListener('offline', () => schedule());
 /* ---------- full screens (sign in etc.) ---------- */
 
 function screen(html) { $('#app').innerHTML = `<main class="solo">${html}</main>`; }
-const logo = `<img class="logo" src="./icon-192.png" alt="" width="72" height="72"><h1>Home OS</h1>`;
+const logo = `<img class="logo" src="./icon-192.png" alt="" width="72" height="72"><h1>NUHomeOS</h1>`;
 
 function showPicker() {
   reset();

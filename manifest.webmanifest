@@ -1,6 +1,6 @@
 {
-  "name": "Home OS",
-  "short_name": "Home OS",
+  "name": "NUHomeOS",
+  "short_name": "NUHomeOS",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
