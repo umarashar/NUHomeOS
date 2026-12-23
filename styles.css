@@ -225,7 +225,8 @@ html.tv h1, html.tv h2, html.tv h3, html.tv b, html.tv .btn, html.tv .chip, html
 .boardbar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; }
 .boardbar .btn { min-height: 3.6rem; padding-left: 6px; padding-right: 6px; font-size: 1.05rem; }
 .kidcard { display: flex; flex-direction: column; gap: 0.2rem; width: 100%; text-align: left; }
-.kidcard .track { height: 2.6rem; margin: 0; border-bottom-color: var(--line); }
+/* full width is spelled out: the LG Swing does not stretch things inside a button, which squashed the track to nothing */
+.kidcard .track { align-self: stretch; width: 100%; height: 2.6rem; margin: 0; border-bottom-color: var(--line); }
 @media (orientation: portrait) {
   .boardcols { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr); }
   .boardcols .col:nth-child(3) { grid-column: 1 / -1; }
