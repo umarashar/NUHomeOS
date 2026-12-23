@@ -18,24 +18,60 @@ export function fmtRM(sen) {
   return (sen < 0 ? '−' : '') + 'RM ' + Math.floor(a / 100).toLocaleString('en-MY') + '.' + String(a % 100).padStart(2, '0');
 }
 
+// The date a monthly task falls on in this month: day 31 means the last day of a shorter month.
+export function monthDue(today, day) {
+  const [y, m] = today.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return today.slice(0, 8) + String(Math.min(Math.max(1, day || 1), last)).padStart(2, '0');
+}
+export const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+
 export function tasksForToday(tasks, done, today) {
   const ticked = new Map(done.map((d) => [d.id, d]));
   const due = [], later = [];
+  const row = (task, o = {}) => ({ task, done: false, by: null, overdue: false, date: task.date || '', ...o });
   for (const t of tasks) {
     if (t.repeat === 'daily' || (t.repeat === 'weekly' && t.day === weekday(today))) {
       const d = ticked.get(t.id + '_' + today);
-      due.push({ task: t, done: !!d, by: d ? d.by : null, overdue: false });
+      due.push(row(t, { done: !!d, by: d ? d.by : null }));
+    } else if (t.repeat === 'monthly') {
+      const date = monthDue(today, t.day);
+      const made = dayOf(t.createdAt);
+      // added after this month's date had passed: it starts next month
+      const skip = made.slice(0, 7) === today.slice(0, 7) && date < made;
+      const paid = t.doneAt && dayOf(t.doneAt).slice(0, 7) === today.slice(0, 7);
+      if (paid && dayOf(t.doneAt) === today) due.push(row(t, { done: true, by: t.doneBy, date }));
+      else if (!paid && !skip && date <= today) due.push(row(t, { overdue: date < today, date }));
+      else {
+        // the next date always shows under "coming up", so a bill never drops out of sight.
+        // One still due this month can be ticked early (paid before the date).
+        const next = !paid && !skip && date > today ? date : monthDue(addDays(monthDue(today, 31), 1), t.day);
+        later.push(row(t, { date: next, early: next.slice(0, 7) === today.slice(0, 7) }));
+      }
     } else if (t.repeat === 'none') {
       if (t.doneAt) {
-        if (dayOf(t.doneAt) === today) due.push({ task: t, done: true, by: t.doneBy, overdue: false });
+        if (dayOf(t.doneAt) === today) due.push(row(t, { done: true, by: t.doneBy }));
       } else if (!t.date || t.date <= today) {
-        due.push({ task: t, done: false, by: null, overdue: !!t.date && t.date < today });
-      } else later.push({ task: t, done: false, by: null, overdue: false });
+        due.push(row(t, { overdue: !!t.date && t.date < today }));
+      } else later.push(row(t));
     }
   }
-  later.sort((a, b) => a.task.date.localeCompare(b.task.date));
+  later.sort((a, b) => a.date.localeCompare(b.date));
   due.sort((a, b) => Number(a.done) - Number(b.done) || Number(b.overdue) - Number(a.overdue) || a.task.title.localeCompare(b.task.title));
   return { due, later };
+}
+
+// The little house: up to nine windows, all lit only when everything is done.
+export function houseWindows(done, total) {
+  const n = Math.min(total, 9);
+  if (done >= total) return { n, lit: n };
+  return { n, lit: total <= 9 ? done : Math.floor((done / total) * n) };
+}
+
+export const BADGES = [['badgeFirst', 1], ['badgeHands', 10], ['badgeStar', 30], ['badgeSuper', 75]];
+export function kidProgress(stats) {
+  const stars = Math.max(0, stats?.stars || 0), spent = stats?.spent || 0;
+  return { stars, balance: Math.max(0, stars - spent), level: Math.floor(stars / 10) + 1, step: stars % 10, badges: BADGES.filter(([, need]) => stars >= need).map(([k]) => k) };
 }
 
 // State of each cash entry that other entries point at.

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as L from './logic.js';
 import { createActions } from './actions.js';
 import { demoStore } from './store-demo.js';
+import { guessCat, itemPic } from './pictures.js';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const setup = (who = 'dad@demo') => {
@@ -73,4 +74,75 @@ test('repeating tasks reset each day; late one-offs stay visible', () => {
 test('exported text cannot run as a spreadsheet formula', () => {
   const csv = L.toCSV([{ date: 'd', kind: 'expense', cat: '', note: '=HYPERLINK("x")', by: 'a', sen: -100, at: 1 }], []);
   assert.ok(csv.includes('"\'=HYPERLINK(""x"")"'));
+});
+
+test('each change writes one activity line, only when logging is on', async () => {
+  const { store, a, ctx } = setup();
+  await a.addNote('quiet');
+  assert.equal((await store.all('log')).length, 0);
+  ctx.log = true;
+  await a.addNote('hello');
+  await a.addExpense({ sen: 500, cat: 'transport', note: '', date: ctx.today });
+  const rows = await store.recent('log', 10);
+  assert.deepEqual(rows.map((r) => r.type).sort(), ['note_add', 'spend']);
+  assert.equal(rows.find((r) => r.type === 'spend').sen, -500);
+});
+
+test('monthly tasks: due, overdue, ticked, short months and coming up', () => {
+  const tk = (day, extra = {}) => ({ id: 'm', title: 'TNB', who: '', repeat: 'monthly', day, doneAt: null, createdAt: Date.parse('2026-01-01T00:00:00Z'), ...extra });
+  const on = (task, today) => L.tasksForToday([task], [], today);
+  assert.equal(on(tk(23), '2026-12-23').due[0].overdue, false);
+  assert.equal(on(tk(5), '2026-12-23').due[0].overdue, true);
+  assert.equal(on(tk(28), '2026-12-23').later[0].date, '2026-12-28');
+  assert.equal(on(tk(2, { doneAt: Date.parse('2026-12-02T04:00:00Z') }), '2026-12-29').later[0].date, '2027-01-02');
+  assert.equal(on(tk(31), '2027-02-28').due[0].date, '2027-02-28');
+  const paidToday = on(tk(23, { doneAt: Date.parse('2026-12-23T04:00:00Z'), doneBy: 'dad@demo' }), '2026-12-23');
+  assert.equal(paidToday.due[0].done, true);
+  // added after the date had passed: nothing is "overdue", it starts next month
+  const late = on(tk(5, { createdAt: Date.parse('2026-12-20T04:00:00Z') }), '2026-12-23');
+  assert.equal(late.due.length, 0);
+  assert.equal(late.later[0].date, '2027-01-05');
+  assert.equal(on(tk(28), '2026-12-23').later[0].early, true);
+  assert.equal(late.later[0].early, false);
+});
+
+test('the house lights up fully only when everything is done', () => {
+  assert.deepEqual(L.houseWindows(2, 5), { n: 5, lit: 2 });
+  assert.deepEqual(L.houseWindows(5, 5), { n: 5, lit: 5 });
+  assert.equal(L.houseWindows(19, 20).lit < 9, true);
+});
+
+test('items get a sensible picture and aisle', () => {
+  assert.equal(guessCat('Milk'), 'groceries');
+  assert.equal(guessCat('Dish soap'), 'cleaning');
+  assert.equal(guessCat('Popok'), 'baby');
+  assert.equal(guessCat('something unknown'), 'groceries');
+  assert.ok(itemPic('Eggs', 'groceries'));
+});
+
+test('usuals, thank-yous, stars and rewards', async () => {
+  const { store, ctx, a } = setup();
+  await a.addItem({ name: 'Bread', cat: 'groceries', staple: true });
+  const bread = async () => (await store.all('shopping')).find((i) => i.name === 'Bread');
+  await a.unlist(await bread());
+  assert.deepEqual([(await bread()).gone, (await bread()).live], [true, true]);
+
+  await a.thank({ taskId: 't1', to: 'helper@demo', title: 'Water the plants' });
+  ctx.me = 'helper@demo';
+  let got;
+  store.watch({ col: 'thanks', where: [['to', 'helper@demo'], ['seen', false]] }, (rows) => { got = rows; })();
+  store.watch({ col: 'thanks', where: [['to', 'helper@demo'], ['seen', false]] }, (rows) => { got = rows; });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(got.length, 1);
+  await a.seenThanks(got);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(got.length, 0);
+
+  const kid = { id: 'k1', name: 'A' };
+  for (let i = 0; i < 12; i++) await a.addStar(kid, { id: 'm' + i, name: 'mission' });
+  await a.removeStar(kid, { id: 'm0', name: 'mission' });
+  await a.redeem(kid, { name: 'Story', cost: 5 });
+  const p = L.kidProgress(await store.get('kidStats', 'k1'));
+  assert.deepEqual([p.stars, p.balance, p.level, p.step], [11, 6, 2, 1]);
+  assert.deepEqual(p.badges, ['badgeFirst', 'badgeHands']);
 });

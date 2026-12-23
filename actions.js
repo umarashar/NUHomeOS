@@ -8,60 +8,90 @@ export function createActions(store, ctx) {
   const set = (col, id, data) => ({ op: 'set', col, id, data });
   const upd = (col, id, data) => ({ op: 'update', col, id, data });
   const del = (col, id) => ({ op: 'delete', col, id });
+  // write some fields, creating the document if it is not there yet
+  const merge = (col, id, data) => ({ op: 'merge', col, id, data });
   const run = (...ops) => store.batch(ops);
+  // One line in the activity log, saved in the same write as the change it describes.
+  const logLine = (type, text = '', sen = 0) => (ctx().log
+    ? [set('log', store.newId('log'), { by: me(), at: store.now(), type, text: String(text).slice(0, 300), sen })]
+    : []);
+  const logged = (line, ...ops) => run(...ops, ...logLine(...line));
+  const label = (e) => e.note || e.cat || '';
 
   const entry = (kind, sen, o = {}) => ({
     kind, sen, own: false, cat: '', note: '', by: me(), date: ctx().today, at: store.now(),
     ref: null, receivedAt: null, receivedBy: null, hasReceipt: false, ...o,
   });
   // A cash entry and the balance always change together, in one write.
-  const cash = (id, e, ...more) =>
-    run(set('cashEntries', id, e), upd('cash', 'box', { balanceSen: store.inc(e.own ? 0 : e.sen), last: id }), ...more);
+  const cash = (line, id, e, ...more) =>
+    logged(line, set('cashEntries', id, e), upd('cash', 'box', { balanceSen: store.inc(e.own ? 0 : e.sen), last: id }), ...more);
 
   return {
-    saveMember: (email, m) => run(set('members', email, { name: m.name, role: m.role, lang: m.lang, money: !!m.money, active: m.active !== false })),
+    saveMember: (email, m) => logged(['person_save', m.name], set('members', email, { name: m.name, role: m.role, lang: m.lang, money: !!m.money, active: m.active !== false })),
     setLang: (lang) => run(upd('members', me(), { lang })),
 
-    addTask: (t) => run(set('tasks', store.newId('tasks'), {
+    addTask: (t) => logged(['task_add', t.title], set('tasks', store.newId('tasks'), {
       title: t.title, who: t.who || '', repeat: t.repeat,
-      day: t.repeat === 'weekly' ? t.day : null, date: t.repeat === 'none' ? t.date : null,
+      day: t.repeat === 'weekly' || t.repeat === 'monthly' ? t.day : null, date: t.repeat === 'none' ? t.date : null,
       doneAt: null, doneBy: null, live: true, createdBy: me(), createdAt: store.now(),
     })),
-    removeTask: (id) => run(upd('tasks', id, { live: false })),
+    removeTask: (task) => logged(['task_remove', task.title], upd('tasks', task.id, { live: false })),
     setDone: (task, done) => {
-      if (task.repeat === 'none') return run(upd('tasks', task.id, { doneAt: done ? store.now() : null, doneBy: done ? me() : null }));
+      const line = [done ? 'task_done' : 'task_undone', task.title];
+      if (task.repeat === 'none' || task.repeat === 'monthly') return logged(line, upd('tasks', task.id, { doneAt: done ? store.now() : null, doneBy: done ? me() : null }));
       const id = task.id + '_' + ctx().today;
-      return done ? run(set('done', id, { task: task.id, date: ctx().today, by: me(), at: store.now() })) : run(del('done', id));
+      return logged(line, done ? set('done', id, { task: task.id, date: ctx().today, by: me(), at: store.now() }) : del('done', id));
     },
 
-    addItem: (i) => run(set('shopping', store.newId('shopping'), {
+    addItem: (i) => logged(['item_add', i.name], set('shopping', store.newId('shopping'), {
       name: i.name, qty: i.qty || '', cat: i.cat, status: 'need', staple: !!i.staple,
       gone: false, live: true, addedBy: me(), boughtBy: null, at: store.now(),
     })),
-    setBought: (item, bought) => run(upd('shopping', item.id, { status: bought ? 'bought' : 'need', boughtBy: bought ? me() : null })),
-    addAgain: (item) => run(upd('shopping', item.id, { status: 'need', gone: false, live: true, boughtBy: null, at: store.now() })),
-    editItem: (item, v) => run(upd('shopping', item.id, { name: v.name, qty: v.qty, cat: v.cat, staple: !!v.staple, live: !item.gone || !!v.staple })),
-    removeItem: (item) => run(upd('shopping', item.id, { gone: true, staple: false, live: false })),
-    restoreItem: (item) => run(upd('shopping', item.id, { gone: false, staple: !!item.staple, live: true })),
+    setBought: (item, bought) => logged([bought ? 'item_bought' : 'item_unbought', item.name], upd('shopping', item.id, { status: bought ? 'bought' : 'need', boughtBy: bought ? me() : null })),
+    addAgain: (item, qty) => logged(['item_again', item.name], upd('shopping', item.id, { qty: qty || item.qty, status: 'need', gone: false, live: true, boughtBy: null, at: store.now() })),
+    editItem: (item, v) => logged(['item_edit', v.name], upd('shopping', item.id, { name: v.name, qty: v.qty, cat: v.cat, staple: !!v.staple, live: !item.gone || !!v.staple })),
+    removeItem: (item) => logged(['item_remove', item.name], upd('shopping', item.id, { gone: true, staple: false, live: false })),
+    restoreItem: (item) => logged(['item_restore', item.name], upd('shopping', item.id, { gone: false, staple: !!item.staple, live: true })),
     // one write each: a single large batch can exceed the security rules' lookup limit
-    clearBought: (items) => Promise.all(items.map((i) => run(upd('shopping', i.id, { gone: true, live: !!i.staple })))),
+    clearBought: (items) => Promise.all(items.map((i) => logged(['item_clear', i.name], upd('shopping', i.id, { gone: true, live: !!i.staple })))),
 
-    addNote: (text) => run(set('notes', store.newId('notes'), { text, by: me(), at: store.now(), live: true })),
-    hideNote: (id) => run(upd('notes', id, { live: false })),
+    // off the list, but still one of the usuals
+    unlist: (item) => logged(['item_remove', item.name], upd('shopping', item.id, { gone: true, live: !!item.staple, status: 'need', boughtBy: null })),
+
+    thank: ({ taskId, to, title }) => logged(['thank', title], set('thanks', taskId + '_' + ctx().today + '_' + me(), { to, by: me(), text: title.slice(0, 120), date: ctx().today, at: store.now(), seen: false })),
+    seenThanks: (items) => run(...items.map((x) => upd('thanks', x.id, { seen: true }))),
+
+    setLow: (lowSen) => logged(['setting', '', lowSen], set('settings', 'home', { lowSen })),
+    setDinners: (list) => run(set('settings', 'dinner', { list })),
+    setKids: ({ kids, missions, rewards }) => logged(['setting', 'Star missions'], set('settings', 'kids', { kids, missions, rewards })),
+    setPushUrl: (url) => logged(['setting', 'Notifications'], set('settings', 'push', { url })),
+
+    addStar: (kid, mission) => logged(['star', kid.name + ' · ' + mission.name],
+      set('stars', kid.id + '__' + mission.id + '__' + ctx().today, { kid: kid.id, mission: mission.id, date: ctx().today, by: me(), at: store.now() }),
+      merge('kidStats', kid.id, { stars: store.inc(1) })),
+    removeStar: (kid, mission) => logged(['star_undo', kid.name + ' · ' + mission.name],
+      del('stars', kid.id + '__' + mission.id + '__' + ctx().today),
+      merge('kidStats', kid.id, { stars: store.inc(-1) })),
+    redeem: (kid, reward) => logged(['reward', kid.name + ' · ' + reward.name],
+      set('redemptions', store.newId('redemptions'), { kid: kid.id, reward: reward.name, cost: reward.cost, by: me(), at: store.now() }),
+      merge('kidStats', kid.id, { spent: store.inc(reward.cost) })),
+
+    addNote: (text) => logged(['note_add', text], set('notes', store.newId('notes'), { text, by: me(), at: store.now(), live: true })),
+    hideNote: (note) => logged(['note_remove', note.text], upd('notes', note.id, { live: false })),
 
     startBox: () => run(set('cash', 'box', { balanceSen: 0, last: '' })),
     addExpense: ({ sen, cat, note, own, date, img }) => {
       const id = store.newId('cashEntries');
       const e = entry('expense', -sen, { own: !!own, cat, note, date, hasReceipt: !!img });
-      return cash(id, e, ...(img ? [set('receipts', id, { img, by: me() })] : []));
+      return cash(['spend', label(e), -sen], id, e, ...(img ? [set('receipts', id, { img, by: me() })] : []));
     },
-    addTopup: ({ sen, note }) => cash(store.newId('cashEntries'), entry('topup', sen, { note })),
-    confirmTopup: (id) => run(upd('cashEntries', id, { receivedAt: store.now(), receivedBy: me() })),
-    reverse: (e) => cash('rev_' + e.id, entry('reversal', -e.sen, { own: e.own, cat: e.cat, ref: e.id })),
-    repay: (e, fromBox) => cash('pay_' + e.id, entry('repay', e.sen, { own: !fromBox, cat: e.cat, ref: e.id })),
-    addReceipt: (e, img) => run(set('receipts', e.id, { img, by: me() }), upd('cashEntries', e.id, { hasReceipt: true })),
+    addTopup: ({ sen, note }) => cash(['topup', note, sen], store.newId('cashEntries'), entry('topup', sen, { note })),
+    confirmTopup: (e) => logged(['received', e.note || '', e.sen], upd('cashEntries', e.id, { receivedAt: store.now(), receivedBy: me() })),
+    reverse: (e) => cash(['cancel', label(e), -e.sen], 'rev_' + e.id, entry('reversal', -e.sen, { own: e.own, cat: e.cat, ref: e.id })),
+    repay: (e, fromBox) => cash(['repay', label(e), e.sen], 'pay_' + e.id, entry('repay', e.sen, { own: !fromBox, cat: e.cat, ref: e.id })),
+    addReceipt: (e, img) => logged(['receipt_add', label(e), e.sen], set('receipts', e.id, { img, by: me() }), upd('cashEntries', e.id, { hasReceipt: true })),
     recordCount: ({ countedSen, systemSen, note }) =>
-      run(set('cashCounts', store.newId('cashCounts'), { countedSen, systemSen, diffSen: countedSen - systemSen, note, by: me(), at: store.now() })),
-    adjust: (count) => cash('adj_' + count.id, entry('adjust', count.diffSen, { note: count.note, ref: count.id })),
+      logged(['count', note, countedSen], set('cashCounts', store.newId('cashCounts'), { countedSen, systemSen, diffSen: countedSen - systemSen, note, by: me(), at: store.now() })),
+    adjust: (count) => cash(['adjust', count.note, count.diffSen], 'adj_' + count.id, entry('adjust', count.diffSen, { note: count.note, ref: count.id })),
   };
 }
