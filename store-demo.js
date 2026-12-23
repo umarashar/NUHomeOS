@@ -1,5 +1,5 @@
 // "Try it" mode: sample data kept only on this phone, until config.js is filled in.
-import { todayStr } from './logic.js';
+import { todayStr, addDays } from './logic.js';
 
 const KEY = 'homeos-demo-v2';
 
@@ -27,6 +27,10 @@ function seed() {
       s2: item('Eggs', '1 tray', 'groceries', true),
       s3: item('Dish soap', '', 'cleaning', true),
       s4: item('Diapers', 'size L', 'baby', true),
+    },
+    events: {
+      v1: { title: 'Dinner', day: today, time: '19:00', who: [], repeat: 'none', live: true, addedBy: 'mum@demo', at: now },
+      v2: { title: 'Appointment', day: addDays(today, 2), time: '10:00', who: ['mum@demo'], repeat: 'none', live: true, addedBy: 'mum@demo', at: now },
     },
     notes: { n1: { text: 'Plumber is coming at 3 pm', by: 'mum@demo', at: now, live: true } },
     cash: { box: { balanceSen: 25750, last: 'c2' } },

@@ -1,8 +1,8 @@
 // Keeps the app opening with no signal. Newest files when online, saved copy otherwise.
-const CACHE = 'homeos-v5';
+const CACHE = 'homeos-v7';
 const FILES = ['./', './index.html', './styles.css', './app.js', './i18n.js', './logic.js', './actions.js',
   './store-firebase.js', './store-demo.js', './config.js', './firebase.js', './manifest.webmanifest',
-  './ui.js', './pictures.js', './push.js', './fun.js', './shop.js', './kids.js', './bigscreen.js',
+  './ui.js', './pictures.js', './push.js', './fun.js', './shop.js', './kids.js', './bigscreen.js', './calendar.js', './daylight.js', './outbox.js', './holidays.js',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -42,5 +42,9 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    .then((open) => (open.length ? open[0].focus() : self.clients.openWindow('./'))));
+    .then((open) => {
+      if (!open.length) return self.clients.openWindow('./#inbox');
+      open[0].postMessage('inbox');
+      return open[0].focus();
+    }));
 });

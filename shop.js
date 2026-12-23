@@ -17,7 +17,7 @@ export function openShop(app) {
   const row = (i) => {
     const got = i.status === 'bought';
     return `<button class="shoprow ${got ? 'got' : ''}" data-item="${esc(i.id)}" aria-pressed="${got}">
-      <span class="pic">${itemPic(i.name, i.cat)}</span><span class="title">${esc(i.name)}${i.qty ? ` <em>${esc(i.qty)}</em>` : ''}</span><span class="tick">${got ? '✓' : ''}</span></button>`;
+      <span class="pic">${itemPic(i.name, i.cat)}</span><span class="title">${esc(i.name)}${i.qty ? ` <em>${esc(i.qty)}</em>` : ''}${i.who ? `<span class="sub">${esc(t('forWho', { name: app.nameOf(i.who) }))}</span>` : ''}</span><span class="tick">${got ? '✓' : ''}</span></button>`;
   };
   openOverlay('shopmode', (box) => {
     const items = app.S.shopping.filter((i) => !i.gone).sort((a, b) => SHOP_CATS.indexOf(a.cat) - SHOP_CATS.indexOf(b.cat) || a.name.localeCompare(b.name));

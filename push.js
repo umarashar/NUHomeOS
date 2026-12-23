@@ -11,6 +11,7 @@ export function createPush({ url, token, lang }) {
   async function call(path, body) {
     const res = await fetch(url() + path, {
       method: 'POST',
+      keepalive: true,
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (await token()) },
       body: JSON.stringify(body),
     });
@@ -66,6 +67,7 @@ export function createPush({ url, token, lang }) {
       if (sub) await call('/subscribe', { sub: sub.toJSON(), lang: lang() });
     },
     send: (messages) => (url() && messages.length ? call('/send', { messages }) : Promise.resolve({ sent: 0 })),
+    setPassword: (email, password) => call('/password', { email, password }),
     forget: (email) => (url() ? call('/forget', { email }) : Promise.resolve()),
   };
 }

@@ -70,7 +70,7 @@ export function openKids(app) {
 export function kidsSheet(app, draft) {
   const cfg = draft || config(app);
   const line = (list, x, label) => `<li class="row"><div class="main"><span class="title">${label}</span></div><button class="iconbtn" data-drop="${list}" data-id="${esc(x.id)}" aria-label="${t('remove')}: ${esc(x.name)}">×</button></li>`;
-  const adder = (list, hint, extra = '') => `<form class="addrow" data-list="${list}" autocomplete="off"><input name="name" maxlength="40" placeholder="${t(hint)}" aria-label="${t(hint)}">${extra}<button class="btn">${t('add')}</button></form>`;
+  const adder = (list, hint, extra = '') => `<form class="addrow" data-list="${list}" autocomplete="off"><input name="name" autocapitalize="words" maxlength="40" placeholder="${t(hint)}" aria-label="${t(hint)}">${extra}<button class="btn">${t('add')}</button></form>`;
   const give = cfg.kids.map((kid) => {
     const p = kidProgress(app.S.kidStats.find((x) => x.id === kid.id));
     const can = cfg.rewards.filter((r) => r.cost <= p.balance);

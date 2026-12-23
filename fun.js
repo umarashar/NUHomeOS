@@ -45,7 +45,7 @@ export function dinnerSheet(app, current) {
       <div id="result" aria-live="polite"></div>` : `<p class="card muted">${t('dinnerNeed')}</p>`}
     <h3>${t('dinnerList')}</h3>
     <div class="chips">${list.map((d, i) => `<button class="chip" data-drop="${i}" aria-label="${t('remove')}: ${esc(d)}">${esc(d)} ×</button>`).join('')}</div>
-    <form class="addrow" autocomplete="off"><input name="dish" maxlength="40" placeholder="${t('dinnerAdd')}" aria-label="${t('dinnerAdd')}"><button class="btn">${t('add')}</button></form>
+    <form class="addrow" autocomplete="off"><input name="dish" autocapitalize="words" maxlength="40" placeholder="${t('dinnerAdd')}" aria-label="${t('dinnerAdd')}"><button class="btn">${t('add')}</button></form>
     ${ideas.length && list.length < 12 ? `<div class="chips">${ideas.map((d) => `<button class="chip add" data-idea="${esc(d)}">＋ ${esc(d)}</button>`).join('')}</div>` : ''}`);
   const save = (next) => { app.act(app.actions().setDinners(next)); dinnerSheet(app, next); };
   const addDish = (d) => {

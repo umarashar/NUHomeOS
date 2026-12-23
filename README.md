@@ -78,7 +78,12 @@ Then, on your own phones: record a test top-up, have your helper tap **Received*
 
 ## Everyday shortcuts
 
-- **＋ button:** buy something, spent money, a task, or a note.
+- **＋ button:** buy something, spent money, a task, a note, or a calendar event.
+- **Who should buy it:** after adding to the list, tap a name in the bar at the bottom. Add several first and choose once.
+- **Calendar:** events for the whole family or chosen people, once, weekly or yearly, with public holidays and tasks. Daily tasks show in the day's list only, not in the squares.
+- **Notifications:** shopping, tasks and calendar changes wait about 30 seconds (or until you put the app away), then go as **one** message per person. The **Notifications** tab keeps them all, even if a phone did not ring.
+- **Children:** add them under **Star missions** (or **Add task → Add child**); they can then be given tasks. Any grown-up can tick a child's task.
+- **Evening:** from 6 pm the colours dim, and by 8 pm it is night colours. Daylight returns between 6:30 and 7:30 am.
 - **Usuals:** tap a picture to put it on the list, tap again to take it off. The app picks the aisle from the name.
 - **Start shopping:** big rows and the screen stays on. Bought things drop to the bottom.
 - **Record spending:** snap the receipt first, then type the amount.
@@ -96,9 +101,9 @@ The screen gets its own account. It shows tasks, shopping, notes and missions, a
 2. In the app: your initial → **Add person** → the same email, a name such as Kitchen screen, role **Family screen**.
 3. On the LG Swing, open the web browser, go to your app's link and sign in with that account.
 
-Anyone in the house can tick things on it, including stars. Parents approve at the reward step, and can untick a star.
+Anyone in the house can tick things on it, including stars, and can add tasks, shopping, notes and calendar events. Parents approve at the reward step, and can untick a star. Tasks can only be deleted from a parent's phone.
 
-The family screen brings its own font and colour icons (`nunito.woff2`, `emoji.woff2`; licences in `font-licenses.txt`), and has a layout for both landscape and portrait. Whether it turns when you rotate the screen depends on the screen's browser.
+The family screen brings its own font and colour icons (`nunito.woff2`, `emoji.woff2`; licences in `font-licenses.txt`), and has a layout for both landscape and portrait. If the screen's browser does not turn when you rotate the screen, tap **Turn screen** at the top: each tap goes normal, turned one way, turned the other way, and the screen remembers it. The screen's own keyboard does not turn with it.
 
 ## Notifications (free Cloudflare account)
 
@@ -115,17 +120,39 @@ An iPhone app on GitHub cannot send notifications by itself. A small "sender" on
 
 Needs iOS 16.4 or newer. Messages go to the other people, not to whoever did the action. If you change the sender's code or project name, edit the three lines at the top of `notifications-worker.js`.
 
+## Public holidays
+
+Kuala Lumpur and Selangor holidays to December 2027 are in `holidays.js`, one line each. Some depend on moon sighting or the gazette: to move one, change its date on GitHub.
+
+## Super Admin: passwords and activity log
+
+The Super Admin is whoever is listed in `owners` (see Activity log below). Everyone else with the role **Admin** can do everything except these two.
+
+In the app: your initial → tap a person → **New password**. Changing another person's password needs one more step, once:
+
+1. Open [console.cloud.google.com/iam-admin/serviceaccounts](https://console.cloud.google.com/iam-admin/serviceaccounts) and pick the project `nuhome-os` at the top.
+2. **Create service account**, name it `password-setter` → **Create and continue** → role **Firebase Authentication Admin** (only this one) → **Done**.
+3. Click the new account → **Keys → Add key → Create new key → JSON**. A file downloads.
+4. Cloudflare → your Worker → **Settings → Variables and Secrets → Add**: type **Secret**, name `SERVICE_ACCOUNT`, value = everything inside that file → **Deploy**.
+5. **Delete the downloaded file** and empty the Recycle Bin. Never upload it to GitHub or send it to anyone.
+
+The Worker must be running the latest `notifications-worker.js`. **Or email them a reset link** works without any of this, if they can read that email.
+
 ## Updating from an earlier version
 
 1. Firebase → Firestore Database → **Rules**: replace with the new `firestore.rules` and **Publish**. Do this first.
 2. Upload the new files to GitHub (your `config.js` stays as it is) and wait for the green tick under **Actions**.
-3. Close the app fully on each phone and open it again, twice.
+3. If `notifications-worker.js` changed: Cloudflare → your Worker → **Edit code**, replace everything, **Deploy**. It does not go to GitHub.
+4. Close the app fully on each phone and open it again, twice.
 
 ## Who can do what
 
 | | Admin | Adult | Helper | Family screen |
 |---|---|---|---|---|
-| Add and delete tasks | yes | yes | no | no |
+| Add tasks | yes | yes | no | yes |
+| Delete tasks | yes | yes | no | no |
+| Add calendar events | yes | yes | yes | yes |
+| Change or remove events | any | any | own | own |
 | Tick tasks | any | any | own and "Anyone" | any |
 | Shopping list and notes | yes | yes | yes | yes |
 | Set up missions, give rewards | yes | yes | no | no |
@@ -134,9 +161,11 @@ Needs iOS 16.4 or newer. Messages go to the other people, not to whoever did the
 | Top up, cancel a record, pay back, adjust | yes | no | no | no |
 | Edit or delete a money record | no | no | no | no |
 
+Set passwords and read the activity log: Super Admin only.
+
 A wrong money record is cancelled (both stay in the history) and entered again. A record already paid back cannot be cancelled; fix any difference with a cash count.
 
-## Activity log (owner only)
+## Activity log (Super Admin only)
 
 Shows who did what and when, from the day it is switched on. To switch it on, publish the latest `firestore.rules`, then in Firestore start a collection `owners` with a document whose ID is your email (any field, for example `log` = true). Open the app again, tap your initial, then **Activity log**. It records actions taken in the app.
 
