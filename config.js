@@ -1,15 +1,10 @@
-// Paste your Firebase web app settings here (see README.md, step 4).
-// While this is null the app runs on sample data that stays on the phone.
-// These values are safe to publish: your data is protected by sign-in and firestore.rules.
-export const firebaseConfig = null;
-
-/* Example:
+// NUHomeOS connection to Firebase. These values are public by design:
+// your data is protected by sign-in and firestore.rules.
 export const firebaseConfig = {
-  apiKey: '...',
-  authDomain: 'your-project.firebaseapp.com',
-  projectId: 'your-project',
-  storageBucket: 'your-project.firebasestorage.app',
-  messagingSenderId: '...',
-  appId: '...',
+  apiKey: "AIzaSyCcf40CEIViEJ8BxOnsi3hG4Fs0GcPP5qo",
+  authDomain: "nuhome-os.firebaseapp.com",
+  projectId: "nuhome-os",
+  storageBucket: "nuhome-os.firebasestorage.app",
+  messagingSenderId: "261280585459",
+  appId: "1:261280585459:web:a10e556c3bfad4ebac0986"
 };
-*/
