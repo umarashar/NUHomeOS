@@ -8,7 +8,7 @@ Use a computer for the setup. It takes about 20 to 30 minutes. It does not touch
 
 1. Unzip `home-os.zip`.
 2. On GitHub, create a **new public** repository called `home-os`.
-3. Choose **uploading an existing file**, open the unzipped `home-os` folder, select everything inside it, drag it all onto the page, and press **Commit changes**.
+3. Choose **uploading an existing file**, then **choose your files**. Open the unzipped folder, select every file, and press **Commit changes**. There are no folders to upload.
 4. In the repository: **Settings → Pages → Deploy from a branch → main / (root) → Save**.
 5. After a few minutes, open `https://YOUR-USERNAME.github.io/home-os/` on your iPhone.
 
@@ -52,7 +52,26 @@ You sign in first. Then tap your initial (top right) → **Add person** for your
 The security rules have **not yet been run against Google's test server** (it could not be downloaded where the app was built). GitHub can run that test for you:
 
 1. Open the **Actions** tab of your repository. If "Check app and security rules" is listed, open it and press **Run workflow**.
-2. If it is not listed, the hidden `.github` folder did not upload. Choose **Add file → Create new file**, name it `.github/workflows/test.yml`, paste in the contents of that file from the unzipped folder, and commit.
+2. If it is not listed, choose **Add file → Create new file**, name it `.github/workflows/test.yml`, paste in the text below, and commit.
+
+   ```yaml
+   name: Check app and security rules
+   on: [push, workflow_dispatch]
+   permissions:
+     contents: read
+   jobs:
+     test:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v4
+         - uses: actions/setup-node@v4
+           with: { node-version: 22 }
+         - uses: actions/setup-java@v4
+           with: { distribution: temurin, java-version: 21 }
+         - run: npm install --no-audit --no-fund
+         - run: npm test
+         - run: npm run test:rules
+   ```
 3. A green tick means the rules behave as intended. If it is red, send me the error text and do not record real money yet.
 
 Then, on your own phones: record a test top-up, have your helper tap **Received**, record a test spend with a photo, and check all three phones show the same balance.

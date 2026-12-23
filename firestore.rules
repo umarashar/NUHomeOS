@@ -1,0 +1,203 @@
+rules_version = '2';
+// Who may do what. These run on Google's servers, so they hold even if someone edits the app.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null && request.auth.token.email != null; }
+    function me() { return request.auth.token.email; }
+    function member() { return get(/databases/$(database)/documents/members/$(me())).data; }
+    function isMember() {
+      return signedIn() && exists(/databases/$(database)/documents/members/$(me())) && member().active == true;
+    }
+    function isAdmin() { return isMember() && member().role == 'admin'; }
+    function isParent() { return isMember() && member().role in ['admin', 'adult']; }
+    function canMoney() { return isMember() && (member().role == 'admin' || member().money == true); }
+
+    function exactly(list) {
+      return request.resource.data.keys().hasOnly(list) && request.resource.data.keys().hasAll(list);
+    }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function text(v, max) { return v is string && v.size() <= max; }
+    function filled(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+
+    match /members/{email} {
+      allow get: if signedIn() && email == me();
+      allow read: if isMember();
+      allow create, update: if isAdmin()
+        && exactly(['name', 'role', 'lang', 'money', 'active'])
+        && filled(request.resource.data.name, 40)
+        && request.resource.data.role in ['admin', 'adult', 'helper']
+        && request.resource.data.lang in ['en', 'ms', 'id']
+        && request.resource.data.money is bool
+        && request.resource.data.active is bool
+        && email == email.lower()
+        // an admin cannot lock themselves out
+        && (email != me() || (request.resource.data.role == 'admin' && request.resource.data.active == true));
+      allow update: if isMember() && email == me() && changed().hasOnly(['lang'])
+        && request.resource.data.lang in ['en', 'ms', 'id'];
+    }
+
+    match /tasks/{id} {
+      allow read: if isMember();
+      allow create: if isParent()
+        && exactly(['title', 'who', 'repeat', 'day', 'date', 'doneAt', 'doneBy', 'live', 'createdBy', 'createdAt'])
+        && filled(request.resource.data.title, 120)
+        && text(request.resource.data.who, 100)
+        && request.resource.data.repeat in ['none', 'daily', 'weekly']
+        && request.resource.data.doneAt == null && request.resource.data.doneBy == null
+        && request.resource.data.live == true
+        && request.resource.data.createdBy == me()
+        && request.resource.data.createdAt == request.time;
+      allow update: if isParent() && changed().hasOnly(['live']) && request.resource.data.live == false;
+      // ticking a one-off task
+      allow update: if isMember() && resource.data.repeat == 'none' && changed().hasOnly(['doneAt', 'doneBy'])
+        && (isParent() || resource.data.who in ['', me()])
+        && ((request.resource.data.doneAt == request.time && request.resource.data.doneBy == me())
+          || (request.resource.data.doneAt == null && request.resource.data.doneBy == null
+              && (isParent() || resource.data.doneBy == me())));
+    }
+
+    // ticks for repeating tasks, one per task per day
+    match /done/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && exactly(['task', 'date', 'by', 'at'])
+        && request.resource.data.by == me()
+        && request.resource.data.at == request.time
+        && id == request.resource.data.task + '_' + request.resource.data.date
+        && (isParent() || get(/databases/$(database)/documents/tasks/$(request.resource.data.task)).data.who in ['', me()]);
+      allow delete: if isMember() && (isParent() || resource.data.by == me());
+    }
+
+    function goodItem(d) {
+      return exactly(['name', 'qty', 'cat', 'status', 'staple', 'gone', 'live', 'addedBy', 'boughtBy', 'at'])
+        && filled(d.name, 80) && text(d.qty, 40)
+        && d.cat in ['groceries', 'cleaning', 'toiletries', 'baby', 'household']
+        && d.status in ['need', 'bought']
+        && d.staple is bool && d.gone is bool && d.live is bool
+        && d.at is timestamp;
+    }
+    match /shopping/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && goodItem(request.resource.data)
+        && request.resource.data.addedBy == me() && request.resource.data.at == request.time
+        && request.resource.data.status == 'need' && request.resource.data.boughtBy == null
+        && request.resource.data.gone == false && request.resource.data.live == true;
+      allow update: if isMember() && goodItem(request.resource.data)
+        && request.resource.data.addedBy == resource.data.addedBy
+        && (request.resource.data.boughtBy == null || request.resource.data.boughtBy == me()
+            || request.resource.data.boughtBy == resource.data.boughtBy);
+    }
+
+    match /notes/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && exactly(['text', 'by', 'at', 'live'])
+        && filled(request.resource.data.text, 300)
+        && request.resource.data.by == me() && request.resource.data.at == request.time
+        && request.resource.data.live == true;
+      allow update: if isMember() && changed().hasOnly(['live']) && request.resource.data.live == false
+        && (isParent() || resource.data.by == me());
+    }
+
+    // ---------- petty cash: records are added, never edited away or deleted ----------
+
+    // The balance can only move together with one new record, by exactly that record's amount.
+    match /cash/box {
+      allow read: if canMoney();
+      allow create: if isAdmin() && exactly(['balanceSen', 'last'])
+        && request.resource.data.balanceSen == 0 && request.resource.data.last == '';
+      allow update: if canMoney() && exactly(['balanceSen', 'last'])
+        && !exists(/databases/$(database)/documents/cashEntries/$(request.resource.data.last))
+        && existsAfter(/databases/$(database)/documents/cashEntries/$(request.resource.data.last))
+        && movedBy(getAfter(/databases/$(database)/documents/cashEntries/$(request.resource.data.last)).data);
+    }
+    function movedBy(e) {
+      return (e.own == true && request.resource.data.balanceSen == resource.data.balanceSen)
+        || (e.own == false && request.resource.data.balanceSen == resource.data.balanceSen + e.sen);
+    }
+
+    match /cashEntries/{id} {
+      allow read: if canMoney();
+      allow create: if canMoney()
+        && exactly(['kind', 'sen', 'own', 'cat', 'note', 'by', 'date', 'at', 'ref', 'receivedAt', 'receivedBy', 'hasReceipt'])
+        && request.resource.data.sen is int
+        && request.resource.data.sen >= -100000000 && request.resource.data.sen <= 100000000
+        && request.resource.data.own is bool
+        && request.resource.data.hasReceipt is bool
+        && text(request.resource.data.cat, 20)
+        && text(request.resource.data.note, 200)
+        && request.resource.data.by == me()
+        && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.at == request.time
+        && request.resource.data.receivedAt == null && request.resource.data.receivedBy == null
+        && getAfter(/databases/$(database)/documents/cash/box).data.last == id
+        && (isExpense(id) || isTopup() || isReversal(id) || isRepay(id) || isAdjust(id));
+
+      // the person receiving cash confirms it
+      allow update: if canMoney() && resource.data.kind == 'topup' && resource.data.receivedAt == null
+        && resource.data.by != me()
+        && changed().hasOnly(['receivedAt', 'receivedBy'])
+        && request.resource.data.receivedAt == request.time && request.resource.data.receivedBy == me();
+      // a receipt photo added later
+      allow update: if canMoney() && resource.data.kind == 'expense' && resource.data.hasReceipt == false
+        && changed().hasOnly(['hasReceipt']) && request.resource.data.hasReceipt == true
+        && (resource.data.by == me() || isAdmin())
+        && existsAfter(/databases/$(database)/documents/receipts/$(id));
+    }
+
+    // Each check looks at `kind` first, so it only reads other documents when it applies.
+    function isExpense(id) {
+      let d = request.resource.data;
+      return d.kind == 'expense' && d.sen < 0 && d.ref == null
+        && !id.matches('^(rev|pay|adj)_.*')
+        && d.cat in ['groceries', 'household', 'transport', 'baby', 'medical', 'other']
+        && (d.hasReceipt == false || existsAfter(/databases/$(database)/documents/receipts/$(id)));
+    }
+    function isTopup() {
+      let d = request.resource.data;
+      return d.kind == 'topup' && isAdmin() && d.sen > 0 && d.own == false && d.ref == null && d.hasReceipt == false;
+    }
+    function record(ref) { return get(/databases/$(database)/documents/cashEntries/$(ref)).data; }
+    function opposite(d, old) {
+      return old.kind in ['expense', 'topup', 'adjust'] && d.sen == -old.sen && d.own == old.own;
+    }
+    function samePurchase(d, old) { return old.kind == 'expense' && old.own == true && d.sen == old.sen; }
+    function isReversal(id) {
+      let d = request.resource.data;
+      return d.kind == 'reversal' && isAdmin() && id == 'rev_' + d.ref && d.hasReceipt == false
+        && !exists(/databases/$(database)/documents/cashEntries/$('pay_' + d.ref))
+        && opposite(d, record(d.ref));
+    }
+    function isRepay(id) {
+      let d = request.resource.data;
+      return d.kind == 'repay' && isAdmin() && id == 'pay_' + d.ref && d.hasReceipt == false
+        && !exists(/databases/$(database)/documents/cashEntries/$('rev_' + d.ref))
+        && samePurchase(d, record(d.ref));
+    }
+    function isAdjust(id) {
+      let d = request.resource.data;
+      return d.kind == 'adjust' && isAdmin() && id == 'adj_' + d.ref && d.own == false && d.hasReceipt == false
+        && d.sen == get(/databases/$(database)/documents/cashCounts/$(d.ref)).data.diffSen;
+    }
+
+    match /receipts/{id} {
+      allow read: if canMoney();
+      allow create: if canMoney() && exactly(['img', 'by'])
+        && request.resource.data.by == me()
+        && filled(request.resource.data.img, 700000)
+        && getAfter(/databases/$(database)/documents/cashEntries/$(id)).data.hasReceipt == true
+        && (getAfter(/databases/$(database)/documents/cashEntries/$(id)).data.by == me() || isAdmin());
+    }
+
+    match /cashCounts/{id} {
+      allow read: if canMoney();
+      allow create: if canMoney() && member().role in ['admin', 'helper']
+        && exactly(['countedSen', 'systemSen', 'diffSen', 'note', 'by', 'at'])
+        && request.resource.data.countedSen is int && request.resource.data.countedSen >= 0
+        && request.resource.data.systemSen is int
+        && request.resource.data.diffSen == request.resource.data.countedSen - request.resource.data.systemSen
+        && text(request.resource.data.note, 200)
+        && request.resource.data.by == me()
+        && request.resource.data.at == request.time;
+    }
+  }
+}

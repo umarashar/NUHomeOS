@@ -1,0 +1,14 @@
+{
+  "name": "home-os",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test logic.test.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-home-os \"node --test rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.1",
+    "firebase-tools": "^16.0.0"
+  }
+}
