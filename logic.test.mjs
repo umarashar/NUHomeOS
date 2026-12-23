@@ -169,6 +169,12 @@ test('calendar: events repeat weekly or yearly, and tasks land on their days', a
   assert.equal(eventOn(e('2026-12-24', 'week'), '2026-12-17'), false);
   assert.equal(eventOn(e('2026-12-24', 'year'), '2027-12-24'), true);
   assert.equal(eventOn(e('2028-02-29', 'year'), '2029-02-28'), true);
+  const { eventSpan } = await import('./logic.js');
+  const trip = (repeat) => ({ ...e('2026-12-30', repeat), end: '2027-01-02' });
+  assert.deepEqual(['2026-12-29', '2026-12-30', '2027-01-02', '2027-01-03'].map((d) => eventOn(trip('none'), d)), [false, true, true, false]);
+  assert.deepEqual(eventSpan(trip('year'), '2028-01-01'), { from: '2027-12-30', to: '2028-01-02' });
+  assert.deepEqual(eventSpan(trip('week'), '2027-01-08'), { from: '2027-01-06', to: '2027-01-09' });
+  assert.equal(eventOn(trip('week'), '2027-01-04'), false);
   assert.deepEqual(eventsOn([e('2026-12-24', 'none', 'b', '19:00'), e('2026-12-24', 'none', 'a')], '2026-12-24').map((x) => x.title), ['a', 'b']);
   const made = Date.parse('2026-12-01T02:00:00Z');
   const tasks = [

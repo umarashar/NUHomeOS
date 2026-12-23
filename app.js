@@ -68,8 +68,10 @@ const everyone = () => S.members;
 /* Things added one after another (shopping, tasks, calendar) go out together: one message per person. */
 const MARKS = { buy: '🛒', list: '🛒', task: '✅', event: '📅', eventChange: '📅', eventOff: '📅' };
 const SAY = { buy: 'n_buy', list: 'n_list', event: 'n_event', eventChange: 'n_event_change', eventOff: 'n_event_off' };
-const whenIn = (x, lang) => [new Intl.DateTimeFormat(localeOf(lang), { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(x.day + 'T00:00:00Z')),
-  x.time ? new Intl.DateTimeFormat(localeOf(lang), { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' }).format(new Date('2000-01-01T' + x.time + ':00Z')) : ''].filter(Boolean).join(', ');
+const dateIn = (day, lang) => new Intl.DateTimeFormat(localeOf(lang), { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(day + 'T00:00:00Z'));
+const whenIn = (x, lang) => [dateIn(x.day, lang),
+  x.time ? new Intl.DateTimeFormat(localeOf(lang), { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' }).format(new Date('2000-01-01T' + x.time + ':00Z')) : ''].filter(Boolean).join(', ') +
+  (x.end > x.day ? ' – ' + dateIn(x.end, lang) : '');
 function compose(batch) {
   if (!S.me) return [];
   return [...new Set(batch.map((x) => x.to))].map((to) => {
@@ -101,7 +103,7 @@ const outbox = createOutbox({
   },
 });
 function tellFamily(kind, id, v) {
-  for (const m of S.members.filter(canHear)) outbox.add({ to: m.id, kind, id, name: v.title, day: v.day, time: v.time });
+  for (const m of S.members.filter(canHear)) outbox.add({ to: m.id, kind, id, name: v.title, day: v.day, end: v.end, time: v.time });
 }
 // putting the app away sends whatever is waiting
 addEventListener('pagehide', () => outbox.flush());
@@ -111,7 +113,7 @@ addEventListener('pagehide', () => outbox.flush());
 function saveEvent(item, v) {
   const id = item?.id || store.newId('events');
   act(item ? actions.editEvent(item, v) : actions.addEvent({ ...v, id }));
-  if (item && item.title === v.title && item.day === v.day && item.time === v.time) return toast(t('saved'));
+  if (item && item.title === v.title && item.day === v.day && (item.end || '') === v.end && item.time === v.time) return toast(t('saved'));
   const unsent = outbox.find(id);
   tellFamily(item && unsent?.kind !== 'event' ? 'eventChange' : 'event', id, v);
   toast(t('saved'));
@@ -120,7 +122,7 @@ function removeEvent(item) {
   act(actions.removeEvent(item));
   const unsent = outbox.find(item.id);
   outbox.drop(item.id);
-  const past = item.repeat === 'none' && item.day < S.today;
+  const past = item.repeat === 'none' && (item.end || item.day) < S.today;
   if (unsent?.kind !== 'event' && !past) tellFamily('eventOff', item.id, item);
   toast(item.title + ' ×', () => {
     act(actions.restoreEvent(item));

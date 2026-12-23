@@ -80,7 +80,7 @@ Then, on your own phones: record a test top-up, have your helper tap **Received*
 
 - **＋ button:** buy something, spent money, a task, a note, or a calendar event.
 - **Who should buy it:** after adding to the list, tap a name in the bar at the bottom. Add several first and choose once.
-- **Calendar:** events for the whole family or chosen people, once, weekly or yearly, with public holidays and tasks. Daily tasks show in the day's list only, not in the squares.
+- **Calendar:** events for the whole family or chosen people, for one day or several (set an end date), once, weekly or yearly, with public holidays and tasks. Daily tasks show in the day's list only, not in the squares.
 - **Notifications:** shopping, tasks and calendar changes wait about 30 seconds (or until you put the app away), then go as **one** message per person. The **Notifications** tab keeps them all, even if a phone did not ring.
 - **Children:** add them under **Star missions** (or **Add task → Add child**); they can then be given tasks. Any grown-up can tick a child's task.
 - **Evening:** from 6 pm the colours dim, and by 8 pm it is night colours. Daylight returns between 6:30 and 7:30 am.

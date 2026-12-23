@@ -115,7 +115,8 @@ export function minuteOfDay(date) {
 }
 
 // The family calendar. Weekly events come round on the same weekday from their first day, yearly ones on the same date.
-export function eventOn(e, day) {
+// An event with an end date covers every day up to it, and so does each time it comes round.
+function startsOn(e, day) {
   if (day === e.day) return true;
   if (day < e.day) return false;
   if (e.repeat === 'week') return weekday(day) === weekday(e.day);
@@ -123,6 +124,21 @@ export function eventOn(e, day) {
   if (e.repeat === 'year') return day.slice(5, 7) === e.day.slice(5, 7) && day === monthDue(day, Number(e.day.slice(8)));
   return false;
 }
+export const MAX_SPAN = 366;
+export const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+// how many days an event runs past its first one
+export const eventDays = (e) => (e?.end > e?.day ? Math.min(daysBetween(e.day, e.end), MAX_SPAN) : 0);
+// The occurrence that covers a day, as { from, to }, or null.
+export function eventSpan(e, day) {
+  if (day < e.day) return null;
+  const more = eventDays(e);
+  for (let back = 0; back <= more; back++) {
+    const from = addDays(day, -back);
+    if (startsOn(e, from)) return { from, to: addDays(from, more) };
+  }
+  return null;
+}
+export const eventOn = (e, day) => !!eventSpan(e, day);
 export const eventsOn = (events, day) => events.filter((e) => eventOn(e, day))
   .sort((a, b) => (a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title));
 

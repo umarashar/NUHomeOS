@@ -16,16 +16,28 @@ const mayChange = (app, e) => app.isParent() || e.addedBy === app.S.user;
 const PALM = '🌴';
 const holidayNote = (h) => [t('holiday'), h.note === 'tentative' ? t('tentative') : h.note === 'employer' ? t('byEmployer') : '', h.where === 'kl' ? t('klOnly') : h.where === 'sel' ? t('selOnly') : ''].filter(Boolean).join(' · ');
 
-const eventRow = (app, e, day) => `<button type="button" class="shoprow evrow" data-ev="${esc(e.id)}" data-on="${day}">
-  <span class="pic">${eventPic(e.title)}</span><span class="title">${esc(e.title)}<span class="sub">${esc([fmtClock(e.time), forWhom(app, e), repeats(e)].filter(Boolean).join(' · '))}</span></span></button>`;
+const shortDate = (app, d) => app.fmtDate(d, { day: 'numeric', month: 'short' });
+function eventRow(app, e, day) {
+  const { from, to } = L.eventSpan(e, day);
+  const long = to > from;
+  const when = [long ? shortDate(app, from) + ' – ' + shortDate(app, to) : '', long && !e.time ? '' : fmtClock(e.time)];
+  return `<button type="button" class="shoprow evrow" data-ev="${esc(e.id)}" data-on="${day}">
+  <span class="pic">${eventPic(e.title)}</span><span class="title">${esc(e.title)}<span class="sub">${esc([...when, forWhom(app, e), repeats(e)].filter(Boolean).join(' · '))}</span></span></button>`;
+}
 
 // The next seven days, for the strip across the family screen and the top of the Today page.
 export function whatsOn(app, most = 4) {
-  const rows = [];
+  const rows = [], told = new Set(); // something lasting several days is named once
   for (let i = 0; i < 7 && rows.length < most; i++) {
     const day = L.addDays(app.S.today, i);
     const found = [...holidaysOn(day, getLang()).map((h) => ({ pic: PALM, text: h.name })),
-      ...L.eventsOn(app.S.events, day).map((e) => ({ pic: eventPic(e.title), text: (e.time ? fmtClock(e.time) + ' ' : '') + e.title }))];
+      ...L.eventsOn(app.S.events, day).flatMap((e) => {
+        const { from, to } = L.eventSpan(e, day);
+        if (told.has(e.id + from)) return [];
+        told.add(e.id + from);
+        const text = (e.time && day === from ? fmtClock(e.time) + ' ' : '') + e.title + (to > from ? ' · ' + t('until', { date: shortDate(app, to) }) : '');
+        return [{ pic: eventPic(e.title), text }];
+      })];
     for (const x of found) if (rows.length < most) rows.push({ ...x, day, i });
   }
   return rows.map((x) => `<span class="on-item ${x.i === 0 ? 'now' : ''}">${x.pic} <b>${esc(x.i === 0 ? t('today') : x.i === 1 ? t('tomorrow') : app.fmtDate(x.day, { weekday: 'short', day: 'numeric' }))}</b> ${esc(x.text)}</span>`).join('');
@@ -124,7 +136,9 @@ export function eventSheet(app, item, day) {
   const s = openSheet(t(item ? 'editEvent' : 'addEvent'), `<form class="stack">
     <div class="chips">${PRESETS.map((k) => `<button type="button" class="chip add" data-preset="${esc(t(k))}">${eventPic(t(k))} ${t(k)}</button>`).join('')}</div>
     <label>${t('eventWhat')}<input name="title" autocapitalize="words" maxlength="80" value="${esc(item?.title || '')}" required></label>
-    <label>${t('date')}<input name="date" type="date" value="${esc(item ? item.day : day)}" required></label>
+    <label>${t('startDate')}<input name="date" type="date" value="${esc(item ? item.day : day)}" required></label>
+    <label>${t('endDate')}<input name="end" type="date" value="${esc(item ? (item.end > item.day ? item.end : item.day) : day)}"></label>
+    <p class="muted small">${t('endHint')}</p>
     <p class="label">${t('eventTime')}</p>${choice('time', [...TIMES.map((x) => [x, fmtClock(x)]), ['other', t('otherTime')]], TIMES.includes(time) ? time : 'other')}
     <input name="clock" type="time" value="${esc(TIMES.includes(time) ? '' : time)}" aria-label="${t('otherTime')}">
     <p class="label">${t('eventWho')}</p><div class="chips">${people.map((p) => `<label class="chip radio ${who.has(p.id) ? 'on' : ''}"><input type="checkbox" name="who" value="${esc(p.id)}" ${who.has(p.id) ? 'checked' : ''}><span>${esc(p.name)}</span></label>`).join('')}</div>
@@ -134,14 +148,21 @@ export function eventSheet(app, item, day) {
     ${item ? `<button class="btn danger" type="button" id="del">${t('remove')}</button>` : ''}</form>`);
   const form = $('form', s);
   const pickTime = (value) => { form.querySelector(`input[name=time][value="${value}"]`).checked = true; syncChips(form); };
+  // moving the start moves the end with it, so the event keeps its length
+  let length = L.eventDays(item);
+  const { date: first, end: last } = form.elements;
+  first.addEventListener('change', () => { if (first.value) last.value = L.addDays(first.value, length); });
+  last.addEventListener('change', () => { if (last.value >= first.value) length = L.eventDays({ day: first.value, end: last.value }); });
   form.elements.clock.addEventListener('input', (e) => { if (e.target.value) pickTime('other'); });
   s.querySelectorAll('[data-preset]').forEach((b) => { b.onclick = () => { form.elements.title.value = b.dataset.preset; }; });
   onSubmit(s, (f) => {
     const title = f.title.value.trim();
     const date = f.date.value;
     if (!title || !date) return;
+    const end = f.end.value;
+    if (end && (end < date || L.daysBetween(date, end) > L.MAX_SPAN)) return toast(t('badEnd'));
     const v = {
-      title, day: date,
+      title, day: date, end: end > date ? end : '',
       time: f.time.value === 'other' ? f.clock.value.slice(0, 5) : f.time.value,
       who: [...f.querySelectorAll('input[name=who]:checked')].map((x) => x.value),
       repeat: f.repeat.value,

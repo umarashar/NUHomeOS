@@ -224,6 +224,12 @@ test('calendar: anyone at home can add, only parents or the adder can change', a
   await assertSucceeds(h.a.removeEvent(await by('Day off')));
   await assertFails(d.a.addEvent({ ...dinner, time: 'soon' }));
   await assertFails(d.a.addEvent({ ...dinner, repeat: 'daily' }));
+  // several days, and events saved before end dates existed
+  await assertSucceeds(d.a.addEvent({ ...dinner, title: 'Trip', time: '', end: '2099-01-03' }));
+  await assertSucceeds(d.a.editEvent(await by('Trip'), { ...dinner, title: 'Trip', end: '' }));
+  await assertFails(d.a.addEvent({ ...dinner, end: 'later' }));
+  await assertSucceeds(d.store.batch([{ op: 'set', col: 'events', id: 'older', data: { title: 'Older', day: TODAY, time: '', who: [], repeat: 'none', live: true, addedBy: DAD, at: d.store.now() } }]));
+  await assertSucceeds(d.a.removeEvent(await by('Older')));
 });
 
 test('notifications: anyone at home can leave one, only the reader sees it', async () => {
