@@ -1,0 +1,82 @@
+// "Try it" mode: sample data kept only on this phone, until config.js is filled in.
+import { todayStr } from './logic.js';
+
+const KEY = 'homeos-demo-v1';
+
+function seed() {
+  const now = Date.now(), today = todayStr();
+  const task = (title, who, repeat, extra = {}) => ({ title, who, repeat, day: null, date: null, doneAt: null, doneBy: null, live: true, createdBy: 'dad@demo', createdAt: now, ...extra });
+  const item = (name, qty, cat, staple) => ({ name, qty, cat, status: 'need', staple, gone: false, live: true, addedBy: 'mum@demo', boughtBy: null, at: now });
+  const e = (kind, sen, by, cat, note, ago, extra = {}) => ({ kind, sen, own: false, cat, note, by, date: today, at: now - ago, ref: null, receivedAt: null, receivedBy: null, hasReceipt: false, ...extra });
+  return {
+    members: {
+      'dad@demo': { name: 'Dad', role: 'admin', lang: 'en', money: true, active: true },
+      'mum@demo': { name: 'Mum', role: 'admin', lang: 'en', money: true, active: true },
+      'helper@demo': { name: 'Helper', role: 'helper', lang: 'en', money: true, active: true },
+    },
+    tasks: {
+      t1: task('Water the plants', 'helper@demo', 'daily'),
+      t2: task('Change bed sheets', 'helper@demo', 'weekly', { day: new Date(today + 'T00:00:00Z').getUTCDay() }),
+      t3: task('Take out the rubbish', '', 'daily'),
+      t4: task('Book air-con service', 'dad@demo', 'none', { date: today }),
+    },
+    done: {},
+    shopping: {
+      s1: item('Rice', '5 kg', 'groceries', true),
+      s2: item('Eggs', '1 tray', 'groceries', true),
+      s3: item('Dish soap', '', 'cleaning', true),
+      s4: item('Diapers', 'size L', 'baby', true),
+    },
+    notes: { n1: { text: 'Plumber is coming at 3 pm', by: 'mum@demo', at: now, live: true } },
+    cash: { box: { balanceSen: 25750, last: 'c2' } },
+    cashEntries: {
+      c1: e('topup', 30000, 'dad@demo', '', 'Weekly cash', 7200000),
+      c2: e('expense', -4250, 'helper@demo', 'groceries', 'Vegetables and fish', 3600000),
+    },
+    receipts: {}, cashCounts: {},
+  };
+}
+
+export function demoStore(storage = globalThis.localStorage) {
+  let db;
+  try { db = JSON.parse(storage.getItem(KEY)); } catch { db = null; }
+  db = db || seed();
+  const subs = new Set();
+  const copy = (v) => JSON.parse(JSON.stringify(v));
+  const read = (spec) => {
+    if (spec.id) { const d = db[spec.col][spec.id]; return d ? { id: spec.id, ...copy(d) } : null; }
+    let rows = Object.entries(db[spec.col]).map(([id, d]) => ({ id, ...copy(d) }));
+    if (spec.where) rows = rows.filter((r) => r[spec.where[0]] === spec.where[1]);
+    if (spec.order) rows.sort((a, b) => b[spec.order] - a[spec.order]);
+    return spec.limit ? rows.slice(0, spec.limit) : rows;
+  };
+  const meta = { fromCache: false, hasPendingWrites: false };
+  let seq = 0;
+  return {
+    now: () => Date.now(),
+    inc: (n) => ({ __inc: n }),
+    newId: () => 'x' + Date.now().toString(36) + (seq++) + Math.random().toString(36).slice(2, 6),
+    watch(spec, cb) {
+      const sub = () => cb(read(spec), meta);
+      subs.add(sub);
+      queueMicrotask(() => subs.has(sub) && sub());
+      return () => subs.delete(sub);
+    },
+    batch(ops) {
+      for (const o of ops) {
+        if (o.op === 'delete') delete db[o.col][o.id];
+        else if (o.op === 'set') db[o.col][o.id] = copy(o.data);
+        else {
+          const cur = db[o.col][o.id];
+          if (!cur) return Promise.reject(new Error('missing ' + o.col + '/' + o.id));
+          for (const [k, v] of Object.entries(o.data)) cur[k] = v && v.__inc !== undefined ? (cur[k] || 0) + v.__inc : v;
+        }
+      }
+      try { storage.setItem(KEY, JSON.stringify(db)); } catch { /* full or private mode */ }
+      queueMicrotask(() => [...subs].forEach((s) => s()));
+      return Promise.resolve();
+    },
+    get: (col, id) => Promise.resolve(read({ col, id })),
+    all: (col) => Promise.resolve(read({ col })),
+  };
+}
