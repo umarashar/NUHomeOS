@@ -98,6 +98,8 @@ The screen gets its own account. It shows tasks, shopping, notes and missions, a
 
 Anyone in the house can tick things on it, including stars. Parents approve at the reward step, and can untick a star.
 
+The family screen brings its own font and colour icons (`nunito.woff2`, `emoji.woff2`; licences in `font-licenses.txt`), and has a layout for both landscape and portrait. Whether it turns when you rotate the screen depends on the screen's browser.
+
 ## Notifications (free Cloudflare account)
 
 An iPhone app on GitHub cannot send notifications by itself. A small "sender" on Cloudflare does it. It needs the activity log switched on first (see below), because only the owner may set the sender address.

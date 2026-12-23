@@ -13,9 +13,9 @@ export function buildBig(demo) {
     <header class="boardtop"><div class="clock" id="clock"></div><div><p class="boarddate" id="date"></p><span class="pill" id="status" hidden></span></div>
       <button class="iconbtn" data-act="settings" aria-label="${t('settings')}">⚙︎</button></header>
     <div class="boardcols">
-    <section class="col" aria-label="${t('tasks')}"><h2>${t('tasks')}</h2><div id="btasks"></div></section>
-    <section class="col" aria-label="${t('shopping')}"><h2>${t('shopping')}</h2><div id="bshop"></div></section>
-    <section class="col"><div id="bhouse"></div><div id="bnotes"></div><div id="bkids"></div></section></div>
+    <section class="col" aria-label="${t('tasks')}"><h2>✅ ${t('tasks')}</h2><div id="btasks"></div></section>
+    <section class="col" aria-label="${t('shopping')}"><h2>🛒 ${t('shopping')}</h2><div id="bshop"></div></section>
+    <section class="col" aria-label="${t('notes')}"><h2>📌 ${t('notes')}</h2><div id="bnotes"></div><div id="bhouse"></div><div id="bkids"></div></section></div>
     <footer class="boardbar">
       <button class="btn primary" data-act="pBuy">🛒 ${t('pBuy')}</button>
       <button class="btn" data-act="addNote">📝 ${t('pNote')}</button>
@@ -43,7 +43,8 @@ export function renderBig(app) {
 
   $('#bhouse').innerHTML = due.length ? houseCard(due.filter((r) => r.done).length, due.length) : '';
   const notes = [...S.notes].sort((a, b) => b.at - a.at).slice(0, 4);
-  $('#bnotes').innerHTML = `<div class="card"><h2>${t('notes')}</h2>${notes.length ? notes.map((n) => `<div class="note"><div><p>${esc(n.text)}</p><p class="muted small">${esc(app.nameOf(n.by))} · ${app.fmtDate(L.dayOf(n.at))}</p></div></div>`).join('') : `<p class="muted">${t('noNotes')}</p>`}</div>`;
+  $('#bnotes').innerHTML = notes.length ? `<div class="card">${notes.map((n) => `<div class="note"><div><p>${esc(n.text)}</p><p class="muted small">${esc(app.nameOf(n.by))} · ${app.fmtDate(L.dayOf(n.at))}</p></div></div>`).join('')}</div>`
+    : `<p class="card muted">${t('noNotes')}</p>`;
   const kids = S.kidsCfg?.kids || [];
   $('#bkids').innerHTML = kids.map((kid) => {
     const p = L.kidProgress(S.kidStats.find((x) => x.id === kid.id));

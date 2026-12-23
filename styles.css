@@ -195,17 +195,26 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 @keyframes fall { to { transform: translateY(125vh) rotate(360deg); } }
 
 /* ---------- family screen (a big touch screen read from across the room) ---------- */
-html.tv { font-size: clamp(16px, 2.1vmin, 44px); }
-html.tv body { font-size: 1.0625rem; overflow: hidden; }
+/* The big screen's browser has a thin fallback font and black-and-white emoji, so both travel with the app. */
+@font-face { font-family: Nunito; src: url(./nunito.woff2) format('woff2'); font-weight: 200 1000; font-display: swap; }
+@font-face { font-family: HomePics; src: url(./emoji.woff2) format('woff2'); font-display: swap;
+  unicode-range: U+200D, U+2615, U+2705, U+2728, U+2744, U+2764, U+2B50, U+FE0F, U+1F310, U+1F319, U+1F336, U+1F338, U+1F33E, U+1F345, U+1F34A-1F34C, U+1F34E, U+1F357, U+1F35A, U+1F35C, U+1F35E, U+1F368, U+1F36A, U+1F36C, U+1F373, U+1F375, U+1F37C-1F37D, U+1F381, U+1F389, U+1F392, U+1F3A1, U+1F3C5, U+1F3E0, U+1F408, U+1F41F, U+1F455, U+1F48A, U+1F4A1, U+1F4A7, U+1F4B5, U+1F4CC, U+1F4DA, U+1F4DD, U+1F4E3, U+1F4F7, U+1F50B, U+1F512, U+1F514, U+1F525, U+1F527, U+1F56F, U+1F5D1, U+1F680, U+1F697, U+1F6BD, U+1F6BF, U+1F6C1, U+1F6CF, U+1F6D2, U+1F6E2, U+1F954-1F955, U+1F95A-1F95B, U+1F961, U+1F963, U+1F969, U+1F96B-1F96C, U+1F990, U+1F99F, U+1F9C0, U+1F9C2-1F9C5, U+1F9C8, U+1F9CA, U+1F9F4, U+1F9F7-1F9FE, U+1FA7A, U+1FA92, U+1FAA5, U+1FAB4; }
+html.tv { font-size: clamp(18px, 2.5vmin, 54px); --muted: #524d45; --line: #d9d2c6; }
+html.tv body { font-size: 1.0625rem; font-weight: 600; font-family: Nunito, HomePics, sans-serif; overflow: hidden; }
+html.tv h1, html.tv h2, html.tv h3, html.tv b, html.tv .btn, html.tv .chip, html.tv .shoprow .title { font-weight: 800; }
 .board { display: flex; flex-direction: column; gap: 1rem; height: 100vh; height: 100dvh; padding: 1rem 1.25rem; }
 .board .banner { max-width: none; padding-top: 4px; }
 .boardtop { display: flex; align-items: center; gap: 1.5rem; }
-.clock { font-size: 3.4rem; font-weight: 700; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.clock { font-size: 3.4rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .boarddate { font-size: 1.3rem; color: var(--muted); }
 .boardtop .iconbtn { margin-left: auto; min-width: 3rem; height: 3rem; font-size: 1.6rem; }
 .boardcols { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.1fr 1fr 0.95fr; grid-template-rows: minmax(0, 1fr); gap: 1.25rem; }
-.col { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.col > h2 { margin-bottom: 0.6rem; font-size: 1.25rem; }
+/* Three matching panels, so headings and first rows always line up. */
+.col { min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--card); border: 1px solid var(--line); border-radius: 1.2rem; padding: 0.9rem 0.9rem 0.3rem; box-shadow: 0 2px 10px rgb(60 45 20 / 0.08); }
+.col > h2 { margin: 0 0.2rem 0.7rem; font-size: 1.45rem; line-height: 1.3; }
+.board .col .card:not(.alert):not(.all), .board .col .shoprow { background: var(--bg); }
+.board .col .note p:not(.small) { font-size: 1.1rem; }
+.board .col .shoprow .sub { font-weight: 600; }
 .board .shoprow { min-height: 3.6rem; }
 .board .shoprow .pic { font-size: 1.6rem; }
 .board .shoprow .tick { width: 2rem; height: 2rem; }
