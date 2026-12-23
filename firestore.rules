@@ -62,8 +62,11 @@ service cloud.firestore {
 
     // the family calendar: anyone in the house can add, including at the family screen
     function goodEvent(d) {
-      return exactly(['title', 'day', 'time', 'who', 'repeat', 'live', 'addedBy', 'at'])
+      // 'end' is the last day of something longer than a day; events saved before it existed have none
+      return d.keys().hasOnly(['title', 'day', 'end', 'time', 'who', 'repeat', 'live', 'addedBy', 'at'])
+        && d.keys().hasAll(['title', 'day', 'time', 'who', 'repeat', 'live', 'addedBy', 'at'])
         && filled(d.title, 80) && isDay(d.day)
+        && (d.get('end', '') == '' || isDay(d.get('end', '')))
         && d.time is string && (d.time == '' || d.time.matches('^[0-2][0-9]:[0-5][0-9]$'))
         && d.who is list && d.who.size() <= 14
         && d.repeat in ['none', 'week', 'year']
@@ -78,7 +81,7 @@ service cloud.firestore {
       // parents, or whoever added it
       allow update: if isMember() && (isParent() || resource.data.addedBy == me())
         && goodEvent(request.resource.data)
-        && changed().hasOnly(['title', 'day', 'time', 'who', 'repeat', 'live']);
+        && changed().hasOnly(['title', 'day', 'end', 'time', 'who', 'repeat', 'live']);
     }
 
     // Each person's own list of notifications. Others can only drop a message in; only the reader sees it.
