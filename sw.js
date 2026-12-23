@@ -1,8 +1,8 @@
 // Keeps the app opening with no signal. Newest files when online, saved copy otherwise.
-const CACHE = 'homeos-v1';
+const CACHE = 'homeos-v2';
 const FILES = ['./', './index.html', './styles.css', './app.js', './i18n.js', './logic.js', './actions.js',
-  './store-firebase.js', './store-demo.js', './config.js', './vendor/firebase.js', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+  './store-firebase.js', './store-demo.js', './config.js', './firebase.js', './manifest.webmanifest',
+  './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

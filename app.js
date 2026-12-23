@@ -37,7 +37,7 @@ async function boot() {
     return who ? signedIn(who) : showPicker();
   }
   screen(`<p class="center muted">${t('loading')}</p>`);
-  fb = await import('./vendor/firebase.js');
+  fb = await import('./firebase.js');
   const { firebaseStore } = await import('./store-firebase.js');
   const app = fb.initializeApp(firebaseConfig);
   auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
@@ -121,7 +121,7 @@ addEventListener('offline', () => schedule());
 /* ---------- full screens (sign in etc.) ---------- */
 
 function screen(html) { $('#app').innerHTML = `<main class="solo">${html}</main>`; }
-const logo = `<img class="logo" src="./icons/icon-192.png" alt="" width="72" height="72"><h1>Home OS</h1>`;
+const logo = `<img class="logo" src="./icon-192.png" alt="" width="72" height="72"><h1>Home OS</h1>`;
 
 function showPicker() {
   reset();
