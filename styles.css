@@ -76,6 +76,7 @@ div.main { cursor: default; }
 .btn.danger { color: var(--danger); }
 .btn.small { min-height: 44px; padding: 8px 14px; white-space: nowrap; }
 .btn.wide { width: 100%; }
+#taskadd .btn { margin-bottom: 12px; }
 .btn:disabled { opacity: 0.5; }
 .link { background: none; border: 0; color: var(--accent); font-weight: 600; min-height: 44px; padding: 0 4px; font-size: 0.9rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
@@ -289,7 +290,7 @@ html.tv.turned #assignbar { bottom: 10rem; }
 /* ---------- what's on ---------- */
 .onstrip { display: flex; flex-wrap: wrap; gap: 4px 20px; width: 100%; text-align: left; color: var(--ink); cursor: pointer; }
 .card.onstrip { flex-direction: column; font: inherit; }
-.on-item { min-width: 0; overflow-wrap: anywhere; }
+.on-item { display: grid; grid-template-columns: 1.5em minmax(0, 1fr); column-gap: 4px; overflow-wrap: anywhere; text-wrap: pretty; }
 .on-item.now { font-weight: 700; }
 html.tv button.onstrip { flex: none; max-height: 5.4rem; overflow: hidden; padding: 0.55rem 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--accent-soft); font-size: 1.05rem; }
 

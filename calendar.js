@@ -35,12 +35,12 @@ export function whatsOn(app, most = 4) {
         const { from, to } = L.eventSpan(e, day);
         if (told.has(e.id + from)) return [];
         told.add(e.id + from);
-        const text = (e.time && day === from ? fmtClock(e.time) + ' ' : '') + e.title + (to > from ? ' · ' + t('until', { date: shortDate(app, to) }) : '');
+        const text = (e.time && day === from ? fmtClock(e.time) + ' ' : '') + e.title + (to > from ? '\u00a0· ' + t('until', { date: shortDate(app, to) }).replace(/ /g, '\u00a0') : '');
         return [{ pic: eventPic(e.title), text }];
       })];
     for (const x of found) if (rows.length < most) rows.push({ ...x, day, i });
   }
-  return rows.map((x) => `<span class="on-item ${x.i === 0 ? 'now' : ''}">${x.pic} <b>${esc(x.i === 0 ? t('today') : x.i === 1 ? t('tomorrow') : app.fmtDate(x.day, { weekday: 'short', day: 'numeric' }))}</b> ${esc(x.text)}</span>`).join('');
+  return rows.map((x) => `<span class="on-item ${x.i === 0 ? 'now' : ''}"><span>${x.pic}</span><span><b>${esc(x.i === 0 ? t('today') : x.i === 1 ? t('tomorrow') : app.fmtDate(x.day, { weekday: 'short', day: 'numeric' }))}</b> ${esc(x.text)}</span></span>`).join('');
 }
 
 export function openCalendar(app, day) {
