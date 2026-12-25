@@ -1,8 +1,8 @@
 // Keeps the app opening with no signal. Newest files when online, saved copy otherwise.
-const CACHE = 'homeos-v9';
+const CACHE = 'homeos-v11';
 const FILES = ['./', './index.html', './styles.css', './app.js', './i18n.js', './logic.js', './actions.js',
   './store-firebase.js', './store-demo.js', './config.js', './firebase.js', './manifest.webmanifest',
-  './ui.js', './pictures.js', './push.js', './fun.js', './shop.js', './kids.js', './bigscreen.js', './calendar.js', './daylight.js', './outbox.js', './holidays.js',
+  './ui.js', './pictures.js', './push.js', './fun.js', './shop.js', './kids.js', './bigscreen.js', './calendar.js', './daylight.js', './outbox.js', './holidays.js', './people.js', './ping.js', './solat.js', './prayers.js', './mealplan.js', './meals.js', './starters.js', './tonight.js', './saver.js', './photos.js', './magic.js', './nunito.woff2', './emoji.woff2',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -20,7 +20,7 @@ self.addEventListener('fetch', (e) => {
     const cache = await caches.open(CACHE);
     const saved = await cache.match(e.request, { ignoreSearch: true });
     const fresh = fetch(e.request, { cache: 'no-cache' }).then((res) => {
-      if (res.ok) cache.put(e.request, res.clone());
+      if (res.status === 200) cache.put(e.request, res.clone());
       return res;
     });
     if (!saved) return fresh;
@@ -35,16 +35,17 @@ self.addEventListener('push', (e) => {
   let data = {};
   try { data = e.data.json(); } catch { /* show the plain title */ }
   e.waitUntil(Promise.all([
-    self.registration.showNotification(data.title || 'NUHomeOS', { body: data.body || '', icon: './icon-192.png' }),
+    self.registration.showNotification(data.title || 'NUHomeOS', { body: data.body || '', icon: './icon-192.png', data: { open: data.open || 'inbox' }, ...(data.tag ? { tag: data.tag } : {}) }),
     self.navigator.setAppBadge?.().catch(() => {}),
   ]));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
+  const open_ = e.notification.data?.open || 'inbox';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     .then((open) => {
-      if (!open.length) return self.clients.openWindow('./#inbox');
-      open[0].postMessage('inbox');
+      if (!open.length) return self.clients.openWindow(open_ === 'home' ? './' : './#inbox');
+      open[0].postMessage(open_);
       return open[0].focus();
     }));
 });

@@ -1,12 +1,18 @@
-// The family screen (LG Swing): a calm board readable across the room, with big touch targets.
+// The family screen (LG Swing): pages readable across the room, with big touch targets and a menu that never moves.
 // Money never appears here, because anyone in the house can see and touch it.
-import { t, locale } from './i18n.js';
-import { $, esc, remember, recall } from './ui.js';
+import { t, locale, getLang } from './i18n.js';
+import { $, esc, say, remember, recall } from './ui.js';
 import * as L from './logic.js';
-import { itemPic, taskPic } from './pictures.js';
-import { houseCard } from './fun.js';
+import { itemPic, taskPic, eventPic, CAT_PIC } from './pictures.js';
 import { SHOP_CATS } from './actions.js';
-import { whatsOn } from './calendar.js';
+import { paintCalendar, resetCalendar, fmtHours, fmtClock } from './calendar.js';
+import { holidaysOn } from './holidays.js';
+import { initial, initials, shade, shadeOf } from './people.js';
+import { starsPage, resetPeriod } from './kids.js';
+import { mealsPage, resetMeals, dinnerCard, mealOn } from './meals.js';
+import { strip, needsTouch } from './prayers.js';
+import { bedNow, bedPage, bedChimes } from './tonight.js';
+import { pingPage, helpPage, helpOn, resetPing, receive, resumeHelp } from './ping.js';
 
 // Some screens pivot on their stand but their browser never turns the page, so the app can turn itself.
 // Each tap goes: normal, turned one way, turned the other way. The screen remembers the choice.
@@ -23,57 +29,122 @@ export function turnScreen() {
   applyTurn(next);
 }
 
-export function buildBig(demo) {
+let page = 'home';
+const MENU = [['home', '🏠', 'home'], ['calendar', '📅', 'calendar'], ['shopping', '🛒', 'shopping'], ['meals', '🍲', 'meals'], ['stars', '⭐', 'stars_'], ['photos', '🖼️', 'photos_'], ['ping', '👋', 'ping'], ['tonight', '🌙', 'tonight']];
+const ACTS = { photos: 'showPhotos', tonight: 'tonight' }; // these open over the page instead of being one
+export function setPage(app, next) {
+  if (next === 'calendar') resetCalendar(app.S.today);
+  resetPing(); resetPeriod(); resetMeals();
+  page = next;
+  const box = $('#page');
+  if (box) { box.innerHTML = ''; box.lastHtml = ''; delete box.dataset.shown; }
+  app.repaint();
+}
+
+export function buildBig(app, demo) {
   applyTurn(recall('homeos-turn') || '');
-  $('#app').innerHTML = `<div class="board">
-    ${demo ? `<div class="banner">${t('sample')}</div>` : ''}
-    <header class="boardtop"><div class="clock" id="clock"></div><div><p class="boarddate" id="date"></p><span class="pill" id="status" hidden></span></div>
-      <button class="btn turnbtn" data-act="turn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M18 2.5v4h-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>${t('turnScreen')}</button>
-      <button class="iconbtn" data-act="settings" aria-label="${t('settings')}">⚙︎</button></header>
-    <button type="button" class="onstrip" id="bon" data-act="calendar" hidden></button>
-    <div class="boardcols">
-    <section class="col" aria-label="${t('tasks')}"><h2>✅ ${t('tasks')}</h2><div id="btasks"></div></section>
-    <section class="col" aria-label="${t('shopping')}"><h2>🛒 ${t('shopping')}</h2><div id="bshop"></div></section>
-    <section class="col" aria-label="${t('notes')}"><h2>📌 ${t('notes')}</h2><div id="bnotes"></div><div id="bhouse"></div><div id="bkids"></div></section></div>
-    <footer class="boardbar">
-      <button class="btn" data-act="addTask">✅ ${t('addTask')}</button>
-      <button class="btn primary" data-act="pBuy">🛒 ${t('pBuy')}</button>
-      <button class="btn" data-act="addNote">📝 ${t('pNote')}</button>
-      <button class="btn" data-act="calendar">📅 ${t('calendar')}</button>
-      <button class="btn" data-act="kids">⭐ ${t('stars')}</button>
-      <button class="btn" data-act="dinner">🎡 ${t('dinner')}</button>
-    </footer></div>`;
+  page = 'home';
+  $('#app').innerHTML = `<div class="wall">
+    <nav class="side" id="side" aria-label="NUHomeOS"></nav>
+    <div class="wallmain">${demo ? `<div class="banner">${t('sample')}</div>` : ''}<main id="page"></main></div></div>`;
+  resumeHelp(app);
+}
+
+// Draws only when something changed, so a scrolled list stays where it was.
+function draw(box, html) {
+  if (box.lastHtml === html) return false;
+  const at = [...box.querySelectorAll('[data-keep]')].map((x) => x.scrollTop);
+  box.innerHTML = html;
+  box.lastHtml = html;
+  box.querySelectorAll('[data-keep]').forEach((x, i) => { x.scrollTop = at[i] || 0; });
+  return true;
 }
 
 export function renderBig(app) {
-  const S = app.S;
-  const now = new Date();
-  $('#clock').textContent = new Intl.DateTimeFormat(locale(), { timeZone: L.TZ, hour: 'numeric', minute: '2-digit' }).format(now);
-  $('#date').textContent = app.fmtDate(S.today, { weekday: 'long', day: 'numeric', month: 'long' });
+  receive(app);
+  const box = $('#page'), side = $('#side');
+  const bed = bedNow(app), show = helpOn() ? 'help' : bed ? 'bed' : page;
+  document.documentElement.classList.toggle('bedtime', show === 'bed');
+  if (bed) bedChimes(app, bed);
+  document.documentElement.classList.toggle('helping', show === 'help');
+  draw(side, MENU.map(([id, pic, label]) => `<button class="${show === id ? 'on' : ''}" ${show === id ? 'aria-current="page"' : ''} data-act="${ACTS[id] || 'page'}" data-id="${id}"><span class="pic">${pic}</span><span>${t(label)}</span></button>`).join('')
+    + `<span class="sidefoot"><span class="pill" id="status" hidden></span><span class="footrow"><button data-act="turn" aria-label="${t('turnScreen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M18 2.5v4h-4"/></svg></button><button data-act="settings" aria-label="${t('settings')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 4.500v5h4v-5zM7 14.500v5h4v-5z"/></svg></button></span></span>`);
+  box.className = 'pg-' + show;
+  if (show === 'help') helpPage(app, box);
+  else if (show === 'bed') bedPage(app, box, bed);
+  else if (show === 'meals') mealsPage(app, box);
+  else if (show === 'calendar') paintCalendar(app, box);
+  else if (show === 'shopping') draw(box, shopping(app));
+  else if (show === 'stars') starsPage(app, box);
+  else if (show === 'ping') pingPage(app, box);
+  else draw(box, home(app));
+}
 
-  const on = whatsOn(app);
-  $('#bon').hidden = !on;
-  $('#bon').innerHTML = on;
+/* ---------- home ---------- */
 
-  const { due, later } = L.tasksForToday(S.tasks, S.done, S.today);
-  $('#btasks').innerHTML = (due.length ? due.map((r) => `<button class="shoprow ${r.done ? 'got' : ''}" data-act="toggleTask" data-id="${esc(r.task.id)}" aria-pressed="${r.done}">
-      <span class="pic">${taskPic(r.task.title)}</span><span class="title">${esc(r.task.title)}<span class="sub">${r.overdue ? `<b class="late">${t('overdue')}</b> · ` : ''}${esc(r.task.who ? app.nameOf(r.task.who) : t('anyone'))}</span></span><span class="tick">${r.done ? '✓' : ''}</span></button>`).join('')
-    : `<p class="card muted">${t('noTasks')}</p>`) +
-    (later.length ? `<h3>${t('comingUp')}</h3><ul class="card list">${later.slice(0, 4).map((r) => `<li class="row"><div class="main"><span class="title">${taskPic(r.task.title)} ${esc(r.task.title)}</span></div><span class="amt">${app.fmtDate(r.date)}</span></li>`).join('')}</ul>` : '');
+function dayName(app, day) {
+  if (day === L.addDays(app.S.today, 1)) return t('tomorrow');
+  return app.fmtDate(day, { weekday: 'long', day: 'numeric', month: 'short' });
+}
+function nextCard(app, x, big, minute) {
+  const S = app.S, today = x.day === S.today;
+  const wait = x.hours ? x.hours.from - minute : 0;
+  const label = !today ? dayName(app, x.day) : x.now ? t('nextNow') : !x.hours ? t('today') : !big ? t('laterToday') : wait <= 90 ? t('nextMin', { n: wait }) : t('nextUp');
+  const when = [x.hours ? fmtHours(x.e) : t('allDay'), x.last > x.day ? L.cap(t('until', { date: app.fmtDate(x.last) })) : ''].filter((v, i) => v && !(i === 0 && !x.hours && x.last > x.day)).join(' · ');
+  return `<button class="next ${big ? 'big' : ''} ${shadeOf(app, x.e.who)}" data-act="event" data-id="${esc(x.e.id)}|${x.day}"><span class="pic">${eventPic(x.e.title)}</span>
+    <span class="words"><small>${esc(label)}</small><b>${say(x.e.title)}</b><span class="when">${initials(app, x.e.who)}<span>${esc(when.replace(/ – /g, '\u00a0– '))}</span></span></span></button>`;
+}
 
-  const items = S.shopping.filter((i) => !i.gone).sort((a, b) => Number(a.status === 'bought') - Number(b.status === 'bought') || SHOP_CATS.indexOf(a.cat) - SHOP_CATS.indexOf(b.cat) || a.name.localeCompare(b.name));
-  $('#bshop').innerHTML = items.length ? items.map((i) => `<button class="shoprow ${i.status === 'bought' ? 'got' : ''}" data-act="toggleItem" data-id="${esc(i.id)}" aria-pressed="${i.status === 'bought'}">
-      <span class="pic">${itemPic(i.name, i.cat)}</span><span class="title">${esc(i.name)}${i.qty ? ` <em>${esc(i.qty)}</em>` : ''}${i.who ? `<span class="sub">${esc(t('forWho', { name: app.nameOf(i.who) }))}</span>` : ''}</span><span class="tick">${i.status === 'bought' ? '✓' : ''}</span></button>`).join('')
-    : `<p class="card muted">${t('listEmpty')}</p>`;
+function home(app) {
+  const S = app.S, now = new Date(), minute = L.minuteOfDay(now);
+  const clock = new Intl.DateTimeFormat(locale(), { timeZone: L.TZ, hour: 'numeric', minute: '2-digit' }).format(now).replace(/\s?[ap]\.?m\.?|\s?(PG|TGH|PTG|MLM)/i, '');
+  // What is on today leads. Once the day is clear, tonight's dinner takes the big card and tomorrow the small one.
+  const ahead = L.upcoming(S.events, S.today, minute, { most: 3 }), still = ahead.filter((x) => x.day === S.today);
+  const cooking = minute < 21 * 60 + 30, dinner = cooking && mealOn(app, S.today, 'dinner');
+  const cards = still.length > 1 ? [nextCard(app, still[0], true, minute), nextCard(app, still[1], false, minute)]
+    : still.length ? [nextCard(app, still[0], true, minute), dinner ? dinnerCard(app, false) : ahead[1] ? nextCard(app, ahead[1], false, minute) : '']
+      : cooking ? [dinnerCard(app, true), ahead[0] ? nextCard(app, ahead[0], false, minute) : '']
+        : [ahead[0] ? nextCard(app, ahead[0], true, minute) : '', ahead[1] ? nextCard(app, ahead[1], false, minute) : ''];
+  const holiday = holidaysOn(S.today, getLang())[0], tomorrow = holidaysOn(L.addDays(S.today, 1), getLang())[0];
+  const need = S.shopping.filter((i) => !i.gone && i.status === 'need').length;
+  const { due } = L.tasksForToday(S.tasks, S.done, S.today);
+  const column = (id, name, head) => {
+    const rows = due.filter((r) => r.task.who === id);
+    const left = rows.filter((r) => !r.done).length;
+    return `<section class="person ${id ? shade(app, id) : 'p-none'}" aria-label="${esc(name)}"><h2>${head}<span>${esc(L.shortName(name))}</span></h2><div class="ptasks" data-keep>${rows.map((r) => `<button class="ptask ${r.done ? 'done' : ''}" data-act="toggleTask" data-id="${esc(r.task.id)}" aria-pressed="${r.done}"><span class="pic">${taskPic(r.task.title)}</span><span class="title">${say(r.task.title)}${r.overdue ? `<small class="late">${t('overdue')}</small>` : ''}</span><span class="tick">${r.done ? '✓' : ''}</span></button>`).join('')}
+      ${left ? '' : `<p class="calm">${rows.length ? '<i class="em">🎉</i>' + t('allDone') : t('freeToday')}</p>`}</div></section>`;
+  };
+  // people who left the house's list can still have tasks: those show under "Anyone"
+  const people = app.people(), known = new Set(people.map((p) => p.id));
+  const loose = due.some((r) => !known.has(r.task.who));
+  if (loose) for (const r of due) if (!known.has(r.task.who)) r.task = { ...r.task, who: '' };
+  const notes = [...S.notes].sort((a, b) => b.at - a.at);
+  return `<header class="walltop"><h1 class="clock">${esc(clock)}</h1><div><p class="date">${esc(app.fmtDate(S.today, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
+      ${holiday || tomorrow ? `<span class="pillbox"><i class="em">🌴</i>${esc((holiday ? '' : t('tomorrow') + ': ') + (holiday || tomorrow).name)}</span>` : ''}${needsTouch() ? `<span class="pillbox plain"><i class="em">🔈</i>${t('touchSound')}</span>` : ''}</div>${strip(app, 'wallprayers')}</header>
+    <div class="nexts">${cards[0] || `<button class="next big p-none" data-act="newEvent"><span class="pic">🌴</span><span class="words"><b>${t('nothingPlanned')}</b><span class="when">${t('tapToAdd')}</span></span></button>`}
+      ${cards[1] || `<button class="next p-none" data-act="page" data-id="shopping"><span class="pic">🛒</span><span class="words"><small>${t('shopping')}</small><b>${esc(need ? t('toBuyCount', { n: need }) : t('listEmpty'))}</b></span></button>`}</div>
+    <div class="persons ${Math.max(0, ...[...known, ''].map((id) => due.filter((r) => r.task.who === id).length)) <= 2 ? 'few' : ''} ${people.length + Number(loose) > 6 ? 'many' : ''}" style="--n:${people.length + Number(loose)}">${people.map((p) => column(p.id, p.name, initial(app, p.id, 'mid'))).join('')}${loose ? column('', t('anyone'), '<span class="ini p-none mid">✨</span>') : ''}</div>
+    <footer class="wallfoot"><button class="notecard p-sand" data-act="${notes.length ? 'wallNotes' : 'addNote'}"><span class="pic">📌</span><span class="words"><small>${t('notes')}${notes.length > 1 ? ` (${notes.length})` : ''}</small><b>${say(notes[0]?.text || t('noNotes'))}</b></span></button>
+      <button class="footbtn" data-act="addNote"><span class="pic">📝</span>${t('addNote')}</button><button class="footbtn" data-act="addTask"><span class="pic">✅</span>${t('addTask')}</button><button class="footbtn" data-act="newEvent"><span class="pic">📅</span>${t('addEvent')}</button></footer>`;
+}
 
-  $('#bhouse').innerHTML = due.length ? houseCard(due.filter((r) => r.done).length, due.length) : '';
-  const notes = [...S.notes].sort((a, b) => b.at - a.at).slice(0, 4);
-  $('#bnotes').innerHTML = notes.length ? `<div class="card">${notes.map((n) => `<div class="note"><div><p>${esc(n.text)}</p><p class="muted small">${esc(app.nameOf(n.by))} · ${app.fmtDate(L.dayOf(n.at))}</p></div></div>`).join('')}</div>`
-    : `<p class="card muted">${t('noNotes')}</p>`;
-  const kids = S.kidsCfg?.kids || [];
-  $('#bkids').innerHTML = kids.map((kid) => {
-    const p = L.kidProgress(S.kidStats.find((x) => x.id === kid.id));
-    return `<button class="card kidcard" data-act="kids"><b>${esc(kid.name)}</b><span>⭐ ${p.stars} · ${t('level', { n: p.level })}</span>
-      <span class="track"><span class="rocket" style="left:${p.step * 8.5}%">🚀</span><span class="moon">🌙</span></span></button>`;
-  }).join('');
+/* ---------- shopping ---------- */
+
+const AISLE = { groceries: 'p-green', cleaning: 'p-blue', toiletries: 'p-lavender', baby: 'p-rose', household: 'p-peach' };
+export const aisle = (cat) => AISLE[cat] || 'p-none';
+function shopping(app) {
+  const items = app.S.shopping.filter((i) => !i.gone).sort((a, b) => Number(a.status === 'bought') - Number(b.status === 'bought') || Number(!!b.urgent) - Number(!!a.urgent) || a.name.localeCompare(b.name));
+  const need = items.filter((i) => i.status === 'need').length;
+  const card = (i) => {
+    const got = i.status === 'bought';
+    return `<div class="buy ${aisle(i.cat)} ${got ? 'got' : ''}"><button class="buymain" data-act="editItem" data-id="${esc(i.id)}"><span class="pic">${itemPic(i.name, i.cat)}</span><span class="title">${say(i.name + (i.qty ? ', ' + i.qty : ''))}${i.urgent && !got ? `<b class="urgent">${t('needToday')}</b>` : ''}</span>${i.who ? initial(app, i.who) : ''}</button>
+      <button class="tick" data-act="toggleItem" data-id="${esc(i.id)}" aria-pressed="${got}" aria-label="${esc(i.name)}">${got ? '✓' : ''}</button></div>`;
+  };
+  const cols = SHOP_CATS.map((c) => [c, items.filter((i) => i.cat === c)]).filter(([, list]) => list.length);
+  // the longest aisle gets the most room; the others share what is left, so nothing hides below a gap
+  const [first, ...rest] = [...cols].sort((a, b) => b[1].length - a[1].length);
+  const part = ([c, list]) => `<section><h2><i class="em">${CAT_PIC[c]}</i>${t(c)}</h2><div class="buys">${list.map(card).join('')}</div></section>`;
+  return `<div class="wallhead"><h1>${t('shopping')} <small>${need ? esc(t('things', { n: need })) : ''}</small></h1><div class="headbtns">${items.length > need ? `<button class="btn" data-act="clearBought">${t('clearBought')}</button>` : ''}<button class="btn" data-act="pBuy"><i class="em">＋</i>${t('pBuy')}</button><button class="btn primary" data-act="goShopping"><i class="em">🛍️</i>${t('goShopping')}</button></div></div>
+    <div class="aisles" data-keep>${cols.length ? `<div class="aislecols ${first[1].length > 3 ? 'wide' : ''} ${rest.length ? '' : 'only'}">${part(first)}${rest.length ? `<div class="others">${rest.map(part).join('')}</div>` : ''}</div>` : `<p class="card calm"><i class="em">🎉</i>${t('listEmpty')}</p>`}</div>
+    <section class="runout"><h2>${t('runningOut')}</h2>${app.usuals()}</section>`;
 }

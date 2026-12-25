@@ -49,7 +49,7 @@ You sign in first. Then tap your initial (top right) → **Add person** for your
 
 ## Check before real money goes in
 
-The security rules have **not yet been run against Google's test server** (it could not be downloaded where the app was built). GitHub can run that test for you:
+The security rules were checked where the app was built with a stand-in for Google's test server. GitHub runs them against the real one:
 
 1. Open the **Actions** tab of your repository. If "Check app and security rules" is listed, open it and press **Run workflow**.
 2. If it is not listed, choose **Add file → Create new file**, name it `.github/workflows/test.yml`, paste in the text below, and commit.
@@ -82,20 +82,20 @@ Then, on your own phones: record a test top-up, have your helper tap **Received*
 - **Who should buy it:** after adding to the list, tap a name in the bar at the bottom. Add several first and choose once.
 - **Calendar:** events for the whole family or chosen people, for one day or several (set an end date), once, weekly or yearly, with public holidays and tasks. Daily tasks show in the day's list only, not in the squares.
 - **Notifications:** shopping, tasks and calendar changes wait about 30 seconds (or until you put the app away), then go as **one** message per person. The **Notifications** tab keeps them all, even if a phone did not ring.
-- **Children:** add them under **Star missions** (or **Add task → Add child**); they can then be given tasks. Any grown-up can tick a child's task.
-- **Evening:** from 6 pm the colours dim, and by 8 pm it is night colours. Daylight returns between 6:30 and 7:30 am.
+- **Children:** add them under **Routines and Stars** (or **Add task → Add child**); they can then be given tasks. Any grown-up can tick a child's task.
+- **Evening:** from 6 pm the colours warm and dim, and by 8 pm it is night colours. Daylight returns between 6:30 and 7:30 am.
 - **Usuals:** tap a picture to put it on the list, tap again to take it off. The app picks the aisle from the name.
 - **Start shopping:** big rows and the screen stays on. Bought things drop to the bottom.
 - **Record spending:** snap the receipt first, then type the amount.
 - **Every month** tasks for bills (TNB, water, internet, air-con). The next date shows under "Coming up".
 - **Low cash alert:** shows below RM 50 to begin with. Change it on the Money tab (0 switches it off).
 - **The house** lights a window for each task finished today. Tap ♡ on a finished task to thank whoever did it.
-- **Dinner wheel:** add family favourites and spin.
-- **Star missions:** parents add the children's names, missions and rewards. Children play on a grown-up's phone or the family screen; press and hold to close. A parent hands over each reward.
+- **Meals:** plan breakfast, lunch, dinner and snacks, for today or the whole week (see below).
+- **Routines and stars:** parents add the children's names, steps, chores and rewards. Children play on a grown-up's phone or the family screen; press and hold to close. A parent hands over each reward.
 
 ## Family screen (LG Swing)
 
-The screen gets its own account. It shows tasks, shopping, notes and missions, and never money.
+The screen gets its own account. It shows tasks, shopping, meals, notes and routines, and never money.
 
 1. Firebase → Authentication → Users → **Add user**, for example `yourname+screen@gmail.com`, with its own password.
 2. In the app: your initial → **Add person** → the same email, a name such as Kitchen screen, role **Family screen**.
@@ -104,6 +104,46 @@ The screen gets its own account. It shows tasks, shopping, notes and missions, a
 Anyone in the house can tick things on it, including stars, and can add tasks, shopping, notes and calendar events. Parents approve at the reward step, and can untick a star. Tasks can only be deleted from a parent's phone.
 
 The family screen brings its own font and colour icons (`nunito.woff2`, `emoji.woff2`; licences in `font-licenses.txt`), and has a layout for both landscape and portrait. If the screen's browser does not turn when you rotate the screen, tap **Turn screen** at the top: each tap goes normal, turned one way, turned the other way, and the screen remembers it. The screen's own keyboard does not turn with it.
+
+## The new look
+
+- **Colours:** each person has one, on every phone and the big screen. **Sand** means something is for more than one person. Change them under your initial → **Colours**.
+- **End times:** choose **How Long?** when adding an event, so the calendar can draw it at its real length. Older events are drawn an hour long.
+- **Big screen:** a menu on the left (or along the bottom when the screen stands upright). It returns to Home after two minutes untouched.
+- **Shopping:** adding something tells nobody. **Ask Someone to Buy It** tells only that person, **Need Today** tells every grown-up, and **I'm Going Shopping** tells the others once per trip.
+- **Ping:** from the big screen, a child picks a grown-up and a picture message. The answer fills the big screen with a chime. The first touch after opening the page switches its sound on.
+- **Hold for Help:** alerts every grown-up again every 20 seconds, for 3 minutes, until someone taps **I'm on My Way**. It relies on phones being on, online and not silenced, and it cannot call 999. Keep a phone the children can reach.
+
+## Prayer times and the azan
+
+- The five times show on Today and on the big screen, with the next one marked. Tap them for the full list.
+- They are the **official JAKIM times** for your zone, fetched by the sender on Cloudflare. Until it is updated, or if the feed is down, the app works them out for your coordinates (within a minute or two of JAKIM's).
+- Every phone with notifications on gets an alert at each prayer. To stop them on one phone: your initial → **Notifications** → untick **Prayer time alerts**.
+- **Azan:** plays on the big screen only. Upload your recording to GitHub as `azan.mp3`. If you also upload `azan-subuh.mp3`, it is used at Subuh. Without a file, a soft chime plays. Choose which prayers under **Tonight → Bedtime and Azan**.
+- A browser stays silent until someone touches the page. After a restart, touch the big screen once; "Touch once for sound" disappears. Test it: tap the prayer times on the big screen → **Test the Azan**.
+
+## Meals
+
+- Tap a meal to choose a dish, and say who is cooking. **Surprise Us** picks one you have not planned that week.
+- **Our Recipes** holds your own dishes, with an optional photo. Nine starter recipes can be added with one tap, then changed or deleted.
+- Each planned dish lists its ingredients. Untick what you have, then **Add Things to Shopping List**. The same thing for two meals becomes one line with the amounts added up. Taking a meal off the plan takes its things off the list too.
+
+## Evenings
+
+- **Bedtime Routine:** 9:00 to 9:30 pm by default. Phones get an alert 5 minutes before, then the big screen shows each child's four steps and a bar until lights out, with a chime at the start, 5 minutes before the end, and at lights out.
+- **Tonight** (phone: Today, or the big screen's menu): start 30 minutes or 1 hour later, skip, Guest Mode, or no azan tonight. Choices for tonight undo themselves at 6 am. On the big screen each one needs a press and hold.
+- **Guest Mode:** the big screen shows only photos, the clock and prayer times. Touch it, then hold, to end it.
+- Usual times: **Tonight → Bedtime and Azan** (admins).
+
+## Photo Frame
+
+- Phone: Today → **Photo Frame → Add Photos**. They are made smaller and kept in your private database, **never on GitHub, which is public**. Room for 400.
+- The big screen starts the photos after 5 minutes untouched, a new one every 30 seconds, each shown once before any repeats. From 9:30 pm to 6 am it shows a dim clock instead. All of this can be changed there.
+- Admins can take out any photo, Adults their own. A helper can add photos only if you tick **Can add family photos** on her page under People.
+
+## Magic Import
+
+Today → **Magic Import**: a photo, screenshot, PDF or pasted message becomes calendar events. Check them before adding. **Our Recipes → New Recipe → Read from a Photo** does the same for a recipe. It needs the Workers AI binding below. Reading is done by an AI model on your own Cloudflare account, and it can misread, so check dates and times. Do not send anything with IC numbers or bank details.
 
 ## Notifications (free Cloudflare account)
 
@@ -114,7 +154,7 @@ An iPhone app on GitHub cannot send notifications by itself. A small "sender" on
 3. **Edit code**, delete everything, paste everything from `notifications-worker.js`, **Deploy**.
 4. **Storage & Databases → KV** (page title "Workers KV") → **Create instance**, name it `nuhomeos` → **Create**.
 5. Back in your Worker: **Bindings → Add binding → KV namespace**. Variable name `KV` (capitals), choose `nuhomeos`, save.
-6. Optional 8 am reminder: Worker → **Settings → Triggers → Cron Triggers** → add `0 0 * * *`.
+6. Prayer and bedtime alerts: Worker → **Settings → Triggers → Cron Triggers** → add `* * * * *` (every minute). For the optional 8 am good morning, also add `0 0 * * *`. For Magic Import: **Bindings → Add binding → Workers AI**, variable name `AI`.
 7. Copy the Worker's address (ends in `.workers.dev`). In the app: your initial → **Notifications** → paste it → **Save**.
 8. On each iPhone, open NUHomeOS from its Home Screen icon: your initial → **Turn on notifications** → Allow. Then **Send me a test**.
 
@@ -155,7 +195,12 @@ The Worker must be running the latest `notifications-worker.js`. **Or email them
 | Change or remove events | any | any | own | own |
 | Tick tasks | any | any | own and "Anyone" | any |
 | Shopping list and notes | yes | yes | yes | yes |
-| Set up missions, give rewards | yes | yes | no | no |
+| Set up routines, give rewards | yes | yes | no | no |
+| Plan meals | yes | yes | yes | yes |
+| Add or change recipes | yes | yes | yes | no |
+| Add family photos | yes | yes | if allowed | no |
+| Bedtime, azan and photo frame settings | yes | no | no | no |
+| Tonight (later, skip, Guest Mode) | yes | no | no | press and hold |
 | See and record petty cash | yes | if allowed | if allowed | never |
 | Count cash | yes | no | yes | no |
 | Top up, cancel a record, pay back, adjust | yes | no | no | no |

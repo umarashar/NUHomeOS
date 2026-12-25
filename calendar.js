@@ -1,151 +1,248 @@
-// The family calendar: what's on, who it is for, and which tasks fall on each day.
+// The family calendar: one shared timeline for a day or five, a list for a week, and the month and year.
+// Colour says who something is for; sand means more than one person.
 import { t, locale, getLang } from './i18n.js';
-import { $, esc, openOverlay, closeOverlay, openSheet, closeSheet, onSubmit, choice, toast, syncChips } from './ui.js';
+import { $, esc, say, facts, openSheet, closeSheet, onSubmit, choice, toast, syncChips, remember, recall } from './ui.js';
 import * as L from './logic.js';
 import { eventPic, taskPic } from './pictures.js';
 import { holidaysOn } from './holidays.js';
+import { initial, initials, shade, shadeOf } from './people.js';
 
-let month = '', picked = '';
-export function resetCalendar(day) { picked = day; month = day.slice(0, 7); }
+let view = '', picked = '', only = '';
+export function resetCalendar(day) { picked = day; only = ''; }
 
-const fmtClock = (hm) => (hm ? new Intl.DateTimeFormat(locale(), { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' }).format(new Date('2000-01-01T' + hm + ':00Z')) : t('allDay'));
+const wall = () => document.documentElement.classList.contains('tv');
+const views = () => (wall() ? ['day', 'days', 'month', 'year'] : ['day', 'week', 'month', 'year']);
+function currentView() {
+  const v = view || recall('homeos-calview');
+  return views().includes(v) ? v : wall() ? 'days' : 'week';
+}
+// five days across; three when the screen stands upright, so names stay readable
+const across = () => (document.documentElement.classList.contains('turned') || matchMedia('(orientation: portrait)').matches ? 3 : 5);
+function setView(v) { view = v; remember('homeos-calview', v); }
+
+export const fmtClock = (hm) => (hm ? new Intl.DateTimeFormat(locale(), { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' }).format(new Date('2000-01-01T' + hm + ':00Z')) : t('allDay'));
+export const fmtHours = (e) => fmtClock(e.time) + (L.toMin(e.until) > L.toMin(e.time) ? ' – ' + fmtClock(e.until) : '');
 const forWhom = (app, e) => (e.who?.length ? e.who.map(app.nameOf).join(', ') : t('wholeFamily'));
 const repeats = (e) => (e.repeat === 'week' ? t('weekly') : e.repeat === 'year' ? t('everyYear') : '');
 const mayChange = (app, e) => app.isParent() || e.addedBy === app.S.user;
+const mine = (e) => !only || !e.who?.length || e.who.includes(only);
 
 const PALM = '🌴';
 const holidayNote = (h) => [t('holiday'), h.note === 'tentative' ? t('tentative') : h.note === 'employer' ? t('byEmployer') : '', h.where === 'kl' ? t('klOnly') : h.where === 'sel' ? t('selOnly') : ''].filter(Boolean).join(' · ');
-
 const shortDate = (app, d) => app.fmtDate(d, { day: 'numeric', month: 'short' });
-function eventRow(app, e, day) {
+
+// One event as a coloured row, for the phone's lists.
+export function eventRow(app, e, day) {
   const { from, to } = L.eventSpan(e, day);
   const long = to > from;
-  const when = [long ? shortDate(app, from) + ' – ' + shortDate(app, to) : '', long && !e.time ? '' : fmtClock(e.time)];
-  return `<button type="button" class="shoprow evrow" data-ev="${esc(e.id)}" data-on="${day}">
-  <span class="pic">${eventPic(e.title)}</span><span class="title">${esc(e.title)}<span class="sub">${esc([...when, forWhom(app, e), repeats(e)].filter(Boolean).join(' · '))}</span></span></button>`;
+  const when = [long ? shortDate(app, from) + ' – ' + shortDate(app, to) : '', long && !e.time ? '' : fmtHours(e), repeats(e)];
+  return `<button type="button" class="shoprow evrow ${shadeOf(app, e.who)}" data-ev="${esc(e.id)}" data-on="${day}" aria-label="${esc([e.title, ...when, forWhom(app, e)].filter(Boolean).join(', '))}">
+  <span class="pic">${eventPic(e.title)}</span><span class="title">${say(e.title)}<span class="sub">${facts(when)}</span></span>${initials(app, e.who)}</button>`;
+}
+export const holidayRows = (day) => holidaysOn(day, getLang()).map((h) => `<div class="shoprow holrow"><span class="pic">${PALM}</span><span class="title">${say(h.name)}<span class="sub">${esc(L.flow(holidayNote(h)))}</span></span></div>`).join('');
+
+export function openEvent(app, id, day) {
+  const e = app.S.events.find((x) => x.id === id);
+  if (!e) return;
+  if (mayChange(app, e)) eventSheet(app, e, day);
+  else toast([e.title, fmtHours(e), forWhom(app, e)].join(' · '));
 }
 
-// The next seven days, for the strip across the family screen and the top of the Today page.
-export function whatsOn(app, most = 4) {
-  const rows = [], told = new Set(); // something lasting several days is named once
-  for (let i = 0; i < 7 && rows.length < most; i++) {
-    const day = L.addDays(app.S.today, i);
-    const found = [...holidaysOn(day, getLang()).map((h) => ({ pic: PALM, text: h.name })),
-      ...L.eventsOn(app.S.events, day).flatMap((e) => {
-        const { from, to } = L.eventSpan(e, day);
-        if (told.has(e.id + from)) return [];
-        told.add(e.id + from);
-        const text = (e.time && day === from ? fmtClock(e.time) + ' ' : '') + e.title + (to > from ? '\u00a0· ' + t('until', { date: shortDate(app, to) }).replace(/ /g, '\u00a0') : '');
-        return [{ pic: eventPic(e.title), text }];
-      })];
-    for (const x of found) if (rows.length < most) rows.push({ ...x, day, i });
-  }
-  return rows.map((x) => `<span class="on-item ${x.i === 0 ? 'now' : ''}"><span>${x.pic}</span><span><b>${esc(x.i === 0 ? t('today') : x.i === 1 ? t('tomorrow') : app.fmtDate(x.day, { weekday: 'short', day: 'numeric' }))}</b> ${esc(x.text)}</span></span>`).join('');
+/* ---------- day and five days: one timeline ---------- */
+
+function timeline(app, start, count) {
+  const S = app.S;
+  const days = Array.from({ length: count }, (_, i) => L.addDays(start, i));
+  const end = days[count - 1];
+  const bars = [];
+  const at = (i, span = 1) => (count > 1 ? `style="grid-column:${i + 1} / span ${span}"` : '');
+  days.forEach((day, i) => {
+    for (const h of holidaysOn(day, getLang())) bars.push(`<span class="bar p-hol" ${at(i)}><i class="em">${PALM}</i>${esc(h.name)}</span>`);
+  });
+  const seen = new Set();
+  days.forEach((day, i) => {
+    for (const e of L.eventsOn(S.events, day).filter(mine)) {
+      const { from, to } = L.eventSpan(e, day);
+      const long = to > from;
+      if ((!long && L.eventHours(e, day)) || seen.has(e.id + from)) continue;
+      seen.add(e.id + from);
+      const span = L.daysBetween(day, to < end ? to : end) + 1;
+      bars.push(`<button type="button" class="bar ${shadeOf(app, e.who)}" ${at(i, span)} data-ev="${esc(e.id)}" data-on="${day}"><i class="em">${eventPic(e.title)}</i>${esc(e.title)}${long && to > end ? ` <small>${esc(t('until', { date: shortDate(app, to) }))}</small>` : ''}</button>`);
+    }
+  });
+  days.forEach((day, i) => {
+    for (const x of L.tasksOn(S.tasks, day)) {
+      if (x.repeat !== 'daily' && (!only || x.who === only)) bars.push(`<span class="bar task ${x.who ? shade(app, x.who) : 'p-none'}" ${at(i)}><i class="em">${taskPic(x.title)}</i>${esc(x.title)}</span>`);
+    }
+  });
+
+  const minute = L.minuteOfDay(new Date());
+  // how many can sit side by side before their names need the whole width
+  const roomy = count > 1 || across() === 3 ? 1 : 2;
+  const bare = (hm) => `${(Number(hm.slice(0, 2)) + 11) % 12 + 1}:${hm.slice(3)}`;
+  const col = (day) => {
+    const items = L.eventsOn(S.events, day).filter((e) => mine(e) && !L.eventDays(e)).map((e) => ({ e, ...L.eventHours(e, day) })).filter((x) => x.to);
+    return `<div class="tlcol ${day === S.today ? 'today' : ''}" data-col="${day}">${L.inLanes(items).map(({ e, from, to, lane, lanes }) => {
+      const long = (to - from) / 60;
+      return `<button type="button" class="tlev ${shadeOf(app, e.who)} ${long < 0.8 ? 'short' : ''} ${lanes > roomy ? 'slim' : ''} ${lanes > (count > 1 ? 2 : wall() ? 5 : 3) ? 'lots' : ''} ${long >= 1.45 ? 'tall' : ''} ${lanes > 1 && Math.max(...e.title.split(/[\s-]/).map((w) => w.length)) > (lanes > 2 ? 6 : 8) ? 'wordy' : ''}" style="--f:${from / 60};--l:${long};--lane:${lane};--lanes:${lanes}" data-ev="${esc(e.id)}" data-on="${day}" aria-label="${esc([e.title, fmtHours(e), forWhom(app, e)].join(', '))}">
+        <span class="tlname">${lanes > 2 && count > 1 ? '' : `<i class="em">${eventPic(e.title)}</i>`}${lanes > roomy ? esc(e.title) : say(e.title)}</span><span class="tlwhen">${esc(lanes > roomy ? bare(e.time) : count > 1 ? fmtClock(e.time) : fmtHours(e))}</span>${initials(app, e.who)}</button>`;
+    }).join('')}${day === S.today ? `<i class="nowline" style="--f:${minute / 60}"></i>` : ''}</div>`;
+  };
+  const hour = (h) => new Intl.DateTimeFormat(locale(), { timeZone: 'UTC', hour: 'numeric' }).format(new Date(Date.UTC(2000, 0, 1, h)));
+  return `<div class="tl" style="--n:${count}">
+    ${count > 1 ? `<div class="tlhead"><span></span>${days.map((d) => `<button type="button" class="tlday ${d === S.today ? 'today' : ''}" data-day="${d}"><span>${esc(app.fmtDate(d, { weekday: 'short', day: 'numeric' }))}</span></button>`).join('')}</div>` : ''}
+    ${bars.length ? `<div class="tlall"><span class="tllabel">${t('allDay')}</span><div class="tlbars">${bars.join('')}</div></div>` : ''}
+    <div class="tlscroll"><div class="tlbody"><div class="tlhours">${Array.from({ length: 24 }, (_, h) => `<span>${h ? esc(hour(h)) : ''}</span>`).join('')}</div>${days.map(col).join('')}</div></div></div>`;
 }
 
-export function openCalendar(app, day) {
-  resetCalendar(day || app.S.today);
-  openOverlay('cal', (box) => paintCalendar(app, box));
+/* ---------- week (phone), month and year ---------- */
+
+const mondayOf = (day) => L.addDays(day, -((L.weekday(day) + 6) % 7));
+// The colours of what is on a day, for the small dots.
+function dots(app, day) {
+  const all = [...(holidaysOn(day, getLang()).length ? ['p-hol'] : []), ...L.eventsOn(app.S.events, day).filter(mine).map((e) => shadeOf(app, e.who))];
+  return [...new Set(all)].slice(0, 4).map((c) => `<i class="dot ${c}"></i>`).join('');
+}
+
+function agenda(app, day) {
+  const S = app.S;
+  const ticked = new Set(day === S.today ? S.done.map((d) => d.task) : []);
+  const done = (x) => (x.repeat === 'none' || x.repeat === 'monthly' ? !!x.doneAt && (x.repeat === 'none' || L.dayOf(x.doneAt).slice(0, 7) === day.slice(0, 7)) : ticked.has(x.id));
+  const label = day === S.today ? t('today') : day === L.addDays(S.today, 1) ? t('tomorrow') : app.fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' });
+  const events = L.eventsOn(S.events, day).sort((a, b) => Number(!a.time) - Number(!b.time) || 0);
+  const rows = holidayRows(day) + events.map((e) => eventRow(app, e, day)).join('');
+  const tasks = L.tasksOn(S.tasks, day);
+  return `<h2 class="dayname">${esc(label)}</h2>${rows || `<p class="card muted">${t('nothingOn')}</p>`}
+    ${tasks.length ? `<h3>${t('tasks')}</h3>${tasks.map((x) => `<div class="pillrow ${x.who ? shade(app, x.who) : 'p-none'} ${done(x) ? 'done' : ''}"><span class="pic">${taskPic(x.title)}</span><span class="title">${say(x.title)}</span>${done(x) ? '<span>✓</span>' : ''}${x.who ? initial(app, x.who) : ''}</div>`).join('')}` : ''}`;
+}
+
+function weekPage(app) {
+  const from = mondayOf(picked);
+  return `<div class="strip">${Array.from({ length: 7 }, (_, i) => {
+    const d = L.addDays(from, i);
+    return `<button type="button" class="stripday ${d === picked ? 'on' : ''} ${d === app.S.today ? 'today' : ''}" data-pick="${d}" aria-pressed="${d === picked}" aria-label="${esc(app.fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' }))}"><small>${esc(app.fmtDate(d, { weekday: 'short' }))}</small><b>${Number(d.slice(8))}</b><span class="dots">${dots(app, d)}</span></button>`;
+  }).join('')}</div>${agenda(app, picked)}`;
+}
+
+function monthPage(app) {
+  const S = app.S, month = picked.slice(0, 7), first = month + '-01';
+  const start = mondayOf(first);
+  const [y, m] = month.split('-').map(Number);
+  const rows = Math.ceil((L.daysBetween(start, first) + new Date(Date.UTC(y, m, 0)).getUTCDate()) / 7);
+  const names = Array.from({ length: 7 }, (_, i) => app.fmtDate(L.addDays('2023-01-02', i), { weekday: 'short' }));
+  const cell = (i) => {
+    const day = L.addDays(start, i);
+    const events = L.eventsOn(S.events, day).filter(mine).sort((a, b) => L.eventDays(b) - L.eventDays(a));
+    // daily chores would fill every square, so they are left out
+    const mark = (e) => ({ cls: shadeOf(app, e.who), pic: eventPic(e.title), text: L.eventSpan(e, day).from === day || i % 7 === 0 ? e.title : '', name: e.title });
+    // something lasting several days comes first, so it runs across in one line
+    const marks = [...events.filter(L.eventDays).map(mark), ...holidaysOn(day, getLang()).map((h) => ({ cls: 'p-hol', pic: PALM, text: h.name })), ...events.filter((e) => !L.eventDays(e)).map(mark),
+      ...L.tasksOn(S.tasks, day).filter((x) => x.repeat !== 'daily' && (!only || x.who === only)).map((x) => ({ cls: 'task ' + (x.who ? shade(app, x.who) : 'p-none'), pic: taskPic(x.title), text: x.title }))];
+    const shown = marks.slice(0, marks.length > 3 ? 2 : 3);
+    return `<button type="button" class="calcell ${day.slice(0, 7) === month ? '' : 'out'} ${day === S.today ? 'today' : ''} ${day === picked ? 'on' : ''}" data-pick="${day}" aria-pressed="${day === picked}" aria-label="${esc(app.fmtDate(day, { day: 'numeric', month: 'long' }) + (marks.length ? ': ' + marks.map((x) => x.name || x.text).join(', ') : ''))}">
+      <span class="num">${Number(day.slice(8))}</span><span class="marks">${shown.map((x) => `<span class="bar ${x.cls}">${x.text ? `<i class="em">${x.pic}</i>${esc(x.text)}` : '&nbsp;'}</span>`).join('')}${marks.length > shown.length ? `<span class="more">+${marks.length - shown.length}</span>` : ''}</span><span class="dots">${dots(app, day)}</span></button>`;
+  };
+  return `<div class="calgrid" style="--rows:${rows}">${names.map((n) => `<span class="calday">${esc(n)}</span>`).join('')}${Array.from({ length: rows * 7 }, (_, i) => cell(i)).join('')}</div>${wall() ? '' : agenda(app, picked)}`;
+}
+
+function yearPage(app) {
+  const year = Number(picked.slice(0, 4));
+  return `<div class="yeargrid">${Array.from({ length: 12 }, (_, m) => {
+    const first = `${year}-${String(m + 1).padStart(2, '0')}-01`;
+    const lead = (L.weekday(first) + 6) % 7, last = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
+    return `<button type="button" class="mini" data-month="${first}"><b>${esc(app.fmtDate(first, { month: 'long' }))}</b><span class="minidays">${'<i></i>'.repeat(lead)}${Array.from({ length: last }, (_, d) => {
+      const day = L.addDays(first, d);
+      return `<i class="${day === app.S.today ? 'today' : holidaysOn(day, getLang()).length ? 'hol' : ''}">${d + 1}</i>`;
+    }).join('')}</span></button>`;
+  }).join('')}</div><p class="legend"><i class="hol"></i> ${t('holiday')}</p>`;
+}
+
+/* ---------- the page ---------- */
+
+function step(by) {
+  const v = currentView();
+  if (v === 'month') { const [y, m] = picked.split('-').map(Number); picked = new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 10); }
+  else if (v === 'year') picked = Number(picked.slice(0, 4)) + by + '-01-01';
+  else picked = L.addDays(picked, by * { day: 1, days: across(), week: 7 }[v]);
 }
 
 export function paintCalendar(app, box) {
   const S = app.S;
   if (!picked) resetCalendar(S.today);
-  const [y, m] = month.split('-').map(Number);
-  const first = month + '-01';
-  const start = L.addDays(first, -L.weekday(first)); // weeks start on Sunday
-  const cells = Math.ceil((L.weekday(first) + new Date(Date.UTC(y, m, 0)).getUTCDate()) / 7) * 7;
-  const names = Array.from({ length: 7 }, (_, i) => app.fmtDate(L.addDays('2023-01-01', i), { weekday: 'short' }));
+  const v = currentView();
+  const month = app.fmtDate(picked, { month: 'long', year: 'numeric' });
+  const title = v === 'year' ? picked.slice(0, 4) : v === 'day' ? app.fmtDate(picked, wall() ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' })
+    : v === 'days' ? app.fmtDate(picked, { day: 'numeric', month: 'short' }) + ' – ' + app.fmtDate(L.addDays(picked, across() - 1), { day: 'numeric', month: 'short' }) : month;
+  const here = v === 'month' ? picked.slice(0, 7) === S.today.slice(0, 7) : v === 'year' ? picked.slice(0, 4) === S.today.slice(0, 4) : picked === S.today;
+  const names = { day: 'vDay', days: 'vDays', week: 'vWeek', month: 'vMonth', year: 'vYear' };
+  const body = v === 'day' ? timeline(app, picked, 1) : v === 'days' ? timeline(app, picked, across()) : v === 'week' ? weekPage(app) : v === 'month' ? monthPage(app) : yearPage(app);
+  const html = `<div class="calwrap v-${v}">
+    <header class="calhead"><h1 class="caltitle">${esc(title)}</h1>
+      <div class="calmove"><button type="button" class="btn round" data-step="-1" aria-label="${t('back')}">‹</button>
+      <button type="button" class="btn" data-step="0" ${here ? 'disabled' : ''}>${t('today')}</button>
+      <button type="button" class="btn round" data-step="1" aria-label="${t('forward')}">›</button></div>
+      <div class="seg" role="group">${views().map((k) => `<button type="button" data-view="${k}" class="${k === v ? 'on' : ''}" aria-pressed="${k === v}">${t(names[k], { n: across() })}</button>`).join('')}</div></header>
+    ${wall() && v !== 'year' ? `<div class="chips people">${app.people().map((p) => `<button type="button" class="chip ${shade(app, p.id)} ${only === p.id ? 'on' : ''}" data-only="${esc(p.id)}" aria-pressed="${only === p.id}">${initial(app, p.id)}${esc(L.shortName(p.name))}</button>`).join('')}</div>` : ''}
+    <div class="calbody">${body}</div></div>`;
 
-  const cell = (i) => {
-    const day = L.addDays(start, i);
-    // daily chores would fill every square, so they only show in the day's own list
-    const holidays = holidaysOn(day, getLang());
-    const marks = [
-      ...holidays.map((h) => ({ cls: 'hol', pic: PALM, text: h.name })),
-      ...L.eventsOn(S.events, day).map((e) => ({ cls: 'ev', pic: eventPic(e.title), text: e.title })),
-      ...L.tasksOn(S.tasks, day).filter((x) => x.repeat !== 'daily').map((x) => ({ cls: 'tk', pic: taskPic(x.title), text: x.title })),
-    ];
-    const shown = marks.slice(0, marks.length > 3 ? 2 : 3);
-    return `<button type="button" class="calcell ${day.slice(0, 7) === month ? '' : 'out'} ${day === S.today ? 'today' : ''} ${day === picked ? 'on' : ''} ${holidays.length ? 'holiday' : ''}" data-day="${day}" aria-pressed="${day === picked}" aria-label="${esc(app.fmtDate(day, { day: 'numeric', month: 'long' }) + (marks.length ? ': ' + marks.map((x) => x.text).join(', ') : ''))}">
-      <span class="num">${Number(day.slice(8))}</span>${shown.map((x) => `<span class="calchip ${x.cls}"><i>${x.pic}</i> ${esc(x.text)}</span>`).join('')}${marks.length > shown.length ? `<span class="calmore">+${marks.length - shown.length}</span>` : ''}</button>`;
-  };
-
-  const events = L.eventsOn(S.events, picked);
-  const tasks = L.tasksOn(S.tasks, picked);
-  const ticked = new Set(picked === S.today ? S.done.map((d) => d.task) : []);
-  const done = (x) => (x.repeat === 'none' || x.repeat === 'monthly' ? !!x.doneAt && (x.repeat === 'none' || L.dayOf(x.doneAt).slice(0, 7) === picked.slice(0, 7)) : ticked.has(x.id));
-  const full = box.id === 'full';
-
-  box.innerHTML = `<div class="calwrap">
-    <header class="calhead">
-      <button type="button" class="btn calnav" data-nav="-1" aria-label="${t('prevMonth')}">‹</button>
-      <h2>${esc(app.fmtDate(first, { month: 'long', year: 'numeric' }))}</h2>
-      <button type="button" class="btn calnav" data-nav="1" aria-label="${t('nextMonth')}">›</button>
-      <button type="button" class="btn" data-nav="0">${t('today')}</button>
-      ${full ? `<button type="button" class="btn calclose">${t('close')}</button>` : ''}
-    </header>
-    <div class="calbody">
-      <div class="calgrid">${names.map((n) => `<span class="calday">${esc(n)}</span>`).join('')}${Array.from({ length: cells }, (_, i) => cell(i)).join('')}</div>
-      <section class="calpanel">
-        <h2>${esc(app.fmtDate(picked, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>
-        ${holidaysOn(picked, getLang()).map((h) => `<div class="shoprow holrow"><span class="pic">${PALM}</span><span class="title">${esc(h.name)}<span class="sub">${esc(holidayNote(h))}</span></span></div>`).join('')}
-        ${events.map((e) => eventRow(app, e, picked)).join('') || (holidaysOn(picked, getLang()).length ? '' : `<p class="muted">${t('nothingOn')}</p>`)}
-        <button type="button" class="btn primary wide" data-new>＋ ${t('addEvent')}</button>
-        ${tasks.length ? `<h3>${t('tasks')}</h3><ul class="card list">${tasks.map((x) => `<li class="row ${done(x) ? 'off' : ''}"><div class="main"><span class="title">${taskPic(x.title)} ${esc(x.title)}</span><span class="sub">${esc(x.who ? app.nameOf(x.who) : t('anyone'))}${done(x) ? ' ✓' : ''}</span></div></li>`).join('')}</ul>` : ''}
-        ${app.canAddTask() ? `<button type="button" class="btn wide" data-newtask>✅ ${t('addTask')}</button>` : ''}
-      </section>
-    </div></div>`;
+  // The big screen repaints every few seconds: leave the page alone when nothing changed, and keep its place when it did.
+  if (box.dataset.shown === '1' && box.lastCal === html) return;
+  const key = v + picked, scroller = $('.tlscroll', box);
+  const top = scroller && box.lastKey === key ? scroller.scrollTop : null;
+  box.innerHTML = html;
+  box.dataset.shown = '1'; box.lastCal = html; box.lastKey = key;
+  const tl = $('.tlscroll', box);
+  if (tl) {
+    const from = picked === S.today ? Math.max(0, Math.min(Math.floor(L.minuteOfDay(new Date()) / 60) - 2, 15)) : 8;
+    tl.scrollTop = top ?? (tl.scrollHeight / 24) * from;
+  }
 
   const repaint = () => paintCalendar(app, box);
-  box.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { picked = b.dataset.day; month = picked.slice(0, 7); repaint(); }; });
-  box.querySelectorAll('[data-nav]').forEach((b) => {
-    b.onclick = () => {
-      const step = Number(b.dataset.nav);
-      if (!step) resetCalendar(S.today);
-      else {
-        month = new Date(Date.UTC(y, m - 1 + step, 1)).toISOString().slice(0, 7);
-        picked = month === S.today.slice(0, 7) ? S.today : month + '-01';
-      }
-      repaint();
-    };
+  const each = (sel, fn) => box.querySelectorAll(sel).forEach((b) => { b.onclick = (ev) => fn(b, ev); });
+  each('[data-view]', (b) => { setView(b.dataset.view); repaint(); });
+  each('[data-step]', (b) => { const by = Number(b.dataset.step); if (by) step(by); else picked = S.today; repaint(); });
+  each('[data-only]', (b) => { only = only === b.dataset.only ? '' : b.dataset.only; repaint(); });
+  each('[data-day]', (b) => { picked = b.dataset.day; setView('day'); repaint(); });
+  each('[data-pick]', (b) => { picked = b.dataset.pick; if (wall()) setView('day'); repaint(); });
+  each('[data-month]', (b) => { picked = b.dataset.month.slice(0, 7) === S.today.slice(0, 7) ? S.today : b.dataset.month; setView('month'); repaint(); });
+  each('[data-ev]', (b, ev) => { ev.stopPropagation(); openEvent(app, b.dataset.ev, b.dataset.on); });
+  // an empty part of the timeline adds something at that time
+  each('[data-col]', (col, ev) => {
+    if (ev.target !== col) return;
+    const half = Math.floor((ev.offsetY / col.offsetHeight) * 48);
+    eventSheet(app, null, col.dataset.col, L.toHM(half * 30));
   });
-  box.querySelectorAll('[data-ev]').forEach((b) => {
-    b.onclick = () => {
-      const e = S.events.find((x) => x.id === b.dataset.ev);
-      if (!e) return;
-      if (mayChange(app, e)) eventSheet(app, e, b.dataset.on);
-      else toast([e.title, fmtClock(e.time), forWhom(app, e)].join(' · '));
-    };
-  });
-  $('[data-new]', box).onclick = () => eventSheet(app, null, picked);
-  const task = $('[data-newtask]', box);
-  if (task) task.onclick = () => app.addTask(picked);
-  const close = $('.calclose', box);
-  if (close) close.onclick = () => closeOverlay();
 }
+export const pickedDay = (app) => picked || app.S.today;
 
 // Common things are one tap, so the screen's keyboard is rarely needed.
 const PRESETS = ['ev_dinner', 'ev_appointment', 'ev_birthday', 'ev_work', 'ev_travel', 'ev_party', 'ev_school'];
 const TIMES = ['', '12:00', '18:00', '19:00', '20:00', '21:00'];
 
-export function eventSheet(app, item, day) {
-  const time = item?.time || '';
+const LENGTHS = [0, 30, 60, 90, 120, 180, 240];
+const lengthName = (min) => (!min ? t('notSure') : min < 60 ? t('minutes', { n: min }) : t('hours', { n: String(min / 60).replace('.5', '½').replace(/^0½/, '½') }));
+
+// `use` receives the details instead of saving them, for events that are not on the calendar yet.
+export function eventSheet(app, item, day, at = '', use = null) {
+  const time = item ? item.time : at;
+  const lasts = item && L.toMin(item.until) > L.toMin(item.time) ? L.toMin(item.until) - L.toMin(item.time) : 0;
+  const lengths = [...new Set([...LENGTHS, lasts])].sort((a, b) => a - b);
   const who = new Set(item?.who || []);
   const people = app.people();
   const s = openSheet(t(item ? 'editEvent' : 'addEvent'), `<form class="stack">
-    <div class="chips">${PRESETS.map((k) => `<button type="button" class="chip add" data-preset="${esc(t(k))}">${eventPic(t(k))} ${t(k)}</button>`).join('')}</div>
+    <div class="chips">${PRESETS.map((k) => `<button type="button" class="chip add" data-preset="${esc(t(k))}"><i class="em">${eventPic(t(k))}</i>${t(k)}</button>`).join('')}</div>
     <label>${t('eventWhat')}<input name="title" autocapitalize="words" maxlength="80" value="${esc(item?.title || '')}" required></label>
     <label>${t('startDate')}<input name="date" type="date" value="${esc(item ? item.day : day)}" required></label>
     <label>${t('endDate')}<input name="end" type="date" value="${esc(item ? (item.end > item.day ? item.end : item.day) : day)}"></label>
     <p class="muted small">${t('endHint')}</p>
     <p class="label">${t('eventTime')}</p>${choice('time', [...TIMES.map((x) => [x, fmtClock(x)]), ['other', t('otherTime')]], TIMES.includes(time) ? time : 'other')}
     <input name="clock" type="time" value="${esc(TIMES.includes(time) ? '' : time)}" aria-label="${t('otherTime')}">
+    <div id="howlong"><p class="label">${t('howLong')}</p>${choice('lasts', lengths.map((n) => [String(n), n % 30 ? t('minutes', { n }) : lengthName(n)]), String(lasts))}</div>
     <p class="label">${t('eventWho')}</p><div class="chips">${people.map((p) => `<label class="chip radio ${who.has(p.id) ? 'on' : ''}"><input type="checkbox" name="who" value="${esc(p.id)}" ${who.has(p.id) ? 'checked' : ''}><span>${esc(p.name)}</span></label>`).join('')}</div>
     <p class="muted small">${t('eventWhoHint')}</p>
     <p class="label">${t('repeat')}</p>${choice('repeat', [['none', t('once')], ['week', t('weekly')], ['year', t('everyYear')]], item?.repeat || 'none')}
     <button class="btn primary">${t('save')}</button>
-    ${item ? `<button class="btn danger" type="button" id="del">${t('remove')}</button>` : ''}</form>`);
+    ${item && !use ? `<button class="btn danger" type="button" id="del">${t('remove')}</button>` : ''}</form>`);
   const form = $('form', s);
   const pickTime = (value) => { form.querySelector(`input[name=time][value="${value}"]`).checked = true; syncChips(form); };
   // moving the start moves the end with it, so the event keeps its length
@@ -154,21 +251,29 @@ export function eventSheet(app, item, day) {
   first.addEventListener('change', () => { if (first.value) last.value = L.addDays(first.value, length); });
   last.addEventListener('change', () => { if (last.value >= first.value) length = L.eventDays({ day: first.value, end: last.value }); });
   form.elements.clock.addEventListener('input', (e) => { if (e.target.value) pickTime('other'); });
+  // a length only makes sense once there is a time
+  const showLength = () => { $('#howlong', s).hidden = form.time.value === '' || (form.time.value === 'other' && !form.elements.clock.value); };
+  form.addEventListener('change', showLength);
+  form.elements.clock.addEventListener('input', showLength);
+  showLength();
   s.querySelectorAll('[data-preset]').forEach((b) => { b.onclick = () => { form.elements.title.value = b.dataset.preset; }; });
   onSubmit(s, (f) => {
-    const title = f.title.value.trim();
+    const title = L.cap(f.title.value);
     const date = f.date.value;
     if (!title || !date) return;
     const end = f.end.value;
     if (end && (end < date || L.daysBetween(date, end) > L.MAX_SPAN)) return toast(t('badEnd'));
+    const starts = f.time.value === 'other' ? f.clock.value.slice(0, 5) : f.time.value;
+    const long = Number(f.lasts.value);
     const v = {
       title, day: date, end: end > date ? end : '',
-      time: f.time.value === 'other' ? f.clock.value.slice(0, 5) : f.time.value,
+      time: starts, until: starts && long ? L.toHM(L.toMin(starts) + long) : '',
       who: [...f.querySelectorAll('input[name=who]:checked')].map((x) => x.value),
       repeat: f.repeat.value,
     };
+    if (use) { closeSheet(); return use(v); }
     app.saveEvent(item, v);
-    picked = date; month = date.slice(0, 7);
+    picked = date;
     closeSheet();
     app.repaint();
   });

@@ -152,3 +152,135 @@ export function tasksOn(tasks, day) {
     return day === monthDue(day, t.day);
   }).sort((a, b) => a.title.localeCompare(b.title));
 }
+
+// The first letter of what people type. Names like iPad, and words in other scripts, are left alone.
+export const cap = (text) => { const s = String(text ?? '').trim(); return /^\p{Ll}(?!\p{Lu})/u.test(s) ? s[0].toUpperCase() + s.slice(1) : s; };
+
+// Where a line may break. Non-breaking spaces keep an amount or time in one piece, stop a dash or dot from starting
+// a line, and keep a short last word with the one before it, so no word is left alone at the end.
+const NB = '\u00a0', PAIR = 12;
+const UNITS = 'am|pm|a\\.m\\.|p\\.m\\.|PG|TGH|PTG|MLM|kg|g|ml|l|km|cm|min|mnt|hr|jam|pcs|pack|packs|tray|h';
+export function flow(text) {
+  const s = String(text ?? '')
+    .replace(new RegExp(`(\\d) (?=(?:${UNITS})(?![\\p{L}]))`, 'giu'), '$1' + NB)
+    .replace(/\bRM (?=[\d−-])/g, 'RM' + NB)
+    .replace(/ (?=[–—·/&] )/g, NB);
+  const words = s.split(' ');
+  if (words.length < 3) return s;
+  const last = words.pop();
+  const joined = words.at(-1) + NB + last;
+  const pair = words.at(-1).split(NB).pop().length + 1 + last.length;
+  return pair <= PAIR && joined.length <= 18 ? [...words.slice(0, -1), joined].join(' ') : [...words, last].join(' ');
+}
+// ---------- times within a day ----------
+export const toMin = (hm) => (/^\d\d:\d\d$/.test(hm || '') ? Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3)) : null);
+export const toHM = (min) => { const m = Math.max(0, Math.min(1439, Math.round(min))); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const USUAL_LENGTH = 60; // events saved without an end time are drawn an hour long
+// How an event sits on one day: { from, to } in minutes, or null when it has no time on that day.
+// The time belongs to the first day of something that lasts several days.
+export function eventHours(e, day) {
+  const span = eventSpan(e, day);
+  const from = toMin(e.time);
+  if (!span || from === null || day !== span.from) return null;
+  const until = toMin(e.until);
+  return { from, to: Math.min(1440, until !== null && until > from ? until : from + USUAL_LENGTH) };
+}
+
+// Events that overlap share the width: each gets a lane, and the number of lanes in its group.
+export function inLanes(items) {
+  const sorted = [...items].sort((a, b) => a.from - b.from || b.to - a.to);
+  const out = [];
+  let group = [], ends = [], latest = -1;
+  const close = () => { for (const x of group) out.push({ ...x, lanes: ends.length }); group = []; ends = []; };
+  for (const x of sorted) {
+    if (x.from >= latest) { close(); latest = -1; }
+    let lane = ends.findIndex((end) => end <= x.from);
+    if (lane < 0) lane = ends.push(0) - 1;
+    ends[lane] = x.to;
+    latest = Math.max(latest, x.to);
+    group.push({ ...x, lane });
+  }
+  close();
+  return out;
+}
+
+// What comes next, soonest first. Timed things still to finish today come before things that last all day,
+// and something lasting several days is named once.
+export function upcoming(events, today, minute, { days = 14, most = 4 } = {}) {
+  const out = [], told = new Set();
+  for (let i = 0; i <= days && out.length < most; i++) {
+    const day = addDays(today, i);
+    const found = [];
+    for (const e of eventsOn(events, day)) {
+      const { from, to } = eventSpan(e, day);
+      if (told.has(e.id + from)) continue;
+      const hours = eventHours(e, day);
+      if (i === 0 && hours && hours.to <= minute && to === day) continue; // already over
+      told.add(e.id + from);
+      found.push({ e, day, hours, last: to, now: i === 0 && !!hours && hours.from <= minute });
+    }
+    found.sort((a, b) => Number(!a.hours) - Number(!b.hours) || (a.hours?.from ?? 0) - (b.hours?.from ?? 0));
+    out.push(...found);
+  }
+  return out.slice(0, most);
+}
+
+// ---------- a colour for each person ----------
+// Everyone in the same order everywhere: parents, children, then the helper.
+export function household(members, kids) {
+  const here = members.filter((m) => m.active && m.role !== 'screen');
+  return [...here.filter((m) => m.role !== 'helper').sort((a, b) => b.name.localeCompare(a.name)), ...kids,
+    ...here.filter((m) => m.role === 'helper').sort((a, b) => a.name.localeCompare(b.name))];
+}
+export const COLOURS = ['blue', 'rose', 'green', 'lavender', 'teal', 'peach', 'olive'];
+// The family's own choices come first. Everyone else gets a colour nobody has yet, always in the same order,
+// so a person looks the same on every phone and on the big screen.
+export function colourMap(members, kids, chosen = {}) {
+  const map = {}, used = new Set();
+  const people = household(members, kids).map((p) => [p.id, p.id.startsWith('kid:') ? ['green', 'lavender'] : p.role === 'helper' ? ['teal'] : ['blue', 'rose']]);
+  for (const [id] of people) if (COLOURS.includes(chosen?.[id])) { map[id] = chosen[id]; used.add(chosen[id]); }
+  // first the usual colours for parents, children and helper, then whatever is left for anyone else
+  for (const pass of [(wish) => wish, () => COLOURS]) {
+    for (const [id, wish] of people) {
+      const free = map[id] ? null : pass(wish).find((c) => !used.has(c));
+      if (free) { map[id] = free; used.add(free); }
+    }
+  }
+  people.forEach(([id], i) => { map[id] = map[id] || COLOURS[i % COLOURS.length]; });
+  return map;
+}
+// A long name is cut to its first word where there is little room.
+export const shortName = (name) => (name.length > 11 && name.includes(' ') ? name.split(' ')[0] : name);
+// Sand means it is for more than one person. No names at all means the whole family.
+export const sharedColour = (who, colours) => (who?.length === 1 ? colours[who[0]] || 'sand' : 'sand');
+
+// ---------- the evening: bedtime, guest mode and the night clock ----------
+export const HOUSE = {
+  bedOn: true, bedStart: '21:00', bedEnd: '21:30',
+  azan: [true, true, true, true, true],
+  frameAfter: 5, frameEvery: 30, frameInfo: true, nightOn: true, nightFrom: '21:30', nightTo: '06:00',
+};
+export const houseCfg = (doc) => ({ ...HOUSE, ...(doc || {}) });
+export const MORNING = 6 * 60;
+// An evening lasts until 6 in the morning, so a choice made for tonight undoes itself.
+export const eveningOf = (today, minute) => (minute < MORNING ? addDays(today, -1) : today);
+export function tonightNow(doc, today, minute) {
+  const on = !!doc && doc.date === eveningOf(today, minute);
+  return { later: on ? doc.later || 0 : 0, skip: on && !!doc.skip, guest: on && !!doc.guest, mute: on && !!doc.mute };
+}
+// The bedtime routine at this minute, or null when it is not running.
+export function bedtimeAt(cfg, tonight, minute) {
+  const from = toMin(cfg.bedStart) + tonight.later, to = Math.min(1439, toMin(cfg.bedEnd) + tonight.later);
+  if (!cfg.bedOn || tonight.skip || tonight.guest || !(to > from) || minute < from || minute >= to + 3) return null;
+  return { from, to, left: Math.max(0, to - minute), part: Math.min(1, (minute - from) / (to - from)), stage: minute >= to ? 'night' : to - minute <= 5 ? 'soon' : 'on' };
+}
+export function isNight(cfg, minute) {
+  const from = toMin(cfg.nightFrom), to = toMin(cfg.nightTo);
+  return cfg.nightOn && (from > to ? minute >= from || minute < to : minute >= from && minute < to);
+}
+export const mondayOf = (day) => addDays(day, -((weekday(day) + 6) % 7));
+
+// ---------- children's routines ----------
+export const PERIODS = ['morning', 'afternoon', 'bed', 'chores'];
+export const periodNow = (minute) => (minute < 12 * 60 ? 'morning' : minute < 17 * 60 ? 'afternoon' : 'bed');
+export const periodOf = (m) => (PERIODS.includes(m.when) ? m.when : 'chores');
