@@ -20,6 +20,7 @@ export function firebaseStore(db, fs) {
       }
       const parts = [];
       for (const [field, value] of wheres(spec)) parts.push(fs.where(field, '==', value));
+      if (spec.since) parts.push(fs.where(spec.since[0], '>=', spec.since[1])); // from a date onwards
       if (spec.order) parts.push(fs.orderBy(spec.order, 'desc'));
       if (spec.limit) parts.push(fs.limit(spec.limit));
       // Entries still waiting to sync have no server time yet and can come back in any order: sort them here.

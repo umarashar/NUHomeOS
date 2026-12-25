@@ -1,8 +1,14 @@
 // Small screen helpers shared by every part of the app.
 import { t } from './i18n.js';
+import { flow } from './logic.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Text people read: escaped, and broken into lines the way a person would. Short words with a hyphen stay whole.
+export const say = (v) => esc(flow(v)).replace(/[\p{L}\d]+-[\p{L}\d]+/gu, (w) => (w.length <= 12 ? `<span class="nb">${w}</span>` : w));
+// Short facts in a row with dots between them. When they wrap, each stays whole and no dot is left hanging.
+// `alert` comes first, in red.
+export const facts = (list, alert = '') => `<span class="facts"><span>${alert ? `<i class="late">${esc(alert)}</i>` : ''}${list.filter(Boolean).map((x) => `<i>${say(x)}</i>`).join('')}</span></span>`;
 export const remember = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private mode */ } };
 export const recall = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 export const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

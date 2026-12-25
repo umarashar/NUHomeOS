@@ -1,0 +1,37 @@
+// A starter set of family dishes, written for this app, so meal planning is useful on day one. Everything can be edited.
+import { getLang } from './i18n.js';
+
+// each ingredient once: [English, Malay, Indonesian]
+const W = {
+  chicken: ['Chicken', 'Ayam', 'Ayam'], potato: ['Potatoes', 'Kentang', 'Kentang'], carrot: ['Carrots', 'Lobak Merah', 'Wortel'], celery: ['Celery', 'Daun Saderi', 'Seledri'],
+  onion: ['Onions', 'Bawang Besar', 'Bawang Bombai'], garlic: ['Garlic', 'Bawang Putih', 'Bawang Putih'], ginger: ['Ginger', 'Halia', 'Jahe'], salt: ['Salt', 'Garam', 'Garam'], oil: ['Cooking Oil', 'Minyak Masak', 'Minyak Goreng'],
+  rice: ['Rice', 'Beras', 'Beras'], egg: ['Eggs', 'Telur', 'Telur'], veg: ['Mixed Vegetables', 'Sayur Campur', 'Sayur Campur'], soy: ['Soy Sauce', 'Kicap', 'Kecap'],
+  spaghetti: ['Spaghetti', 'Spageti', 'Spageti'], beef: ['Minced Beef', 'Daging Kisar', 'Daging Giling'], tomato: ['Tomato Sauce', 'Sos Tomato', 'Saus Tomat'], cheese: ['Cheese', 'Keju', 'Keju'],
+  fish: ['Fish', 'Ikan', 'Ikan'], lime: ['Limes', 'Limau', 'Jeruk Nipis'], turmeric: ['Turmeric Powder', 'Serbuk Kunyit', 'Kunyit Bubuk'], flour: ['Flour', 'Tepung', 'Tepung'],
+  prawn: ['Prawns', 'Udang', 'Udang'], tomyam: ['Tom Yam Paste', 'Pes Tom Yam', 'Pasta Tom Yam'], mushroom: ['Mushrooms', 'Cendawan', 'Jamur'], noodle: ['Yellow Noodles', 'Mi Kuning', 'Mi Kuning'],
+  sprout: ['Bean Sprouts', 'Taugeh', 'Tauge'], curry: ['Curry Powder', 'Serbuk Kari', 'Bubuk Kari'], coconut: ['Coconut Milk', 'Santan', 'Santan'], broccoli: ['Broccoli', 'Brokoli', 'Brokoli'],
+};
+const DISHES = [
+  { name: ['Chicken Soup', 'Sup Ayam', 'Sop Ayam'], pic: '🍲', items: [['chicken', '500 g'], ['potato', '3'], ['carrot', '2'], ['celery', '1'], ['ginger', ''], ['salt', '']],
+    steps: ['Simmer the chicken and ginger in water for 25 minutes.\nAdd potatoes and carrots, cook 15 minutes until soft.\nStir in the celery and salt.', 'Rebus ayam dan halia selama 25 minit.\nMasukkan kentang dan lobak merah, masak 15 minit hingga empuk.\nMasukkan daun saderi dan garam.', 'Rebus ayam dan jahe selama 25 menit.\nMasukkan kentang dan wortel, masak 15 menit sampai empuk.\nMasukkan seledri dan garam.'] },
+  { name: ['Nasi Goreng', 'Nasi Goreng', 'Nasi Goreng'], pic: '🍛', items: [['rice', '2 cups'], ['egg', '3'], ['chicken', '200 g'], ['veg', '1 pack'], ['garlic', ''], ['soy', ''], ['oil', '']],
+    steps: ['Use rice cooked earlier and cooled.\nFry the garlic and chicken, then push aside and scramble the eggs.\nAdd vegetables, rice and soy sauce. Toss on high heat for 3 minutes.', 'Guna nasi yang sudah sejuk.\nTumis bawang putih dan ayam, tolak ke tepi, kemudian kacau telur.\nMasukkan sayur, nasi dan kicap. Goreng dengan api besar selama 3 minit.', 'Pakai nasi yang sudah dingin.\nTumis bawang putih dan ayam, sisihkan, lalu orak-arik telur.\nMasukkan sayur, nasi, dan kecap. Goreng dengan api besar selama 3 menit.'] },
+  { name: ['Spaghetti Bolognese', 'Spageti Bolognese', 'Spageti Bolognese'], pic: '🍝', items: [['spaghetti', '400 g'], ['beef', '400 g'], ['tomato', '1 jar'], ['onion', '1'], ['garlic', ''], ['cheese', '']],
+    steps: ['Fry the onion and garlic, then brown the beef.\nAdd the sauce and simmer 15 minutes.\nBoil the spaghetti, drain, and serve with sauce and cheese.', 'Tumis bawang, kemudian masak daging hingga keperangan.\nMasukkan sos dan reneh 15 minit.\nRebus spageti, toskan, hidang bersama sos dan keju.', 'Tumis bawang, lalu masak daging sampai kecokelatan.\nMasukkan saus dan didihkan pelan 15 menit.\nRebus spageti, tiriskan, sajikan dengan saus dan keju.'] },
+  { name: ['Grilled Fish', 'Ikan Bakar', 'Ikan Bakar'], pic: '🐟', items: [['fish', '4'], ['lime', '3'], ['turmeric', ''], ['garlic', ''], ['salt', '']],
+    steps: ['Rub the fish with lime, turmeric, garlic and salt. Rest 20 minutes.\nGrill 6 to 8 minutes each side, until the flesh flakes easily.', 'Lumur ikan dengan limau, kunyit, bawang putih dan garam. Perap 20 minit.\nBakar 6 hingga 8 minit setiap sisi sehingga isinya mudah dileraikan.', 'Lumuri ikan dengan jeruk nipis, kunyit, bawang putih, dan garam. Diamkan 20 menit.\nBakar 6 sampai 8 menit tiap sisi sampai dagingnya mudah lepas.'] },
+  { name: ['Fried Chicken', 'Ayam Goreng', 'Ayam Goreng'], pic: '🍗', items: [['chicken', '1 kg'], ['turmeric', ''], ['flour', ''], ['salt', ''], ['oil', '']],
+    steps: ['Coat the chicken with turmeric, salt and a little flour. Rest 30 minutes.\nDeep-fry on medium heat for 12 to 15 minutes, until no pink is left inside.', 'Gaul ayam dengan kunyit, garam dan sedikit tepung. Perap 30 minit.\nGoreng dengan api sederhana 12 hingga 15 minit sehingga masak sepenuhnya.', 'Balur ayam dengan kunyit, garam, dan sedikit tepung. Diamkan 30 menit.\nGoreng dengan api sedang 12 sampai 15 menit sampai matang seluruhnya.'] },
+  { name: ['Tom Yam', 'Tom Yam', 'Tom Yam'], pic: '🍤', items: [['prawn', '400 g'], ['tomyam', '1 pack'], ['mushroom', '200 g'], ['lime', '2']],
+    steps: ['Boil the paste in water.\nAdd mushrooms, then prawns, and cook 4 minutes until pink.\nFinish with lime juice. Keep a mild bowl for the children.', 'Didihkan pes bersama air.\nMasukkan cendawan, kemudian udang, masak 4 minit hingga merah.\nPerahkan limau. Asingkan yang kurang pedas untuk anak-anak.', 'Didihkan pasta bersama air.\nMasukkan jamur, lalu udang, masak 4 menit sampai merah.\nBeri perasan jeruk nipis. Sisihkan yang tidak pedas untuk anak-anak.'] },
+  { name: ['Fried Noodles', 'Mi Goreng', 'Mi Goreng'], pic: '🍜', items: [['noodle', '500 g'], ['egg', '2'], ['sprout', '1 pack'], ['chicken', '200 g'], ['garlic', ''], ['soy', ''], ['oil', '']],
+    steps: ['Fry the garlic and chicken, then the eggs.\nAdd noodles and soy sauce, toss 3 minutes.\nAdd the bean sprouts last so they stay crisp.', 'Tumis bawang putih dan ayam, kemudian telur.\nMasukkan mi dan kicap, kacau 3 minit.\nMasukkan taugeh akhir sekali supaya rangup.', 'Tumis bawang putih dan ayam, lalu telur.\nMasukkan mi dan kecap, aduk 3 menit.\nMasukkan tauge terakhir supaya tetap renyah.'] },
+  { name: ['Chicken Curry', 'Kari Ayam', 'Kari Ayam'], pic: '🍛', items: [['chicken', '1 kg'], ['potato', '3'], ['onion', '2'], ['curry', '1 pack'], ['coconut', '200 ml'], ['oil', '']],
+    steps: ['Fry the onions and curry powder until fragrant.\nAdd chicken, potatoes and water. Simmer 30 minutes.\nStir in the coconut milk and warm through.', 'Tumis bawang dan serbuk kari hingga wangi.\nMasukkan ayam, kentang dan air. Reneh 30 minit.\nMasukkan santan dan kacau hingga panas.', 'Tumis bawang dan bubuk kari sampai harum.\nMasukkan ayam, kentang, dan air. Masak pelan 30 menit.\nMasukkan santan dan aduk sampai panas.'] },
+  { name: ['Stir-Fry Vegetables', 'Sayur Goreng', 'Tumis Sayur'], pic: '🥦', items: [['broccoli', '1'], ['carrot', '2'], ['mushroom', '200 g'], ['garlic', ''], ['oil', '']],
+    steps: ['Fry the garlic for a few seconds.\nAdd carrots, then broccoli and mushrooms with a splash of water.\nCook 4 minutes, so the vegetables stay bright.', 'Tumis bawang putih sekejap.\nMasukkan lobak merah, kemudian brokoli dan cendawan dengan sedikit air.\nMasak 4 minit supaya sayur kekal segar.', 'Tumis bawang putih sebentar.\nMasukkan wortel, lalu brokoli dan jamur dengan sedikit air.\nMasak 4 menit supaya sayur tetap segar.'] },
+];
+export function starterRecipes() {
+  const l = Math.max(0, ['en', 'ms', 'id'].indexOf(getLang()));
+  return DISHES.map((d) => ({ name: d.name[l], pic: d.pic, serves: 5, items: d.items.map(([w, qty]) => ({ name: W[w][l], qty })), steps: d.steps[l], img: '' }));
+}

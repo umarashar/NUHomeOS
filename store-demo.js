@@ -38,7 +38,7 @@ function seed() {
       c1: e('topup', 30000, 'dad@demo', '', 'Weekly cash', 7200000),
       c2: e('expense', -4250, 'helper@demo', 'groceries', 'Vegetables and fish', 3600000),
     },
-    receipts: {}, cashCounts: {}, thanks: {}, stars: {}, kidStats: {}, redemptions: {}, settings: {}, log: {}, owners: { 'dad@demo': { log: true } },
+    receipts: {}, cashCounts: {}, thanks: {}, stars: {}, kidStats: {}, redemptions: {}, settings: {}, recipes: {}, meals: {}, photos: {}, photoFiles: {}, faces: {}, log: {}, owners: { 'dad@demo': { log: true } },
   };
 }
 
@@ -53,6 +53,7 @@ export function demoStore(storage = globalThis.localStorage) {
     let rows = Object.entries(db[spec.col] || {}).map(([id, d]) => ({ id, ...copy(d) }));
     const wheres = !spec.where ? [] : Array.isArray(spec.where[0]) ? spec.where : [spec.where];
     for (const [field, value] of wheres) rows = rows.filter((r) => r[field] === value);
+    if (spec.since) rows = rows.filter((r) => r[spec.since[0]] >= spec.since[1]);
     if (spec.order) rows.sort((a, b) => b[spec.order] - a[spec.order]);
     return spec.limit ? rows.slice(0, spec.limit) : rows;
   };

@@ -22,7 +22,8 @@
 var FILES = ['./', './index.html', './styles.css', './app.js', './i18n.js', './logic.js', './actions.js',
   './store-firebase.js', './store-demo.js', './config.js', './firebase.js', './manifest.webmanifest',
   './ui.js', './pictures.js', './push.js', './fun.js', './shop.js', './kids.js', './bigscreen.js',
-  './calendar.js', './daylight.js', './outbox.js', './holidays.js', './sw.js'];
+  './calendar.js', './daylight.js', './outbox.js', './holidays.js', './people.js', './ping.js', './solat.js',
+  './prayers.js', './mealplan.js', './meals.js', './starters.js', './tonight.js', './saver.js', './photos.js', './magic.js', './sw.js'];
 var report = document.getElementById('report');
 function line(label, text) {
   var li = document.createElement('li');
@@ -49,12 +50,12 @@ function check() {
     return Promise.all([read('./sw.js'), read('./bigscreen.js')]);
   }).then(function (texts) {
     var version = (texts[0].match(/homeos-v\d+/) || ['unknown'])[0];
-    var bar = (texts[1].match(/class="boardbar">([\s\S]*?)<\/footer>/) || ['', ''])[1];
-    line('This screen receives:', version + ', ' + (bar.match(/<button/g) || []).length + ' bottom buttons');
+    var bar = (texts[1].match(/const MENU = ([^\n]*)/) || ['', ''])[1];
+    line('This screen receives:', version + ', ' + (bar.match(/\['/g) || []).length + ' menu buttons');
   }).catch(function (e) { line('Could not download:', e.message); }).then(function () {
     var load;
     try { load = new Function('u', 'return import(u)'); } catch (e) { line('App files:', 'this browser is too old (' + e.message + ')'); return; }
-    var names = ['i18n', 'logic', 'ui', 'holidays', 'daylight', 'outbox', 'actions', 'calendar', 'bigscreen'];
+    var names = ['i18n', 'logic', 'ui', 'holidays', 'daylight', 'outbox', 'actions', 'solat', 'mealplan', 'people', 'ping', 'calendar', 'prayers', 'meals', 'kids', 'tonight', 'saver', 'bigscreen'];
     var failed = 0;
     return names.reduce(function (before, name) {
       return before.then(function () { return load(new URL('./' + name + '.js', location.href).href); })

@@ -266,7 +266,6 @@ test('settings: each only by the right person', async () => {
   const d = as(DAD), m = as(MUM), h = as(HELPER), s = as(SCREEN);
   await assertSucceeds(m.a.setLow(3000));
   await assertFails(h.a.setLow(0));
-  await assertSucceeds(h.a.setDinners(['Sup ayam', 'Nasi goreng']));
   const kids = { kids: [{ id: 'k1', name: 'A' }], missions: [], rewards: [] };
   await assertSucceeds(m.a.setKids(kids));
   await assertFails(h.a.setKids(kids));
@@ -307,4 +306,102 @@ test('stars: one a day per mission, rewards by parents only', async () => {
   await assertFails(write(h, 'kidStats/k2', { stars: 500 }));
   await assertFails(h.a.redeem(kid, reward));
   await assertSucceeds(d.a.redeem(kid, reward));
+});
+
+test('new look: end times, need today, colours, and answering a ping', async () => {
+  const d = as(DAD), h = as(HELPER), k = as(KID), s = as(SCREEN);
+  await assertSucceeds(d.a.addEvent({ id: 'timed', title: 'Lunch', day: TODAY, time: '13:30', until: '15:00' }));
+  await assertFails(d.a.addEvent({ id: 'bad', title: 'Lunch', day: TODAY, time: '13:30', until: 'three' }));
+  const timed = await d.store.get('events', 'timed');
+  await assertSucceeds(d.a.editEvent(timed, { ...timed, until: '' }));
+
+  await assertSucceeds(h.a.addItem({ id: 'milk', name: 'Milk', cat: 'groceries' }));
+  const milk = await h.store.get('shopping', 'milk');
+  await assertSucceeds(s.a.editItem(milk, { ...milk, urgent: true, who: MUM }));
+  await assertSucceeds(h.a.addAgain(await h.store.get('shopping', 'milk')));
+
+  await assertSucceeds(d.a.setColours({ [DAD]: 'blue' }));
+  await assertSucceeds(k.a.setColours({ [DAD]: 'rose' }));
+  await assertFails(h.a.setColours({ [DAD]: 'teal' }));
+  await assertFails(s.a.setColours({ [DAD]: 'teal' }));
+
+  // a child at the family screen reaches a parent, and the answer comes back to the screen only
+  await assertSucceeds(s.a.keepNotices([{ to: MUM, title: '👋 Zara', body: 'Come here please' }]));
+  await assertSucceeds(as(MUM).a.keepNotices([{ to: SCREEN, title: '💬 Mum', body: 'On my way' }]));
+  const col = 'inbox/' + SCREEN + '/items';
+  assert.equal((await s.store.all(col)).length, 1);
+  await assertFails(d.store.all(col));
+});
+
+const HOUSE = { bedOn: true, bedStart: '21:00', bedEnd: '21:30', azan: [true, true, true, true, false], frameAfter: 5, frameEvery: 30, frameInfo: true, nightOn: true, nightFrom: '21:30', nightTo: '06:00' };
+test('evenings: admins set the usual times; tonight can also be changed at the big screen', async () => {
+  const d = as(DAD), h = as(HELPER), k = as(KID), s = as(SCREEN);
+  await assertSucceeds(d.a.setHouse(HOUSE));
+  for (const x of [h, k, s]) await assertFails(x.a.setHouse(HOUSE));
+  await assertFails(d.a.setHouse({ ...HOUSE, bedStart: 'nine' }));
+  await assertFails(d.a.setHouse({ ...HOUSE, extra: 1 }));
+  const night = { date: TODAY, later: 30, guest: true };
+  await assertSucceeds(d.a.setTonight(night));
+  await assertSucceeds(s.a.setTonight({ ...night, later: 0, skip: true }));
+  await assertFails(h.a.setTonight(night));
+  await assertFails(k.a.setTonight(night));
+  await assertFails(d.a.setTonight({ ...night, later: 999 }));
+  await assertSucceeds(read(h, 'settings/tonight'));
+});
+
+test('meals: anyone plans, and what they need lands on the list', async () => {
+  const h = as(HELPER), s = as(SCREEN), m = as(MUM), x = as('stranger@example.com');
+  const recipe = { id: 'soup', name: 'Chicken Soup', pic: '🍲', serves: 5, items: [{ name: 'Chicken', qty: '500 g' }], steps: 'Boil.', img: '' };
+  await assertSucceeds(h.a.saveRecipe(recipe));
+  await assertSucceeds(m.a.saveRecipe({ ...recipe, name: 'Sup Ayam', by: HELPER }));
+  await assertFails(s.a.saveRecipe(recipe));
+  await assertFails(x.a.saveRecipe(recipe));
+  await assertFails(h.a.saveRecipe({ ...recipe, items: Array(41).fill({ name: 'x', qty: '' }) }));
+  await assertSucceeds(m.a.removeRecipe(recipe));
+  const meal = { date: TODAY, slot: 'dinner', name: 'Chicken Soup', pic: '🍲', recipe: 'soup', cook: HELPER };
+  await assertSucceeds(s.a.planMeal(meal));
+  await assertSucceeds(h.a.planMeal({ ...meal, name: 'Fish' }));
+  await assertFails(h.a.planMeal({ ...meal, slot: 'supper' }));
+  await assertSucceeds(m.a.haveIngredients({ id: TODAY + '_dinner' }, ['salt']));
+  await assertFails(x.a.planMeal(meal));
+  const from = firestore.query(firestore.collection(s.db, 'meals'), firestore.where('date', '>=', TODAY));
+  assert.equal((await assertSucceeds(firestore.getDocs(from))).docs.length, 1);
+  const id = TODAY + '_dinner';
+  await assertSucceeds(s.a.listIngredients([{ item: null, name: 'Chicken', qty: '500 g', parts: { [id]: '500 g' } }], () => 'groceries'));
+  const [item] = await h.store.all('shopping');
+  assert.deepEqual(item.parts, { [id]: '500 g' });
+  await assertSucceeds(h.a.listIngredients([{ item, name: 'Chicken', qty: '1 kg', parts: { own: '500 g', [id]: '500 g' } }], () => 'groceries'));
+  await assertSucceeds(h.a.unlistIngredients([{ item, parts: { own: '500 g' }, qty: '500 g' }]));
+  await assertSucceeds(m.a.unlistIngredients([{ item, off: true }]));
+  await assertSucceeds(s.a.dropMeal({ id, name: 'Fish' }));
+});
+
+test('photos: parents add, a helper only when allowed, and only family can look', async () => {
+  const d = as(DAD), k = as(KID), h = as(HELPER), s = as(SCREEN), x = as('stranger@example.com');
+  const shot = { thumb: 'data:image/jpeg;base64,AA', img: 'data:image/jpeg;base64,AAAA', wide: true };
+  const mine = await assertSucceeds(k.a.addPhoto(shot)), dads = await assertSucceeds(d.a.addPhoto(shot));
+  await assertFails(h.a.addPhoto(shot));
+  await assertFails(s.a.addPhoto(shot));
+  await assertSucceeds(read(s, 'photoFiles/' + mine));
+  await assertFails(read(x, 'photoFiles/' + mine));
+  await assertFails(read(x, 'photos/' + mine));
+  await assertFails(k.a.removePhoto({ id: dads }));
+  await assertFails(s.a.removePhoto({ id: mine }));
+  await assertSucceeds(d.a.removePhoto({ id: mine }));
+  await assertSucceeds(d.a.saveMember(HELPER, { ...person('Helper', 'helper', true), photos: true }));
+  const hers = await assertSucceeds(h.a.addPhoto(shot));
+  await assertFails(h.a.removePhoto({ id: dads }));
+  await assertSucceeds(h.a.removePhoto({ id: hers }));
+  await assertSucceeds(h.a.setLang('id')); // still allowed with the new field there
+  await assertFails(write(h, 'members/' + HELPER, { ...person('Helper', 'admin', true), photos: true }));
+});
+
+test('profile photos: your own, or a parent for anyone', async () => {
+  const d = as(DAD), h = as(HELPER), s = as(SCREEN), img = 'data:image/jpeg;base64,AA';
+  await assertSucceeds(h.a.setFace(HELPER, img));
+  await assertSucceeds(d.a.setFace('kid:k1', img));
+  await assertFails(h.a.setFace('kid:k1', img));
+  await assertFails(h.a.setFace(DAD, img));
+  await assertFails(s.a.setFace(SCREEN, img));
+  await assertSucceeds(h.a.setFace(HELPER, ''));
 });

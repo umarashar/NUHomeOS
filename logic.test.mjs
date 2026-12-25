@@ -5,6 +5,8 @@ import * as L from './logic.js';
 import { createActions } from './actions.js';
 import { demoStore } from './store-demo.js';
 import { guessCat, itemPic } from './pictures.js';
+import * as M from './mealplan.js';
+import { calculated, timesFor, nextPrayer } from './solat.js';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const setup = (who = 'dad@demo') => {
@@ -186,4 +188,182 @@ test('calendar: events repeat weekly or yearly, and tasks land on their days', a
   assert.deepEqual(tasksOn(tasks, '2026-12-24').map((x) => x.title), ['daily', 'once', 'thu']);
   assert.deepEqual(tasksOn(tasks, '2027-02-28').map((x) => x.title), ['daily', 'end']);
   assert.deepEqual(tasksOn(tasks, '2026-11-26'), []);
+});
+
+test('events know when they start and finish on a day', () => {
+  const e = { id: 'a', title: 'Lunch', day: '2026-12-26', end: '', time: '13:30', until: '15:00', repeat: 'none' };
+  assert.deepEqual(L.eventHours(e, '2026-12-26'), { from: 810, to: 900 });
+  assert.deepEqual(L.eventHours({ ...e, until: undefined }, '2026-12-26'), { from: 810, to: 870 }, 'older events are an hour long');
+  assert.deepEqual(L.eventHours({ ...e, until: '12:00' }, '2026-12-26'), { from: 810, to: 870 }, 'an end before the start is ignored');
+  assert.equal(L.eventHours({ ...e, time: '' }, '2026-12-26'), null);
+  assert.equal(L.eventHours(e, '2026-12-27'), null);
+  assert.deepEqual(L.eventHours({ ...e, time: '23:30', until: '' }, '2026-12-26'), { from: 1410, to: 1440 }, 'never runs past midnight');
+  assert.equal(L.eventHours({ ...e, end: '2026-12-28' }, '2026-12-27'), null, 'later days of a trip have no time');
+  assert.equal(L.toHM(1500), '23:59');
+});
+
+test('what people type starts with a capital', () => {
+  for (const [a, b] of [['buy milk', 'Buy milk'], ['  eggs ', 'Eggs'], ['iPad charger', 'iPad charger'], ['TNB bill', 'TNB bill'], ['牛奶', '牛奶'], ['2 eggs', '2 eggs'], ['élan', 'Élan'], ['', ''], [undefined, '']]) assert.equal(L.cap(a), b);
+});
+
+test('lines break where a person would break them', () => {
+  const nb = (x) => x.replace(/\u00a0/g, '_');
+  assert.equal(nb(L.flow('Buy birthday present for Grandma')), 'Buy birthday present for_Grandma');
+  assert.equal(nb(L.flow('Pay Back Tanti: RM 12.00 (Gas)')), 'Pay Back Tanti: RM_12.00_(Gas)');
+  assert.equal(nb(L.flow('1:30 pm – 3:00 pm')), '1:30_pm_– 3:00_pm');
+  assert.equal(nb(L.flow('Milk, 2 L')), 'Milk, 2_L');
+  assert.equal(nb(L.flow('Plumber')), 'Plumber');
+  assert.equal(nb(L.flow('Dentist appointment')), 'Dentist appointment', 'two words may each have a line');
+  assert.equal(nb(L.flow('Discuss kitchen renovation quotations')), 'Discuss kitchen renovation quotations', 'long words are not tied together');
+});
+
+test('events that overlap are placed side by side', () => {
+  const lanes = L.inLanes([{ id: 'c', from: 600, to: 660 }, { id: 'a', from: 540, to: 630 }, { id: 'b', from: 570, to: 660 }, { id: 'd', from: 630, to: 690 }, { id: 'e', from: 800, to: 860 }]);
+  const by = Object.fromEntries(lanes.map((x) => [x.id, [x.lane, x.lanes]]));
+  assert.deepEqual(by, { a: [0, 3], b: [1, 3], c: [2, 3], d: [0, 3], e: [0, 1] });
+  for (const x of lanes) for (const y of lanes) if (x.id !== y.id && x.lane === y.lane) assert.ok(x.to <= y.from || y.to <= x.from, 'nothing is drawn on top of another');
+  assert.deepEqual(L.inLanes([]), []);
+});
+
+test('what is next skips what is over and names a trip once', () => {
+  const ev = (id, day, time, o = {}) => ({ id, title: id, day, end: '', time, repeat: 'none', ...o });
+  const list = [ev('swim', '2026-12-26', '10:00', { until: '11:00' }), ev('trip', '2026-12-23', '', { end: '2026-12-30' }), ev('art', '2026-12-26', '16:00'), ev('lunch', '2026-12-26', '13:30'), ev('bike', '2026-12-27', '11:00')];
+  assert.deepEqual(L.upcoming(list, '2026-12-26', 760).map((x) => x.e.id), ['lunch', 'art', 'trip', 'bike']);
+  assert.equal(L.upcoming(list, '2026-12-26', 640)[0].e.id, 'swim');
+  assert.equal(L.upcoming(list, '2026-12-26', 640)[0].now, true);
+  assert.deepEqual(L.upcoming([], '2026-12-26', 0), []);
+});
+
+test('everyone gets a different colour, and the same one everywhere', () => {
+  const m = (id, name, role) => ({ id, name, role, active: true });
+  const members = [m('n', 'Neveen', 'admin'), m('t', 'Tanti', 'helper'), m('u', 'Umar', 'admin'), m('s', 'Screen', 'screen')];
+  const kids = [{ id: 'kid:1', name: 'Rayyan' }, { id: 'kid:2', name: 'Zara' }];
+  assert.deepEqual(L.colourMap(members, kids), { u: 'blue', n: 'rose', 'kid:1': 'green', 'kid:2': 'lavender', t: 'teal' });
+  assert.deepEqual(L.colourMap([...members].reverse(), kids), L.colourMap(members, kids), 'the order they load in does not matter');
+  const chosen = L.colourMap(members, kids, { n: 'blue', t: 'nonsense' });
+  assert.equal(chosen.n, 'blue');
+  assert.equal(new Set(Object.values(chosen)).size, 5);
+  const more = L.colourMap([...members, m('g', 'Aunt Grace', 'adult')], kids);
+  assert.deepEqual([more['kid:1'], more['kid:2'], more.t], ['green', 'lavender', 'teal'], 'one more adult does not take a child’s colour');
+  assert.equal(new Set(Object.values(more)).size, 6);
+  assert.equal(L.shortName('Umar Abdul Rahman'), 'Umar');
+  assert.equal(L.shortName('Neveen'), 'Neveen');
+  assert.equal(L.sharedColour(['u'], chosen), chosen.u);
+  assert.equal(L.sharedColour(['u', 'n'], chosen), 'sand');
+  assert.equal(L.sharedColour([], chosen), 'sand');
+});
+
+test('an end time and "need today" are only written when used', async () => {
+  const { store, a } = setup();
+  await a.addEvent({ id: 'e1', title: 'Old style', day: '2026-12-26' });
+  assert.ok(!('until' in (await store.get('events', 'e1'))));
+  await a.addEvent({ id: 'e2', title: 'Lunch', day: '2026-12-26', time: '13:30', until: '15:00' });
+  const e2 = await store.get('events', 'e2');
+  assert.equal(e2.until, '15:00');
+  await a.editEvent(e2, { ...e2, until: '' });
+  assert.equal((await store.get('events', 'e2')).until, '');
+  const rice = await store.get('shopping', 's1');
+  await a.editItem(rice, { ...rice, urgent: true });
+  assert.equal((await store.get('shopping', 's1')).urgent, true);
+  await a.addAgain(await store.get('shopping', 's1'));
+  assert.equal((await store.get('shopping', 's1')).urgent, false, 'buying it again starts calm');
+});
+
+test('every colour stays readable from day, through the evening, to night', async () => {
+  const { coloursAt } = await import('./daylight.js');
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const under = ['bg', 'card', 'field', 'side', 'accent-soft', 'warn-soft', 'hol-soft', 'blue', 'rose', 'green', 'lavender', 'teal', 'peach', 'olive', 'sand'];
+  const weak = [];
+  for (let level = 0; level <= 1.0001; level += 0.05) {
+    const { set } = coloursAt(Math.min(1, level));
+    const check = (fg, bg, need = 4.5) => { const r = ratio(fg, set[bg]); if (r < need) weak.push([level.toFixed(2), fg, bg, r.toFixed(2)].join(' ')); };
+    for (const b of under) { check(set.ink, b, 7); check(set.muted, b); }
+    for (const b of ['bg', 'card', 'field', 'accent-soft']) check(set.link, b);
+    check(set.warn, 'warn-soft'); check(set.danger, 'card'); check(set.danger, 'bg');
+    check('#ffffff', 'accent');
+  }
+  assert.deepEqual(weak, []);
+});
+
+const hm = (v) => Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0');
+test('prayer times: our own sum stays within two minutes of JAKIM\'s published times', () => {
+  // JAKIM, zone SGR01, August 2026: Subuh, Syuruk, Zohor, Asar, Maghrib, Isyak
+  const jakim = { '01': '6:01 7:11 13:22 16:43 19:30 20:42', '10': '6:01 7:11 13:21 16:40 19:28 20:40', '20': '6:01 7:09 13:20 16:34 19:25 20:36', '31': '6:00 7:07 13:16 16:25 19:21 20:31' };
+  for (const [d, row] of Object.entries(jakim)) {
+    calculated('2026-08-' + d).forEach((v, i) => { const [h, m] = row.split(' ')[i].split(':').map(Number); assert.ok(Math.abs(v - (h * 60 + m)) <= 1, `${d}: ${hm(v)} for ${row.split(' ')[i]}`); });
+  }
+  // every day for years: in order, and nothing odd
+  for (let d = '2026-01-01'; d < '2029-01-01'; d = L.addDays(d, 1)) { const t = calculated(d); assert.ok(t.every((v, i) => Number.isInteger(v) && (i === 0 || v > t[i - 1] + 40)), d); }
+});
+test('the official times win, anything odd is ignored, and after Isyak comes Subuh', () => {
+  const saved = { zone: 'SGR01', days: { '2026-12-26': [361, 434, 796, 999, 1154, 1229], '2026-12-27': [1, 2] } };
+  assert.equal(timesFor(saved, '2026-12-26').official, true);
+  assert.equal(timesFor(saved, '2026-12-27').official, false);
+  assert.equal(timesFor(null, '2026-12-26').official, false);
+  assert.deepEqual(nextPrayer(saved, '2026-12-26', '2026-12-27', 400), { i: 2, at: 796, tomorrow: false }); // sunrise is not a prayer
+  assert.equal(nextPrayer(saved, '2026-12-26', '2026-12-27', 1300).tomorrow, true);
+});
+test('amounts add up the way a person would write them', () => {
+  assert.equal(M.addQty(['500 g', '1 kg']), '1.5 kg');
+  assert.equal(M.addQty(['300 g', '200 g']), '500 g');
+  assert.equal(M.addQty(['3', '6']), '9');
+  assert.equal(M.addQty(['1,5 l', '500 ml']), '2 l');
+  assert.equal(M.addQty(['2 bunch', 'a little']), '2 bunch + a little');
+  assert.equal(M.addQty(['', '']), '');
+});
+test('ingredients are read one a line, however they are typed', () => {
+  assert.deepEqual(M.readIngredients('chicken, 500 g\n2 cloves garlic\n• Salt\nSalt\n\n1/2 cup of rice'), [
+    { name: 'Chicken', qty: '500 g' }, { name: 'Garlic', qty: '2 cloves' }, { name: 'Salt', qty: '' }, { name: 'Rice', qty: '1/2 cup' }]);
+  const same = [{ name: 'Fish', qty: '4' }, { name: 'Limes', qty: '' }];
+  assert.deepEqual(M.readIngredients(M.writeIngredients(same)), same);
+});
+test('a week of meals becomes one line for each thing, and comes off again', async () => {
+  const { store, a: actions } = setup();
+  const recipes = [{ id: 'a', items: [{ name: 'Potatoes', qty: '3' }, { name: 'Salt', qty: '' }] }, { id: 'b', items: [{ name: 'potatoes', qty: '6' }, { name: 'Cheese', qty: '' }] }];
+  const A = { id: '2026-12-26_dinner', recipe: 'a' }, B = { id: '2026-12-27_dinner', recipe: 'b' };
+  const list = () => store.all('shopping'), rows = async (meals) => M.ingredientsFor(meals, recipes, await list());
+  let r = await rows([A, B]);
+  assert.deepEqual(r.map((x) => [x.name, x.qty, x.state]), [['Potatoes', '9', 'need'], ['Salt', '', 'home'], ['Cheese', '', 'need']]);
+  await actions.listIngredients(M.toList(r.filter((x) => x.state === 'need'), await list()), guessCat);
+  const potatoes = async () => (await list()).find((i) => i.name === 'Potatoes');
+  assert.equal((await potatoes()).qty, '9');
+  assert.equal((await rows([A, B]))[0].state, 'listed');
+  assert.equal(M.stillToBuy(A.id, await list()).length, 1);
+  await actions.unlistIngredients(M.offList(B.id, await list()));
+  assert.equal((await potatoes()).qty, '3');
+  assert.equal((await list()).find((i) => i.name === 'Cheese').gone, true);
+  // bought means nothing left to buy; planning it again puts it back with only the new amount
+  await actions.setBought(await potatoes(), true);
+  assert.equal(M.stillToBuy(A.id, await list()).length, 0);
+  assert.equal((await rows([B]))[0].state, 'bought');
+  await actions.listIngredients(M.toList([(await rows([B]))[0]], await list()), guessCat);
+  assert.deepEqual([(await potatoes()).qty, (await potatoes()).status], ['6', 'need']);
+});
+test('something already on the list keeps its own amount when a meal joins it', async () => {
+  const { store, a: actions } = setup();
+  const rice = (await store.all('shopping')).find((i) => i.name === 'Rice');
+  const row = M.ingredientsFor([{ id: 'm1', recipe: 'r' }], [{ id: 'r', items: [{ name: 'rice', qty: '500 g' }] }], [rice]);
+  await actions.listIngredients(M.toList(row, [rice]), guessCat);
+  const now = await store.get('shopping', rice.id);
+  assert.equal(now.qty, '5.5 kg');
+  await actions.unlistIngredients(M.offList('m1', [now]));
+  assert.equal((await store.get('shopping', rice.id)).qty, '5 kg');
+});
+test('bedtime: on time, later, skipped, for guests, and gone by morning', () => {
+  const cfg = L.houseCfg(null), at = (h, m) => h * 60 + m, none = L.tonightNow(null, '2026-12-26', 0);
+  assert.equal(L.bedtimeAt(cfg, none, at(20, 59)), null);
+  assert.equal(L.bedtimeAt(cfg, none, at(21, 0)).left, 30);
+  assert.equal(L.bedtimeAt(cfg, none, at(21, 25)).stage, 'soon');
+  assert.equal(L.bedtimeAt(cfg, none, at(21, 31)).stage, 'night');
+  assert.equal(L.bedtimeAt(cfg, none, at(21, 33)), null);
+  const doc = { date: '2026-12-26', later: 60, skip: false, guest: false, mute: true };
+  const late = L.tonightNow(doc, '2026-12-26', at(20, 0));
+  assert.equal(L.bedtimeAt(cfg, late, at(21, 30)), null);
+  assert.equal(L.bedtimeAt(cfg, late, at(22, 0)).left, 30);
+  assert.equal(L.bedtimeAt(cfg, { ...late, guest: true }, at(22, 0)), null);
+  // still tonight at 5 am, over by 6
+  assert.equal(L.tonightNow(doc, '2026-12-27', at(5, 59)).mute, true);
+  assert.equal(L.tonightNow(doc, '2026-12-27', at(6, 0)).mute, false);
+  assert.ok(L.isNight(cfg, at(23, 0)) && L.isNight(cfg, at(3, 0)) && !L.isNight(cfg, at(6, 0)) && !L.isNight(cfg, at(21, 0)));
 });

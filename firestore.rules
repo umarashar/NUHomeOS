@@ -31,7 +31,10 @@ service cloud.firestore {
       allow get: if signedIn() && email == me();
       allow read: if isMember();
       allow create, update: if isAdmin()
-        && exactly(['name', 'role', 'lang', 'money', 'active'])
+        && request.resource.data.keys().hasAll(['name', 'role', 'lang', 'money', 'active'])
+        && request.resource.data.keys().hasOnly(['name', 'role', 'lang', 'money', 'active', 'photos'])
+        // a helper may add family photos only when an admin has said so
+        && request.resource.data.get('photos', false) is bool
         && filled(request.resource.data.name, 40)
         && request.resource.data.role in ['admin', 'adult', 'helper', 'screen']
         && (request.resource.data.role != 'screen' || request.resource.data.money == false)
@@ -63,11 +66,13 @@ service cloud.firestore {
     // the family calendar: anyone in the house can add, including at the family screen
     function goodEvent(d) {
       // 'end' is the last day of something longer than a day; events saved before it existed have none
-      return d.keys().hasOnly(['title', 'day', 'end', 'time', 'who', 'repeat', 'live', 'addedBy', 'at'])
+      return d.keys().hasOnly(['title', 'day', 'end', 'time', 'until', 'who', 'repeat', 'live', 'addedBy', 'at'])
         && d.keys().hasAll(['title', 'day', 'time', 'who', 'repeat', 'live', 'addedBy', 'at'])
         && filled(d.title, 80) && isDay(d.day)
         && (d.get('end', '') == '' || isDay(d.get('end', '')))
         && d.time is string && (d.time == '' || d.time.matches('^[0-2][0-9]:[0-5][0-9]$'))
+        // when it finishes; events saved before this existed have none
+        && (d.get('until', '') == '' || (d.until is string && d.until.matches('^[0-2][0-9]:[0-5][0-9]$')))
         && d.who is list && d.who.size() <= 14
         && d.repeat in ['none', 'week', 'year']
         && d.live is bool;
@@ -81,7 +86,7 @@ service cloud.firestore {
       // parents, or whoever added it
       allow update: if isMember() && (isParent() || resource.data.addedBy == me())
         && goodEvent(request.resource.data)
-        && changed().hasOnly(['title', 'day', 'end', 'time', 'who', 'repeat', 'live']);
+        && changed().hasOnly(['title', 'day', 'end', 'time', 'until', 'who', 'repeat', 'live']);
     }
 
     // Each person's own list of notifications. Others can only drop a message in; only the reader sees it.
@@ -132,8 +137,11 @@ service cloud.firestore {
 
     function goodItem(d) {
       let base = ['name', 'qty', 'cat', 'status', 'staple', 'gone', 'live', 'addedBy', 'boughtBy', 'at'];
-      return d.keys().hasAll(base) && d.keys().hasOnly(base.concat(['who']))
+      return d.keys().hasAll(base) && d.keys().hasOnly(base.concat(['who', 'urgent', 'parts']))
         && (!('who' in d) || text(d.who, 100))
+        && (!('urgent' in d) || d.urgent is bool)
+        // which meals it is for, and how much each one needs
+        && (!('parts' in d) || (d.parts is map && d.parts.size() <= 40))
         && filled(d.name, 80) && text(d.qty, 40)
         && d.cat in ['groceries', 'cleaning', 'toiletries', 'baby', 'household']
         && d.status in ['need', 'bought']
@@ -165,21 +173,44 @@ service cloud.firestore {
     // ---------- household settings, one document each ----------
     match /settings/{id} {
       allow read: if isMember();
-      allow create, update: if (id == 'home' && lowCash()) || (id == 'dinner' && dinners())
-        || (id == 'kids' && kidsSetup()) || (id == 'push' && sender());
+      allow create, update: if (id == 'home' && lowCash())
+        || (id == 'kids' && kidsSetup()) || (id == 'push' && sender())
+        || (id == 'colours' && colours())
+        || (id == 'house' && bigScreen()) || (id == 'tonight' && tonight());
     }
     function lowCash() {
       return isAdmin() && exactly(['lowSen']) && request.resource.data.lowSen is int
         && request.resource.data.lowSen >= 0 && request.resource.data.lowSen <= 100000000;
     }
-    function dinners() {
-      return isMember() && exactly(['list']) && request.resource.data.list is list && request.resource.data.list.size() <= 24;
+    // which colour stands for whom, on every phone and the big screen
+    function colours() {
+      return isParent() && exactly(['people']) && request.resource.data.people is map && request.resource.data.people.size() <= 20;
+    }
+    function isTime(v) { return v is string && v.matches('^[0-2][0-9]:[0-5][0-9]$'); }
+    // bedtime, azan and photo frame: the usual settings
+    function bigScreen() {
+      let d = request.resource.data;
+      return isAdmin()
+        && exactly(['bedOn', 'bedStart', 'bedEnd', 'azan', 'frameAfter', 'frameEvery', 'frameInfo', 'nightOn', 'nightFrom', 'nightTo'])
+        && d.bedOn is bool && isTime(d.bedStart) && isTime(d.bedEnd)
+        && d.azan is list && d.azan.size() == 5
+        && d.frameAfter is int && d.frameAfter >= 0 && d.frameAfter <= 240
+        && d.frameEvery is int && d.frameEvery >= 5 && d.frameEvery <= 3600
+        && d.frameInfo is bool && d.nightOn is bool && isTime(d.nightFrom) && isTime(d.nightTo);
+    }
+    // just for tonight: start later, skip, guest mode. Admins on their phones, or someone standing at the big screen.
+    function tonight() {
+      let d = request.resource.data;
+      return (isAdmin() || isScreen()) && exactly(['date', 'later', 'skip', 'guest', 'mute', 'by', 'at'])
+        && isDay(d.date) && d.later is int && d.later >= 0 && d.later <= 120
+        && d.skip is bool && d.guest is bool && d.mute is bool
+        && d.by == me() && d.at == request.time;
     }
     function kidsSetup() {
       let d = request.resource.data;
       return isParent() && exactly(['kids', 'missions', 'rewards'])
         && d.kids is list && d.kids.size() <= 6
-        && d.missions is list && d.missions.size() <= 12
+        && d.missions is list && d.missions.size() <= 40
         && d.rewards is list && d.rewards.size() <= 12;
     }
     // Where notifications are sent. Only the owner may set it, and only to a Cloudflare Worker.
@@ -187,6 +218,60 @@ service cloud.firestore {
       return isOwner() && exactly(['url']) && request.resource.data.url is string
         && request.resource.data.url.matches('^https://[a-z0-9-]+[.][a-z0-9-]+[.]workers[.]dev$');
     }
+
+    // ---------- meals: anyone in the house can plan, and add the family's own recipes ----------
+    match /recipes/{id} {
+      allow read: if isMember();
+      allow create, update: if isMember() && !isScreen() && goodRecipe(request.resource.data);
+    }
+    function goodRecipe(d) {
+      return d.keys().hasOnly(['name', 'pic', 'serves', 'items', 'steps', 'img', 'live', 'by', 'at'])
+        && d.keys().hasAll(['name', 'pic', 'serves', 'items', 'steps', 'img', 'live', 'by', 'at'])
+        && filled(d.name, 60) && text(d.pic, 20) && d.serves is int && d.serves >= 0 && d.serves <= 50
+        && d.items is list && d.items.size() <= 40
+        && text(d.steps, 4000) && text(d.img, 200000) && d.live is bool;
+    }
+    match /meals/{id} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && exactly(['date', 'slot', 'name', 'pic', 'recipe', 'cook', 'have', 'by', 'at'])
+        && request.resource.data.have is list && request.resource.data.have.size() <= 40
+        && isDay(request.resource.data.date)
+        && request.resource.data.slot in ['breakfast', 'lunch', 'dinner', 'snack']
+        && id == request.resource.data.date + '_' + request.resource.data.slot
+        && filled(request.resource.data.name, 60) && text(request.resource.data.pic, 20)
+        && text(request.resource.data.recipe, 60) && text(request.resource.data.cook, 100)
+        && request.resource.data.by == me() && request.resource.data.at == request.time;
+      allow delete: if isMember();
+    }
+
+    // ---------- family photos: only people in the house can see them ----------
+    function mayAddPhotos() { return isParent() || (isMember() && member().role == 'helper' && member().get('photos', false) == true); }
+    // admins remove any photo, everyone else only their own
+    match /photos/{id} {
+      allow read: if isMember();
+      allow create: if mayAddPhotos() && exactly(['thumb', 'wide', 'by', 'at'])
+        && filled(request.resource.data.thumb, 60000)
+        && request.resource.data.wide is bool
+        && request.resource.data.by == me() && request.resource.data.at == request.time;
+      allow delete: if isAdmin() || (mayAddPhotos() && resource.data.by == me());
+    }
+    match /photoFiles/{id} {
+      allow read: if isMember();
+      allow create: if mayAddPhotos() && exactly(['img', 'by'])
+        && filled(request.resource.data.img, 900000)
+        && request.resource.data.by == me();
+      allow delete: if isAdmin() || (mayAddPhotos() && resource.data.by == me());
+    }
+    // a small round picture in place of an initial: your own, or a child's
+    match /faces/{id} {
+      allow read: if isMember();
+      allow create, update: if mayFace(id) && exactly(['img', 'by'])
+        && filled(request.resource.data.img, 60000)
+        && request.resource.data.by == me();
+      allow delete: if mayFace(id);
+    }
+    function mayFace(id) { return isParent() || (isMember() && !isScreen() && id == me()); }
 
     // ---------- thank-yous: seen only by the two people involved ----------
     match /thanks/{id} {

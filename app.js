@@ -3,16 +3,24 @@ import { t, tIn, setLang, getLang, locale, localeOf, LANGS } from './i18n.js';
 import * as L from './logic.js';
 import { createActions, SHOP_CATS, SPEND_CATS } from './actions.js';
 
-import { $, esc, remember, recall, openSheet, closeSheet, onSubmit, choice, toast, armed, confetti, closeOverlay, paintOverlay, syncChips } from './ui.js';
+import { $, esc, say, facts, remember, recall, openSheet, closeSheet, onSubmit, choice, toast, armed, confetti, closeOverlay, paintOverlay, syncChips } from './ui.js';
 import { itemPic, taskPic, guessCat, CAT_PIC, SPEND_PIC } from './pictures.js';
+import { initial, shade } from './people.js';
 import { createPush } from './push.js';
-import { houseCard, dinnerSheet } from './fun.js';
+import { houseCard } from './fun.js';
 import { openShop } from './shop.js';
-import { openKids, kidsSheet } from './kids.js';
-import { buildBig, renderBig, turnScreen } from './bigscreen.js';
+import { openKids, kidsSheet, resetPeriod } from './kids.js';
+import { buildBig, renderBig, turnScreen, setPage, aisle } from './bigscreen.js';
+import { replyRow, reply, watchHelp, helpOn } from './ping.js';
+import { strip, prayersSheet, refreshTimes, azanTick, testAzan, warmAzan } from './prayers.js';
+import { paintMeals, openWeek, recipesSheet, mealSheet, planSheet, dinnerCard, mealOn, resetMeals } from './meals.js';
+import { tonightSheet, houseSheet, setTonight, bedNow } from './tonight.js';
+import { saverTick, wake, startNow, tidyPhotos, forgetPhotos } from './saver.js';
+import { openPhotos } from './photos.js';
+import { openMagic, readRecipe } from './magic.js';
 import { applyDaylight } from './daylight.js';
 import { createOutbox } from './outbox.js';
-import { openCalendar, paintCalendar, eventSheet, resetCalendar, whatsOn } from './calendar.js';
+import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, fmtClock } from './calendar.js';
 
 const demo = !firebaseConfig;
 // Log lines are only sent once the published rules are known to accept them.
@@ -20,11 +28,13 @@ const logReady = () => demo || recall('homeos-logok') === '1';
 const S = {
   user: null, me: null, owner: false, tab: 'today', filter: null, today: L.todayStr(),
   members: [], tasks: [], done: [], shopping: [], notes: [], box: null, entries: [], counts: [], meta: {},
-  home: null, dinner: null, kidsCfg: null, pushCfg: null, kidStats: [], stars: [], thanksIn: [], thanksOut: [],
+  home: null, dinner: null, kidsCfg: null, pushCfg: null, colourCfg: null, houseCfg: null, tonightCfg: null, kidStats: [], stars: [], thanksIn: [], thanksOut: [],
+  recipes: [], meals: [], photos: [], faces: [],
   events: [], inbox: [], inboxLimit: 60,
 };
 const EMPTY = () => ({ members: [], tasks: [], done: [], shopping: [], notes: [], box: null, entries: [], counts: [], meta: {},
-  home: null, dinner: null, kidsCfg: null, pushCfg: null, kidStats: [], stars: [], thanksIn: [], thanksOut: [], events: [], inbox: [], inboxLimit: 60 });
+  home: null, dinner: null, kidsCfg: null, pushCfg: null, colourCfg: null, houseCfg: null, tonightCfg: null, kidStats: [], stars: [], thanksIn: [], thanksOut: [],
+  recipes: [], meals: [], photos: [], faces: [], events: [], inbox: [], inboxLimit: 60 });
 let store, actions, fb, auth;
 let unsubs = [], meUnsub = null, dataKey = '', queued = false, refreshed = false, restored = false, openInbox = location.hash === '#inbox';
 const inboxCol = () => 'inbox/' + S.user + '/items';
@@ -44,6 +54,17 @@ const fmtDate = (d, opts = { day: 'numeric', month: 'short' }) =>
   new Intl.DateTimeFormat(locale(), { timeZone: 'UTC', ...opts }).format(new Date(d + 'T00:00:00Z'));
 const fmtTime = (ms) => new Intl.DateTimeFormat(locale(), { timeZone: L.TZ, hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
 
+// A colour for each person, worked out again only when the people or the choices change.
+let colourKey = '', colourNow = {};
+function colours() {
+  const key = JSON.stringify([S.members.map((m) => [m.id, m.name, m.role, m.active]), S.kidsCfg?.kids, S.colourCfg?.people]);
+  if (key !== colourKey) { colourKey = key; colourNow = L.colourMap(S.members, kids(), S.colourCfg?.people); }
+  return colourNow;
+}
+const house = () => L.houseCfg(S.houseCfg);
+const tonight = () => L.tonightNow(S.tonightCfg, S.today, L.minuteOfDay(new Date()));
+const family = () => L.household(S.members, kids()).filter((m) => m.role !== 'helper').map((m) => m.id);
+
 /* ---------- notifications ---------- */
 
 const push = createPush({
@@ -57,6 +78,15 @@ function deliver(messages) {
   if (!messages.length) return;
   actions.keepNotices(messages).catch((err) => console.error('notice', err));
   if (push.ready()) push.send(messages).catch((err) => console.error('notify', err));
+}
+// The sender on Cloudflare cannot see the database, so it is told when bedtime is, and about tonight.
+function tellSender() {
+  if (demo || !push.ready() || !(isAdmin() || isScreen())) return;
+  const h = house(), n = S.tonightCfg;
+  const body = { bed: { on: h.bedOn && kids().length > 0, start: h.bedStart, end: h.bedEnd }, night: n ? { date: n.date, later: n.later || 0, off: !!(n.skip || n.guest) } : null };
+  const key = JSON.stringify(body);
+  if (recall('homeos-sender') === key) return;
+  push.call('/house', body).then(() => remember('homeos-sender', key)).catch((err) => console.error('sender', err));
 }
 const canHear = (m) => !!m && m.id !== S.user && m.active && m.role !== 'screen';
 // Writes each message in the reader's language.
@@ -113,10 +143,15 @@ addEventListener('pagehide', () => outbox.flush());
 function saveEvent(item, v) {
   const id = item?.id || store.newId('events');
   act(item ? actions.editEvent(item, v) : actions.addEvent({ ...v, id }));
-  if (item && item.title === v.title && item.day === v.day && (item.end || '') === v.end && item.time === v.time) return toast(t('saved'));
+  if (item && item.title === v.title && item.day === v.day && (item.end || '') === v.end && item.time === v.time && (item.until || '') === v.until) return toast(t('saved'));
   const unsent = outbox.find(id);
   tellFamily(item && unsent?.kind !== 'event' ? 'eventChange' : 'event', id, v);
   toast(t('saved'));
+}
+// several at once, from Magic Import: one message to the family, one Undo
+function addEvents(list) {
+  for (const e of list) { act(actions.addEvent(e)); tellFamily('event', e.id, e); }
+  toast(t(list.length === 1 ? 'mgDoneOne' : 'mgDone', { n: list.length }), () => { for (const e of list) { act(actions.removeEvent(e)); outbox.drop(e.id); } });
 }
 function removeEvent(item) {
   act(actions.removeEvent(item));
@@ -162,8 +197,6 @@ function reset() {
   closeSheet();
   Object.assign(S, { user: null, me: null, owner: false, tab: 'today', filter: null }, EMPTY());
   refreshed = false;
-  waiting.clear();
-  paintAsk();
   outbox.reset();
   restored = false;
   document.documentElement.classList.remove('tv');
@@ -184,10 +217,21 @@ function signedIn(email) {
     const first = !S.me || S.me.role !== m.role;
     S.me = m;
     if (first || m.lang !== getLang()) { setLang(m.lang); remember('homeos-lang', m.lang); buildShell(); }
-    if (first && isScreen()) keepAwake();
+    if (first && isScreen()) { keepAwake(); warmAzan(); }
     startData();
     schedule();
   }, () => showNotMember());
+}
+
+// Things saved before capitals were tidied, or typed on the big screen's keyboard, are shown with one.
+const TIDY = { tasks: 'title', events: 'title', shopping: 'name', notes: 'text', members: 'name' };
+const named = (list) => (list || []).map((x) => ({ ...x, name: L.cap(x.name) }));
+function tidy(what, data) {
+  const field = TIDY[what];
+  if (field && data) return data.map((x) => ({ ...x, [field]: L.cap(x[field]) }));
+  if (what === 'kidsCfg' && data) return { ...data, kids: named(data.kids), missions: named(data.missions), rewards: named(data.rewards) };
+  if (what === 'dinner' && data) return { ...data, list: (data.list || []).map(L.cap) };
+  return data;
 }
 
 function startData() {
@@ -197,7 +241,7 @@ function startData() {
   dataKey = key;
   const listen = (name, spec, after) => {
     unsubs.push(store.watch(spec, (data, meta) => {
-      S[name] = data; S.meta[name] = meta;
+      S[name] = tidy(name, data); S.meta[name] = meta;
       after?.(data, meta);
       schedule();
     }, (err) => console.error(name, err)));
@@ -206,10 +250,9 @@ function startData() {
     if (restored || !list.length) return;
     restored = true;
     outbox.resume(); // left over from when the app was closed
-    restoreWaiting();
   });
   listen('events', { col: 'events', where: ['live', true] });
-  if (!isScreen()) listen('inbox', { col: inboxCol(), order: 'at', limit: S.inboxLimit });
+  listen('inbox', { col: inboxCol(), order: 'at', limit: isScreen() ? 20 : S.inboxLimit });
   unsubs.push(store.watch({ col: 'owners', id: S.user }, (doc, meta) => {
     S.owner = !!doc;
     if (!meta.fromCache) remember('homeos-logok', '1');
@@ -223,9 +266,19 @@ function startData() {
   listen('shopping', { col: 'shopping', where: ['live', true] });
   listen('notes', { col: 'notes', where: ['live', true] });
   listen('home', { col: 'settings', id: 'home' });
-  listen('dinner', { col: 'settings', id: 'dinner' });
+  listen('dinner', { col: 'settings', id: 'dinner' }); // dishes from the old dinner wheel
+  listen('houseCfg', { col: 'settings', id: 'house' }, tellSender);
+  listen('tonightCfg', { col: 'settings', id: 'tonight' }, tellSender);
+  listen('recipes', { col: 'recipes', where: ['live', true] });
+  listen('meals', { col: 'meals', since: ['date', L.mondayOf(S.today)] });
+  listen('faces', { col: 'faces' });
+  if (isScreen()) listen('photos', { col: 'photos' }, (list, meta) => { if (!meta.fromCache) tidyPhotos(list).catch(() => {}); });
+  else if (photosWanted) listenPhotos();
   listen('kidsCfg', { col: 'settings', id: 'kids' });
+  listen('colourCfg', { col: 'settings', id: 'colours' });
   listen('pushCfg', { col: 'settings', id: 'push' }, (cfg) => {
+    refreshTimes(ctx);
+    tellSender();
     if (!cfg?.url || refreshed || isScreen()) return;
     refreshed = true;
     push.refresh().catch((err) => console.error('notify', err));
@@ -247,6 +300,13 @@ function startData() {
   }
 }
 
+// Phones only fetch the photo list once someone opens the photo page.
+let photosWanted = false;
+function listenPhotos() {
+  photosWanted = true;
+  unsubs.push(store.watch({ col: 'photos' }, (list) => { S.photos = list; schedule(); }, (err) => console.error('photos', err)));
+}
+
 function act(promise) {
   return promise.catch((err) => { console.error(err); toast(t('saveFailed')); });
 }
@@ -258,12 +318,13 @@ function newDayCheck() {
   if (S.me) { startData(); schedule(); }
 }
 setInterval(newDayCheck, 60000);
+setInterval(() => { if (S.me) refreshTimes(ctx); }, 1800000);
 setInterval(() => applyDaylight(), 30000);
 // a tapped notification opens the list of notifications
 navigator.serviceWorker?.addEventListener('message', (e) => {
-  if (e.data !== 'inbox' || !S.me || isScreen()) return;
+  if ((e.data !== 'inbox' && e.data !== 'home') || !S.me || isScreen()) return;
   closeOverlay(); closeSheet();
-  S.tab = 'inbox';
+  S.tab = e.data === 'home' ? 'today' : 'inbox';
   schedule();
 });
 document.addEventListener('visibilitychange', () => {
@@ -276,11 +337,22 @@ document.addEventListener('visibilitychange', () => {
 // The family screen stays on, keeps its clock right, and tidies itself after a minute or two untouched.
 async function keepAwake() { try { await navigator.wakeLock?.request('screen'); } catch { /* the screen's own timer applies */ } }
 setInterval(() => isScreen() && schedule(), 15000);
+// the azan, bedtime and the photo frame are looked at more often, so they start on the minute
+setInterval(() => {
+  if (!isScreen() || !$('#page')) return;
+  newDayCheck();
+  azanTick(ctx);
+  const bed = !!bedNow(ctx);
+  if (bed !== wasBed) { wasBed = bed; if (bed) { closeSheet(); closeOverlay(); } schedule(); }
+  saverTick(ctx, helpOn() || bed || !!$('#answer') || !!$('#sheet .sheet'));
+}, 4000);
+let wasBed = false;
 let idle;
 for (const type of ['pointerdown', 'keydown']) {
   document.addEventListener(type, () => {
     clearTimeout(idle);
-    if (isScreen()) idle = setTimeout(() => { closeOverlay(); closeSheet(); }, 120000);
+    if (isScreen()) wake(ctx);
+    if (isScreen()) idle = setTimeout(() => { closeOverlay(); closeSheet(); resetPeriod(); resetMeals(); setPage(ctx, 'home'); }, 120000);
   }, true);
 }
 addEventListener('online', () => schedule());
@@ -339,6 +411,8 @@ const ICONS = {
   calendar: '<path d="M4 6h16v14H4zM4 10h16M8 3.5v4M16 3.5v4"/>',
   inbox: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/>',
   money: '<path d="M3.500 7h17v11h-17zM3.500 10.5h17M15 14.500h2"/>',
+  meals: '<path d="M4 11h16a8 8 0 0 1-5 7.500V20H9v-1.500A8 8 0 0 1 4 11zM9 8c-1.200-1.500 1.200-2.500 0-4M14 8c-1.200-1.500 1.200-2.500 0-4"/>',
+  bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/>',
 };
 const svg = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -346,20 +420,24 @@ function buildShell() {
   closeOverlay();
   document.documentElement.classList.toggle('tv', isScreen());
   applyDaylight();
-  if (isScreen()) { buildBig(demo); return schedule(); }
+  if (isScreen()) { buildBig(ctx, demo); return schedule(); }
   $('#app').innerHTML = `
     ${demo ? `<div class="banner">${t('sample')}</div>` : ''}
     <header class="top">
       <div><p class="muted small" id="date"></p><h1 id="title"></h1></div>
       <div class="topright"><span class="pill" id="status" hidden></span>
+      <button class="bell" data-act="tab" data-id="inbox" id="bell" aria-label="${t('inbox')}"></button>
       <button class="avatar" data-act="settings" id="avatar" aria-label="${t('settings')}"></button></div>
     </header>
     <main>
       <section id="scr-today">
-        <div id="onstrip"></div>
+        <div id="people"></div>
         <div id="alerts"></div>
-        <div id="house"></div>
+        <div id="prayers"></div>
+        <div id="schedule"></div>
+        <div id="dinnertoday"></div>
         <div id="notes"></div>
+        <div id="house"></div>
         <div class="sectionhead"><h2>${t('tasks')}</h2><div class="seg" id="filter"></div></div>
         <div id="tasks"></div>
         <div id="taskadd"></div>
@@ -380,6 +458,7 @@ function buildShell() {
         <div id="boughtlist"></div>
       </section>
       <section id="scr-calendar" class="cal"></section>
+      <section id="scr-meals"></section>
       <section id="scr-inbox"></section>
       <section id="scr-money">
         <div id="balance"></div>
@@ -407,30 +486,38 @@ function schedule() {
 function render() {
   if (!S.me) return;
   paintOverlay();
-  paintAsk();
   if (isScreen()) {
-    if (!$('#btasks')) return;
+    if (!$('#page')) return;
+    // never redraw a button while someone is holding it down
+    if ($('.holding')) return setTimeout(schedule, 400);
     renderBig(ctx);
     return status();
   }
   if (!$('#tabs')) return;
+  watchHelp(ctx);
   $('#date').textContent = fmtDate(S.today, { weekday: 'long', day: 'numeric', month: 'long' });
-  $('#title').textContent = S.tab === 'today' ? t('hello', { name: S.me.name }) : t(S.tab);
+  $('#title').textContent = S.tab === 'today' ? t('hello', { name: L.shortName(S.me.name) }) : t(S.tab);
   if (S.tab !== 'inbox') fresh.clear();
-  $('#avatar').textContent = S.me.name.slice(0, 1).toUpperCase();
+  const face = S.faces.find((x) => x.id === S.user)?.img, photo = String(face || '').startsWith('data:image/');
+  $('#avatar').textContent = photo ? '' : S.me.name.slice(0, 1).toUpperCase();
+  $('#avatar').style.backgroundImage = photo ? `url(${face})` : '';
   status();
-  const tabs = ['today', 'shopping', 'calendar', ...(canMoney() ? ['money'] : []), 'inbox'];
+  const tabs = ['today', 'shopping', 'calendar', 'meals', ...(canMoney() ? ['money'] : [])];
   const unread = S.tab === 'inbox' ? 0 : S.inbox.filter((x) => !x.seen).length;
-  $('#tabs').innerHTML = tabs.map((k) => `<button data-act="tab" data-id="${k}" class="${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''}>${svg(k)}<span>${t(k)}</span>${k === 'inbox' && unread ? `<b class="count" aria-label="${unread}">${unread > 9 ? '9+' : unread}</b>` : ''}</button>`).join('');
-  for (const k of ['today', 'shopping', 'calendar', 'inbox', 'money']) $('#scr-' + k).hidden = S.tab !== k;
+  $('#tabs').innerHTML = tabs.map((k) => `<button data-act="tab" data-id="${k}" class="${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''}>${svg(k)}<span>${t(k)}</span></button>`).join('');
+  $('#bell').innerHTML = svg('bell') + (unread ? `<b class="count" aria-label="${unread}">${unread > 9 ? '9+' : unread}</b>` : '');
+  $('#bell').classList.toggle('on', S.tab === 'inbox');
+  for (const k of ['today', 'shopping', 'calendar', 'meals', 'inbox', 'money']) $('#scr-' + k).hidden = S.tab !== k;
   if (S.tab === 'today') renderToday();
   else if (S.tab === 'shopping') renderShopping();
   else if (S.tab === 'calendar') paintCalendar(ctx, $('#scr-calendar'));
+  else if (S.tab === 'meals') paintMeals(ctx, $('#scr-meals'));
   else if (S.tab === 'inbox') renderInbox();
   else renderMoney();
 }
 
 function status() {
+  if (!$('#status')) return;
   const pending = Object.values(S.meta).some((m) => m.hasPendingWrites);
   const pill = $('#status');
   pill.hidden = navigator.onLine && !pending;
@@ -439,6 +526,8 @@ function status() {
 
 /* ---------- notifications ---------- */
 
+// a message from the family screen carries the child's name in its title
+const fromName = (n) => (member(n.from)?.role === 'screen' && !/NUHomeOS$/.test(n.title) ? n.title.split(' ').slice(1).join(' ') + ' · ' + nameOf(n.from) : nameOf(n.from));
 function renderInbox() {
   const unseen = S.inbox.filter((x) => !x.seen);
   if (unseen.length && !document.hidden) {
@@ -455,7 +544,7 @@ function renderInbox() {
   const off = push.ready() && recall('homeos-push') !== '1';
   $('#scr-inbox').innerHTML = (off ? `<div class="card alert"><span>${t('notifHint')}</span><button class="btn small primary" data-act="settings">${t('settings')}</button></div>` : '') +
     (days.map((d) => `<h3>${esc(dayLabel(d.day))}</h3><ul class="card list">${d.rows.map((n) => `<li class="row notice ${fresh.has(n.id) ? 'new' : ''}">
-      <span class="pic">${esc((n.title || '').split(' ')[0])}</span><div class="main"><span class="title">${esc(n.body)}</span><span class="sub">${esc([nameOf(n.from), n.at ? fmtTime(n.at) : ''].filter(Boolean).join(' · '))}</span></div></li>`).join('')}</ul>`).join('')
+      <span class="pic">${esc((n.title || '').split(' ')[0])}</span><div class="main"><span class="title">${say(n.body)}</span>${replyRow(ctx, n)}<span class="sub">${facts([...fromName(n).split(' · '), n.at ? fmtTime(n.at) : ''])}</span></div></li>`).join('')}</ul>`).join('')
     || `<p class="card muted">${t('noNotices')}</p>`) +
     (S.inbox.length >= S.inboxLimit ? `<button class="btn wide" data-act="olderNotices">${t('showMore')}</button>` : '');
 }
@@ -463,7 +552,7 @@ function renderInbox() {
 /* ---------- today ---------- */
 
 function alertCard(text, action, id, label) {
-  return `<div class="card alert"><span>${esc(text)}</span>${action ? `<button class="btn small primary" data-act="${action}" data-id="${esc(id)}">${esc(label)}</button>` : ''}</div>`;
+  return `<div class="card alert"><span>${say(text)}</span>${action ? `<button class="btn small primary" data-act="${action}" data-id="${esc(id)}">${esc(label)}</button>` : ''}</div>`;
 }
 const lowAlert = () => (S.box && canMoney() && lowLimit() > 0 && S.box.balanceSen < lowLimit()
   ? alertCard(t('lowCash', { amount: L.fmtRM(S.box.balanceSen) }), isAdmin() ? 'topup' : '', '', t('topup')) : '');
@@ -492,21 +581,27 @@ function renderToday() {
     alerts += countAlert();
   }
   $('#alerts').innerHTML = alerts + lowAlert();
-  const on = whatsOn(ctx, 3);
-  $('#onstrip').innerHTML = on ? `<button type="button" class="card onstrip" data-act="calendar">${on}</button>` : '';
+  $('#prayers').innerHTML = strip(ctx);
+  renderSchedule();
+  $('#dinnertoday').innerHTML = mealOn(ctx, S.today, 'dinner') ? dinnerCard(ctx, false) : '';
 
   const notes = [...S.notes].sort((a, b) => b.at - a.at).slice(0, 5);
-  $('#notes').innerHTML = `<div class="card"><div class="cardhead"><h2>${t('notes')}</h2><button class="link" data-act="addNote">＋ ${t('addNote')}</button></div>
-    ${notes.length ? notes.map((n) => `<div class="note"><div><p>${esc(n.text)}</p><p class="muted small">${esc(nameOf(n.by))} · ${fmtDate(L.dayOf(n.at))}</p></div>
+  $('#notes').innerHTML = `<div class="card"><div class="cardhead"><h2>${t('notes')}</h2><button class="link" data-act="addNote"><i class="em">＋</i>${t('addNote')}</button></div>
+    ${notes.length ? notes.map((n) => `<div class="note"><div><p>${say(n.text)}</p><p class="muted small">${esc(nameOf(n.by))} · ${fmtDate(L.dayOf(n.at))}</p></div>
       ${isParent() || n.by === S.user ? `<button class="iconbtn" data-act="hideNote" data-id="${esc(n.id)}" aria-label="${t('remove')}">×</button>` : ''}</div>`).join('') : `<p class="muted">${t('noNotes')}</p>`}</div>`;
 
   const filter = S.filter || (S.me.role === 'helper' ? 'mine' : 'all');
+  const who = ctx.people().some((p) => p.id === filter) ? filter : '';
   $('#filter').innerHTML = [['mine', t('mine')], ['all', t('everyone')]].map(([k, label]) =>
     `<button data-act="filter" data-id="${k}" class="${filter === k ? 'on' : ''}" aria-pressed="${filter === k}">${label}</button>`).join('');
   const { due, later } = L.tasksForToday(S.tasks, S.done, S.today);
+  $('#people').innerHTML = `<div class="peoplerow">${ctx.people().map((p) => {
+    const all = due.filter((r) => r.task.who === p.id), done = all.filter((r) => r.done).length;
+    return `<button type="button" class="personbtn ${shade(ctx, p.id)} ${who === p.id ? 'on' : ''}" data-act="filter" data-id="${esc(p.id)}" aria-pressed="${who === p.id}" aria-label="${esc(p.name + ': ' + t('doneOf', { done, total: all.length }))}"><span class="ring"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27"/>${done ? `<circle class="go" cx="30" cy="30" r="27" stroke-dasharray="${((done / all.length) * 169.6).toFixed(1)} 170" transform="rotate(-90 30 30)"/>` : ''}</svg>${initial(ctx, p.id, 'mid')}</span><span class="nm">${esc(L.shortName(p.name))}</span></button>`;
+  }).join('')}</div>`;
   $('#house').innerHTML = due.length ? houseCard(due.filter((r) => r.done).length, due.length) : '';
   const thanked = new Set(S.thanksOut.map((x) => x.id));
-  const show = (r) => filter === 'all' || r.task.who === S.user || r.task.who === '';
+  const show = (r) => (who ? r.task.who === who : filter === 'all' || r.task.who === S.user || r.task.who === '');
   const row = (r, future) => {
     const tk = r.task;
     const allowed = (!future || r.early) && (isParent() || tk.who === '' || tk.who === S.user || forKid(tk.who));
@@ -514,23 +609,35 @@ function renderToday() {
       tk.repeat === 'daily' ? t('daily') : tk.repeat === 'weekly' ? t('weekly') : '',
       tk.repeat === 'monthly' ? t('monthly') : '',
       (tk.repeat === 'monthly' || tk.repeat === 'none') && r.date ? fmtDate(r.date) : '',
-      r.done && r.by ? t('doneBy', { name: nameOf(r.by) }) : ''].filter(Boolean).map(esc).join(' · ');
-    return `<li class="row ${r.done ? 'done' : ''}">
+      r.done && r.by ? t('doneBy', { name: nameOf(r.by) }) : ''].filter(Boolean);
+    return `<li class="pillrow ${tk.who ? shade(ctx, tk.who) : 'p-none'} ${r.done ? 'done' : ''}">
+      <span class="pic">${taskPic(tk.title)}</span>
       <button class="check" data-act="toggleTask" data-id="${esc(tk.id)}" aria-pressed="${r.done}" aria-label="${esc(tk.title)}" ${allowed ? '' : 'disabled'}></button>
-      <div class="main"><span class="title">${taskPic(tk.title)} ${esc(tk.title)}</span><span class="sub">${r.overdue ? `<b class="late">${t('overdue')}</b> · ` : ''}${sub}</span></div>
+      <div class="main"><span class="title">${say(tk.title)}</span><span class="sub">${facts(sub, r.overdue ? t('overdue') : '')}</span></div>
       ${r.done && r.by && r.by !== S.user && member(r.by) && member(r.by).role !== 'screen'
         ? `<button class="iconbtn heart" data-act="thank" data-id="${esc(tk.id)}" aria-pressed="${thanked.has(thankId(tk.id))}" aria-label="${t('sayThanks')}">${thanked.has(thankId(tk.id)) ? '❤️' : '♡'}</button>` : ''}
       ${isParent() ? `<button class="iconbtn" data-act="taskMenu" data-id="${esc(tk.id)}" aria-label="${t('remove')}">⋯</button>` : ''}</li>`;
   };
   const visible = due.filter(show);
   const upcoming = later.filter(show);
-  $('#tasks').innerHTML = (visible.length ? `<ul class="card list">${visible.map((r) => row(r)).join('')}</ul>` : `<p class="card muted">${t('noTasks')}</p>`) +
-    (upcoming.length ? `<h3>${t('comingUp')}</h3><ul class="card list">${upcoming.slice(0, 10).map((r) => row(r, true)).join('')}</ul>` : '');
-  $('#taskadd').innerHTML = isParent() ? `<button class="btn wide" data-act="addTask">＋ ${t('addTask')}</button>` : '';
+  $('#tasks').innerHTML = (visible.length ? `<ul class="pills">${visible.map((r) => row(r)).join('')}</ul>` : `<p class="card muted">${t('noTasks')}</p>`) +
+    (upcoming.length ? `<h3>${t('comingUp')}</h3><ul class="pills">${upcoming.slice(0, 10).map((r) => row(r, true)).join('')}</ul>` : '');
+  $('#taskadd').innerHTML = isParent() ? `<button class="btn wide" data-act="addTask"><i class="em">＋</i>${t('addTask')}</button>` : '';
   $('#funrow').innerHTML = `<div class="tiles two">
-    <button class="tile" data-act="dinner"><span class="pic">🎡</span><span>${t('dinner')}</span></button>
-    <button class="tile" data-act="kids"><span class="pic">⭐</span><span>${t('stars')}</span></button></div>
-    ${isParent() && S.kidsCfg ? `<p class="center"><button class="link" data-act="kidsSetup">⚙︎ ${t('manage')}</button></p>` : ''}`;
+    <button class="tile" data-act="kids"><span class="pic">⭐</span><span>${t('stars')}</span></button>
+    ${isAdmin() ? `<button class="tile" data-act="tonight"><span class="pic">🌙</span><span>${t('tonight')}</span></button>` : ''}
+    <button class="tile" data-act="photos"><span class="pic">🖼️</span><span>${t('photoFrame')}</span></button>
+    <button class="tile" data-act="magic"><span class="pic">✨</span><span>${t('magic')}</span></button></div>
+    ${isParent() && S.kidsCfg ? `<p class="center"><button class="link" data-act="kidsSetup"><i class="em">⚙︎</i>${t('manage')}</button></p>` : ''}`;
+}
+// What is on today, and the next thing after it when the day is quiet.
+function renderSchedule() {
+  const today = L.eventsOn(S.events, S.today).sort((a, b) => Number(!a.time) - Number(!b.time));
+  const later = today.length < 2 ? L.upcoming(S.events, S.today, 1440, { most: 6 }).filter((x) => x.day > S.today)[0] : null;
+  const rows = holidayRows(S.today) + today.map((e) => eventRow(ctx, e, S.today)).join('');
+  const when = later && (later.day === L.addDays(S.today, 1) ? t('tomorrow') : fmtDate(later.day, { weekday: 'long', day: 'numeric', month: 'short' }));
+  $('#schedule').innerHTML = `<div class="sectionhead"><h2>${t('schedule')}</h2><button class="link" data-act="calendar">${t('calendar')}</button></div>
+    ${rows || (later ? '' : `<p class="card muted">${t('nothingOn')}</p>`)}${later ? `<h3>${esc(when)}</h3>${eventRow(ctx, later.e, later.day)}` : ''}`;
 }
 const thankId = (taskId) => taskId + '_' + S.today + '_' + S.user;
 
@@ -538,96 +645,44 @@ const thankId = (taskId) => taskId + '_' + S.today + '_' + S.user;
 
 function itemRow(i) {
   const bought = i.status === 'bought';
-  return `<li class="row ${bought ? 'done' : ''}">
+  return `<li class="pillrow ${aisle(i.cat)} ${bought ? 'done' : ''}"><span class="pic">${itemPic(i.name, i.cat)}</span>
     <button class="check" data-act="toggleItem" data-id="${esc(i.id)}" aria-pressed="${bought}" aria-label="${esc(i.name)}"></button>
-    <button class="main" data-act="editItem" data-id="${esc(i.id)}"><span class="title">${itemPic(i.name, i.cat)} ${esc(i.name)}${i.qty ? ` <em>${esc(i.qty)}</em>` : ''}</span>
-      <span class="sub">${esc(bought ? t('boughtBy', { name: nameOf(i.boughtBy) }) : (i.who ? t('forWho', { name: nameOf(i.who) }) + ' · ' : '') + t('addedBy', { name: nameOf(i.addedBy) }))}</span></button>
+    <button class="main" data-act="editItem" data-id="${esc(i.id)}"><span class="title">${say(i.name + (i.qty ? ', ' + i.qty : ''))}</span>
+      <span class="sub">${facts([bought ? t('boughtBy', { name: nameOf(i.boughtBy) }) : t('addedBy', { name: nameOf(i.addedBy) })], i.urgent && !bought ? t('needToday') : '')}</span></button>
+    ${i.who && !bought ? initial(ctx, i.who) : ''}
     <button class="iconbtn star ${i.staple ? 'on' : ''}" data-act="star" data-id="${esc(i.id)}" aria-pressed="${i.staple}" aria-label="${t('regular')}">${i.staple ? '★' : '☆'}</button></li>`;
 }
 
 function renderShopping() {
-  const items = [...S.shopping].sort((a, b) => a.name.localeCompare(b.name));
+  const items = [...S.shopping].sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent) || a.name.localeCompare(b.name));
   $('#staples').innerHTML = `<h3>${t('usuals')}</h3>${usualTiles()}`;
   const need = items.filter((i) => !i.gone && i.status === 'need');
-  $('#shopgo').innerHTML = need.length ? `<button class="btn primary wide" data-act="shop">🛒 ${t('shopMode')}</button>` : '';
+  $('#shopgo').innerHTML = need.length ? `<button class="btn primary wide" data-act="goShopping"><i class="em">🛍️</i>${t('goShopping')}</button>` : '';
   $('#need').innerHTML = need.length ? SHOP_CATS.map((c) => {
     const group = need.filter((i) => i.cat === c);
-    return group.length ? `<h3>${CAT_PIC[c]} ${t(c)}</h3><ul class="card list">${group.map(itemRow).join('')}</ul>` : '';
+    return group.length ? `<h3><i class="em">${CAT_PIC[c]}</i>${t(c)}</h3><ul class="pills">${group.map(itemRow).join('')}</ul>` : '';
   }).join('') : `<p class="card muted">${t('listEmpty')}</p>`;
   const got = items.filter((i) => !i.gone && i.status === 'bought');
-  $('#boughtlist').innerHTML = got.length ? `<div class="sectionhead"><h3>${t('bought')}</h3><button class="link" data-act="clearBought">${t('clearBought')}</button></div><ul class="card list">${got.map(itemRow).join('')}</ul>` : '';
+  $('#boughtlist').innerHTML = got.length ? `<div class="sectionhead"><h3>${t('bought')}</h3><button class="link" data-act="clearBought">${t('clearBought')}</button></div><ul class="pills">${got.map(itemRow).join('')}</ul>` : '';
 }
 
 // The things bought often, as big buttons. Before there are any, offer common ones.
-function usualTiles() {
+function usualTiles(hint = true) {
   const usual = S.shopping.filter((i) => i.staple).sort((a, b) => a.name.localeCompare(b.name));
   const tile = (name, cat, on, action, id) => `<button type="button" class="tile ${on ? 'on' : ''}" data-act="${action}" data-id="${esc(id)}" aria-pressed="${on}">
     <span class="pic">${itemPic(name, cat)}</span><span>${esc(name)}</span></button>`;
   const have = new Set(usual.map((i) => itemPic(i.name, i.cat)));
   const starters = Array.from({ length: 9 }, (_, i) => t('sug_' + (i + 1)))
     .filter((n) => !have.has(itemPic(n, guessCat(n)))).slice(0, Math.max(0, 9 - Math.max(usual.length, 3)));
-  return `<p class="muted small">${t(usual.length ? 'usualsHint' : 'usualsStart')}</p>
+  return `${hint ? `<p class="muted small">${t(usual.length ? 'usualsHint' : 'usualsStart')}</p>` : ''}
     <div class="tiles">${usual.map((i) => tile(i.name, i.cat, !i.gone && i.status === 'need', 'usual', i.id)).join('')}
     ${starters.map((n) => tile(n, guessCat(n), false, 'newUsual', n)).join('')}
     <button type="button" class="tile add" data-act="addUsual"><span class="pic">＋</span><span>${t('addUsual')}</span></button></div>`;
 }
 
-/* ---------- who should buy it ---------- */
-
-// Things just added wait in a bar until someone is chosen, so several can be added and sent as one message.
-const waiting = new Map(); // item id -> { name, listed }
-let barShown = '';
-function askWho(id, name) { waiting.set(id, { name, listed: false }); saveWaiting(); paintAsk(); }
-// an unanswered question survives the app being closed
-function saveWaiting() {
-  remember('homeos-waiting', waiting.size ? JSON.stringify({ by: S.user, at: Date.now(), items: [...waiting].map(([id, w]) => [id, w.name]) }) : null);
-}
-function restoreWaiting() {
-  try {
-    const kept = JSON.parse(recall('homeos-waiting'));
-    if (kept?.by !== S.user || Date.now() - kept.at > 43200000) return;
-    for (const [id, name] of kept.items) waiting.set(id, { name, listed: false, old: true });
-  } catch { /* nothing kept */ }
-}
-function paintAsk() {
-  // forget anything since taken off the list or bought
-  for (const [id, w] of waiting) {
-    const i = byId(S.shopping, id);
-    if (i && !i.gone && i.status === 'need') w.listed = true;
-    else if (w.listed || (w.old && S.meta.shopping && !S.meta.shopping.fromCache)) waiting.delete(id);
-  }
-  let bar = $('#assignbar');
-  document.body.classList.toggle('assigning', waiting.size > 0);
-  if (!waiting.size) { bar?.remove(); barShown = ''; return; }
-  if (!bar) {
-    bar = document.createElement('div');
-    bar.id = 'assignbar';
-    bar.setAttribute('role', 'group');
-    bar.setAttribute('aria-label', t('whoBuys'));
-    bar.onclick = (e) => { const b = e.target.closest('[data-who]'); if (b) chooseBuyer(b.dataset.who); };
-    document.body.append(bar);
-    barShown = '';
-  }
-  const people = S.members.filter((m) => m.active && m.role !== 'screen').sort((a, b) => Number(b.id === S.user) - Number(a.id === S.user) || a.name.localeCompare(b.name));
-  const html = `<p><b>${t('whoBuys')}</b> <span class="muted">${esc([...waiting.values()].map((w) => w.name).join(', '))}</span></p>
-    <div class="chips">${people.map((m) => `<button type="button" class="chip" data-who="${esc(m.id)}">${esc(m.id === S.user ? t('me') : m.name)}</button>`).join('')}<button type="button" class="chip" data-who="">${t('anyone')}</button></div>`;
-  if (html !== barShown) bar.innerHTML = barShown = html;
-}
-function chooseBuyer(who) {
-  const items = [...waiting].map(([id, w]) => ({ id, name: w.name }));
-  if (who) act(actions.assignItems(items, who));
-  for (const i of items) {
-    outbox.drop(i.id);
-    for (const m of S.members.filter((x) => canHear(x) && (!who || x.id === who))) outbox.add({ to: m.id, kind: who ? 'buy' : 'list', id: i.id, name: i.name });
-  }
-  waiting.clear();
-  saveWaiting();
-  paintAsk();
-  toast(!who ? t('anyoneBuys') : who === S.user ? t('yoursToBuy') : t('willBuy', { name: nameOf(who) }));
-}
-
 // Adds by name, reusing an earlier item of the same name. Returns false if it is already on the list.
-function addByName(name, qty = '', staple = false) {
+function addByName(typed, qty = '', staple = false) {
+  const name = L.cap(typed);
   const same = S.shopping.find((i) => i.name.toLowerCase() === name.toLowerCase());
   if (same && !same.gone && same.status === 'need') {
     if (staple && !same.staple) act(actions.editItem(same, { ...same, staple: true }));
@@ -637,11 +692,9 @@ function addByName(name, qty = '', staple = false) {
   if (same) {
     act(actions.addAgain(same, qty));
     if (staple && !same.staple) act(actions.editItem({ ...same, gone: false }, { ...same, qty: qty || same.qty, staple: true, who: '' }));
-    askWho(same.id, same.name);
   } else {
     const id = store.newId('shopping');
     act(actions.addItem({ id, name, qty, cat: guessCat(name), staple }));
-    askWho(id, name);
   }
   return true;
 }
@@ -687,7 +740,7 @@ function entryRow(e, flags) {
   const title = (SPEND_PIC[e.cat] ? SPEND_PIC[e.cat] + ' ' : '') + (e.note || (e.cat ? t(e.cat) : t('kind_' + e.kind)));
   return `<li class="row ${off ? 'off' : ''}"><button class="main" data-act="entry" data-id="${esc(e.id)}">
       <span class="title">${esc(title)}</span>
-      <span class="sub">${fmtDate(e.date)} · ${esc(nameOf(e.by))}${e.note || e.cat ? ' · ' + t('kind_' + e.kind) : ''} ${badges}</span></button>
+      <span class="sub">${facts([fmtDate(e.date), nameOf(e.by), e.kind !== 'expense' && (e.note || e.cat) ? t('kind_' + e.kind) : ''])}${badges ? `<span class="tags">${badges}</span>` : ''}</span></button>
       <span class="amt ${e.sen > 0 ? 'plus' : ''}">${e.sen > 0 ? '+' : ''}${L.fmtRM(e.sen)}</span></li>`;
 }
 
@@ -701,7 +754,7 @@ function renderMoney() {
       <p class="muted small">${demo ? '' : S.meta.box?.hasPendingWrites || !synced ? t('notSynced') : t('lastSynced', { time: fmtDate(L.dayOf(synced)) + ', ' + fmtTime(synced) })}</p>
       ${whole ? `<p class="small">${t('spentMonth', { amount: L.fmtRM(spent) })}</p>` : ''}
       <p class="small muted">${lowLimit() ? t('lowSet', { amount: L.fmtRM(lowLimit()) }) : t('lowOff')} ${isAdmin() ? `<button class="link" data-act="lowSet">${t('change')}</button>` : ''}</p></div>` : `<p class="card muted">${t('noBox')}</p>`;
-  $('#moneyactions').innerHTML = S.box ? `<button class="btn primary" data-act="spend">📷 ${t('recordSpend')}</button>
+  $('#moneyactions').innerHTML = S.box ? `<button class="btn primary" data-act="spend"><i class="em">📷</i>${t('recordSpend')}</button>
       ${isAdmin() ? `<button class="btn" data-act="topup">${t('topup')}</button>` : ''}
       ${S.me.role !== 'adult' ? `<button class="btn" data-act="count">${t('countCash')}</button>` : ''}` : '';
   let alerts = S.me.role === 'helper' ? topupAlerts() : '';
@@ -720,7 +773,8 @@ function noteSheet() {
   $('textarea', s).focus();
   onSubmit(s, (f) => { const v = f.text.value.trim(); if (!v) return; postNote(v); closeSheet(); });
 }
-function postNote(text) {
+function postNote(typed) {
+  const text = L.cap(typed);
   act(actions.addNote(text));
   tell(everyone(), '📝', 'n_note', { name: S.me.name, text });
 }
@@ -729,10 +783,10 @@ function taskSheet(date) {
   const days = Array.from({ length: 7 }, (_, i) => [String(i), new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + i)))]);
   const bills = [1, 2, 3, 4].map((i) => t('tpl_' + i));
   const s = openSheet(t('addTask'), `<form class="stack">
-    <p class="label">${t('quickBills')}</p><div class="chips">${bills.map((b) => `<button type="button" class="chip add" data-bill="${esc(b)}">${taskPic(b)} ${esc(b)}</button>`).join('')}</div>
+    <p class="label">${t('quickBills')}</p><div class="chips">${bills.map((b) => `<button type="button" class="chip add" data-bill="${esc(b)}"><i class="em">${taskPic(b)}</i>${esc(b)}</button>`).join('')}</div>
     <label>${t('whatTask')}<input name="title" autocapitalize="words" maxlength="120" required></label>
-    <p class="label">${t('who')}</p>${choice('who', [['', t('anyone')], ...[...S.members.filter((m) => m.active && m.role !== 'screen'), ...kids()].map((m) => [m.id, m.name])], '')}
-    ${isParent() ? `<button type="button" class="link" id="addkid">＋ ${t('addChild')}</button>` : ''}
+    <p class="label">${t('who')}</p>${choice('who', [['', t('anyone')], ...L.household(S.members, kids()).map((m) => [m.id, m.name])], '')}
+    ${isParent() ? `<button type="button" class="link" id="addkid"><i class="em">＋</i>${t('addChild')}</button>` : ''}
     <p class="label">${t('repeat')}</p>${choice('repeat', [['none', t('once')], ['daily', t('daily')], ['weekly', t('weekly')], ['monthly', t('monthly')]], 'none')}
     <label id="whenMonth" hidden>${t('dayOfMonth')}<input name="mday" inputmode="numeric" maxlength="2" value="${Number((date || S.today).slice(8))}"></label>
     <div id="whenDay" hidden><p class="label">${t('day')}</p>${choice('day', days, String(L.weekday(date || S.today)))}</div>
@@ -756,7 +810,7 @@ function taskSheet(date) {
   });
   $('form', s).addEventListener('change', (e) => { if (e.target.name === 'repeat') showWhen(e.target.value); });
   onSubmit(s, (f) => {
-    const title = f.title.value.trim();
+    const title = L.cap(f.title.value);
     if (!title) return;
     const day = f.repeat.value === 'monthly' ? Math.min(31, Math.max(1, parseInt(f.mday.value, 10) || 1)) : Number(f.day.value);
     const id = store.newId('tasks');
@@ -771,20 +825,21 @@ function itemSheet(item) {
     <label>${t('name')}<input name="item" autocapitalize="words" maxlength="80" value="${esc(item.name)}" required></label>
     <label>${t('qty')}<input name="qty" maxlength="40" value="${esc(item.qty)}"></label>
     <p class="label">${t('category')}</p>${choice('cat', SHOP_CATS.map((c) => [c, t(c)]), item.cat)}
-    <p class="label">${t('whoBuys')}</p>${choice('who', [['', t('anyone')], ...S.members.filter((m) => m.active && m.role !== 'screen').map((m) => [m.id, m.name])], item.who || '')}
+    <label class="switch needtoday"><input type="checkbox" name="urgent" ${item.urgent ? 'checked' : ''}><span><b>${t('needToday')}</b><small>${t('needTodayHint')}</small></span></label>
+    <p class="label">${t('askBuy')}</p>${choice('who', [['', t('anyone')], ...L.household(S.members, []).map((m) => [m.id, m.name])], item.who || '')}
+    <p class="muted small">${t('askBuyHint')}</p>
     <label class="switch"><input type="checkbox" name="staple" ${item.staple ? 'checked' : ''}> ${t('regular')}</label>
     <button class="btn primary">${t('save')}</button>
     <button class="btn danger" type="button" id="del">${t('remove')}</button></form>`);
   onSubmit(s, (f) => {
-    const name = f.item.value.trim();
+    const name = L.cap(f.item.value);
     if (!name) return;
-    act(actions.editItem(item, { name, qty: f.qty.value.trim(), cat: f.cat.value, staple: f.staple.checked, who: f.who.value }));
+    act(actions.editItem(item, { name, qty: f.qty.value.trim(), cat: f.cat.value, staple: f.staple.checked, who: f.who.value, urgent: f.urgent.checked }));
+    if (f.urgent.checked && !item.urgent) tell(everyone(), '🛒', 'n_urgent', { name: S.me.name, items: name });
     if (f.who.value !== (item.who || '')) {
       outbox.drop(item.id);
       if (canHear(member(f.who.value))) outbox.add({ to: f.who.value, kind: 'buy', id: item.id, name });
     }
-    waiting.delete(item.id);
-    saveWaiting();
     closeSheet();
   });
   $('#del', s).onclick = () => {
@@ -795,22 +850,23 @@ function itemSheet(item) {
   };
 }
 
-async function shrink(file) {
+// A smaller copy of a photo: { img, w, h }. `limit` is the longest the saved text may be.
+async function shrink(file, most = 1280, limit = 300000) {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    let max = 1280, quality = 0.65, out = '';
-    for (let i = 0; i < 6; i++) {
+    let max = most, quality = most > 1500 ? 0.8 : 0.65, out = '';
+    for (let i = 0; i < 9; i++) {
       const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
       const c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(img.naturalWidth * k));
       c.height = Math.max(1, Math.round(img.naturalHeight * k));
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       out = c.toDataURL('image/jpeg', quality);
-      if (out.length < 300000) return out;
-      max = Math.round(max * 0.8);
+      if (out.length < limit) return { img: out, w: c.width, h: c.height };
+      max = Math.round(max * 0.85);
       quality = Math.max(0.4, quality - 0.07);
     }
     throw new Error('photo too large');
@@ -819,7 +875,19 @@ async function shrink(file) {
   }
 }
 
-const photoInput = (label = t('receiptAdd'), big = '') => `<label class="btn filebtn ${big}"><input type="file" accept="image/*" name="photo"><span>📷 ${label}</span></label><img class="preview" alt="${t('receipt')}" hidden>`;
+// The middle of a picture as a small square, for lists and faces.
+async function thumb(src, size) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const side = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
+  c.width = c.height = size;
+  // faces sit a little above the middle of an upright photo
+  c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) * (img.naturalHeight > img.naturalWidth ? 0.35 : 0.5), side, side, 0, 0, size, size);
+  return c.toDataURL('image/jpeg', 0.75);
+}
+
+const photoInput = (label = t('receiptAdd'), big = '') => `<label class="btn filebtn ${big}"><input type="file" accept="image/*" name="photo"><span><i class="em">📷</i>${label}</span></label><img class="preview" alt="${t('receipt')}" hidden>`;
 
 function spendSheet() {
   let img = null, busy = null;
@@ -835,7 +903,7 @@ function spendSheet() {
   $('input[type=file]', s).addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    busy = shrink(file).then((data) => {
+    busy = shrink(file).then(({ img: data }) => {
       img = data;
       const pv = $('.preview', s); pv.src = data; pv.hidden = false;
       $('.filebtn span', s).textContent = '✓ ' + t('receiptReady');
@@ -907,7 +975,7 @@ function entrySheet(e) {
   if (mayPhoto) {
     $('input[type=file]', s).addEventListener('change', (ev) => {
       const file = ev.target.files[0];
-      if (file) shrink(file).then((img) => { act(actions.addReceipt(e, img)); closeSheet(); toast(t('saved')); }).catch(() => toast(t('receiptBad')));
+      if (file) shrink(file).then(({ img }) => { act(actions.addReceipt(e, img)); closeSheet(); toast(t('saved')); }).catch(() => toast(t('receiptBad')));
     });
   }
   if (cancellable) $('#cancel', s).onclick = (ev) => { if (armed(ev.currentTarget)) { act(actions.reverse(e)); closeSheet(); } };
@@ -971,12 +1039,45 @@ function settingsSheet() {
     <p class="label">${t('language')}</p><div class="chips">${LANGS.map(([k, label]) => `<button class="chip ${getLang() === k ? 'on' : ''}" data-act="lang" data-id="${k}">${label}</button>`).join('')}</div>
     ${isScreen() ? '' : `<p class="label">${t('notif')}</p><div id="notif" class="stack"></div>`}
     ${isAdmin() ? `<p class="label">${t('family')}</p><ul class="card list">${S.members.map((m) => `<li class="row"><button class="main" data-act="person" data-id="${esc(m.id)}"><span class="title">${esc(m.name)}</span><span class="sub">${t(S.owner && m.id === S.user ? 'role_super' : 'role_' + m.role)} · ${esc(m.id)}</span></button></li>`).join('')}</ul>
-      <button class="btn wide" data-act="person" data-id="">＋ ${t('addPerson')}</button>` : ''}
+      <button class="btn wide" data-act="person" data-id=""><i class="em">＋</i>${t('addPerson')}</button>` : ''}
+    ${isScreen() ? '' : `<p class="label">${t('facePhotos')}</p><div class="faces">${(isParent() ? ctx.people() : [S.me]).map((p) => `<label class="face"><input type="file" accept="image/*" data-face="${esc(p.id)}">${initial(ctx, p.id, 'big')}<span>${esc(L.shortName(p.name))}</span></label>`).join('')}</div><p class="muted small">${t('faceHint')}</p>`}
+    ${isAdmin() ? `<button class="btn wide" data-act="house"><i class="em">⏰</i>${t('usualTimes')}</button>` : ''}
+    ${isParent() ? `<p class="label">${t('colours')}</p><div id="colourpick"></div>` : ''}
     ${S.owner ? `<button class="btn wide" data-act="log">${t('activityLog')}</button>` : ''}
     ${standalone ? '' : `<p class="muted small">${t('install')}</p>`}
     <div class="stack">${demo ? `<button class="btn" data-act="signOut">${t('switchPerson')}</button><button class="btn danger" data-act="resetSample">${t('resetSample')}</button>`
       : `<button class="btn" data-act="signOut">${t('signOut')}</button>`}</div>`);
+  document.querySelectorAll('#sheet [data-face]').forEach((i) => {
+    i.onchange = async () => {
+      if (!i.files[0]) return;
+      try {
+        const img = await thumb((await shrink(i.files[0], 700)).img, 200);
+        act(actions.setFace(i.dataset.face, img));
+        S.faces = [...S.faces.filter((x) => x.id !== i.dataset.face), { id: i.dataset.face, img }];
+        schedule(); settingsSheet(); toast(t('saved'));
+      } catch (err) { console.error(err); toast(t('receiptBad')); }
+    };
+  });
+  paintColours();
   if (!isScreen()) notifSection();
+}
+// Choosing a colour someone else has swaps the two, so no two people ever look the same.
+function paintColours() {
+  const box = $('#colourpick');
+  if (!box) return;
+  const map = colours();
+  box.innerHTML = ctx.people().map((p) => `<div class="colourline">${initial(ctx, p.id)}<span class="nm">${esc(p.name)}</span><span class="swatches">${L.COLOURS.map((c) => `<button type="button" class="swatch p-${c} ${map[p.id] === c ? 'on' : ''}" data-p="${esc(p.id)}" data-c="${c}" aria-label="${esc(p.name)}: ${c}" aria-pressed="${map[p.id] === c}"></button>`).join('')}</span></div>`).join('');
+  box.querySelectorAll('.swatch').forEach((b) => {
+    b.onclick = () => {
+      const { p, c } = b.dataset, next = { ...map };
+      const other = Object.keys(next).find((id) => next[id] === c && id !== p);
+      if (other) next[other] = next[p];
+      next[p] = c;
+      S.colourCfg = { people: next };
+      act(actions.setColours(next));
+      paintColours(); schedule();
+    };
+  });
 }
 
 async function notifSection() {
@@ -991,14 +1092,16 @@ async function notifSection() {
     unset: `<p class="muted small">${t('notifSoon')}</p>`,
     unsupported: `<p class="muted small">${t(standalone ? 'notifNone' : 'notifInstall')}</p>`,
     blocked: `<p class="muted small">${t('notifBlocked')}</p>`,
-    off: `<button class="btn primary" id="on">🔔 ${t('notifOn')}</button>`,
-    on: `<p class="small">${t('notifIsOn')}</p><button class="btn" id="test">${t('notifTest')}</button><button class="btn" id="off">${t('notifOff')}</button>`,
+    off: `<button class="btn primary" id="on"><i class="em">🔔</i>${t('notifOn')}</button>`,
+    on: `<p class="small">${t('notifIsOn')}</p><label class="switch"><input type="checkbox" id="solat" ${recall('homeos-solat-off') === '1' ? '' : 'checked'}><span><b>${t('prayerAlerts')}</b></span></label><button class="btn" id="test">${t('notifTest')}</button><button class="btn" id="off">${t('notifOff')}</button>`,
   }[state];
   const box = show(body + (problem ? `<p class="error">${esc(problem)}</p>` : '') + sender);
   if (!box) return;
   const fail = (err) => { console.error(err); toast(t('notifFail', { why: err.message })); };
   const on = $('#on', box), off = $('#off', box), test = $('#test', box), form = $('#sender', box);
   if (on) on.onclick = () => push.enable().then(notifSection, fail);
+  const solat = $('#solat', box);
+  if (solat) solat.onchange = () => { remember('homeos-solat-off', solat.checked ? null : '1'); push.refresh().then(() => toast(t('saved')), fail); };
   if (off) off.onclick = () => push.disable().then(notifSection, fail);
   if (test) test.onclick = () => push.send([{ to: S.user, title: '🔔 NUHomeOS', body: t('notifTestBody') }])
     .then((r) => toast(t(r.sent ? 'notifSent' : 'notifNoDevice')), fail);
@@ -1022,6 +1125,7 @@ function personSheet(person) {
     <div ${self ? 'hidden' : ''}><p class="label">${t('role')}</p>${choice('role', ['admin', 'adult', 'helper', 'screen'].map((r) => [r, t('role_' + r)]), person?.role || 'helper')}
     <p class="muted small">${t('screenHint')}</p>
     <label class="switch"><input type="checkbox" name="money" ${person ? (person.money ? 'checked' : '') : 'checked'}> ${t('seesMoney')}</label>
+    <label class="switch" id="mayphotos"><input type="checkbox" name="photos" ${person?.photos ? 'checked' : ''}> ${t('mayPhotos')}</label>
     <label class="switch"><input type="checkbox" name="active" ${person && !person.active ? '' : 'checked'}> ${t('activeAccount')}</label></div>
     <p class="error" role="alert"></p>
     <button class="btn primary">${t('save')}</button></form>${person && S.owner ? `
@@ -1029,8 +1133,12 @@ function personSheet(person) {
       <label>${t('newPassword')}<input name="pw" type="password" autocomplete="new-password" autocapitalize="off" maxlength="128"></label>
       <label class="switch"><input type="checkbox" id="pwshow"> ${t('showPassword')}</label>
       <p class="error" role="alert"></p>
-      <button class="btn">🔑 ${t('setPassword')}</button>
+      <button class="btn"><i class="em">🔑</i>${t('setPassword')}</button>
       <button class="link" type="button" id="pwmail">${t('resetLink')}</button></form>` : ''}`);
+  // parents can always add photos, and the big screen never can, so this is only a question for a helper
+  const showPhotos = () => { $('#mayphotos', s).hidden = $('form', s).elements.role.value !== 'helper'; };
+  $('form', s).addEventListener('change', showPhotos);
+  showPhotos();
   if (person && S.owner) passwordForm($('#pw', s), person);
   onSubmit(s, (f) => {
     const email = f.email.value.trim().toLowerCase();
@@ -1039,6 +1147,7 @@ function personSheet(person) {
     act(actions.saveMember(email, {
       name, role: f.role.value, lang: person?.lang || 'en',
       money: f.role.value !== 'screen' && (f.role.value === 'admin' || f.money.checked), active: f.active.checked,
+      photos: f.role.value === 'helper' && f.photos.checked,
     }));
     if (person && !f.active.checked) push.forget(email).catch((err) => console.error('notify', err));
     closeSheet();
@@ -1085,10 +1194,11 @@ function passwordForm(form, person) {
 const byId = (list, id) => list.find((x) => x.id === id);
 const handlers = {
   tab: (id) => { if (id === 'calendar') resetCalendar(S.today); S.tab = id; scrollTo(0, 0); schedule(); },
-  calendar: () => (isScreen() ? openCalendar(ctx) : handlers.tab('calendar')),
-  newEvent: () => eventSheet(ctx, null, S.today),
+  calendar: () => (isScreen() ? setPage(ctx, 'calendar') : handlers.tab('calendar')),
+  newEvent: () => eventSheet(ctx, null, isScreen() || S.tab === 'calendar' ? pickedDay(ctx) : S.today),
   olderNotices: () => { S.inboxLimit += 100; startData(); },
-  filter: (id) => { S.filter = id; schedule(); },
+  // tapping a person shows just their tasks; tapping again shows everyone
+  filter: (id) => { S.filter = S.filter === id && id !== 'mine' ? 'all' : id; schedule(); },
   close: () => closeSheet(),
   settings: () => settingsSheet(),
   turn: () => turnScreen(),
@@ -1096,13 +1206,13 @@ const handlers = {
   plus: () => {
     const tile = (act_, pic, label) => `<button class="tile" data-act="${act_}"><span class="pic">${pic}</span><span>${label}</span></button>`;
     openSheet(t('plusTitle'), `<div class="tiles two">${tile('pBuy', '🛒', t('pBuy'))}${canMoney() && S.box ? tile('spend', '💵', t('pSpent')) : ''}
-      ${isParent() ? tile('addTask', '✅', t('pTask')) : ''}${tile('addNote', '📝', t('pNote'))}${tile('newEvent', '📅', t('pEvent'))}</div>`);
+      ${isParent() ? tile('addTask', '✅', t('pTask')) : ''}${tile('addNote', '📝', t('pNote'))}${tile('newEvent', '📅', t('pEvent'))}${tile('magic', '✨', t('magic'))}</div>`);
   },
   pBuy: () => quickBuy(),
   usual: (id) => {
     const i = byId(S.shopping, id);
-    if (!i.gone && i.status === 'need') { waiting.delete(i.id); outbox.drop(i.id); saveWaiting(); act(actions.unlist(i)); paintAsk(); }
-    else { act(actions.addAgain(i)); askWho(i.id, i.name); }
+    if (!i.gone && i.status === 'need') { outbox.drop(i.id); act(actions.unlist(i)); }
+    else act(actions.addAgain(i));
   },
   newUsual: (name) => addByName(name, '', true),
   addUsual: () => {
@@ -1110,7 +1220,23 @@ const handlers = {
     $('input', s).focus();
     onSubmit(s, (f) => { const v = f.item.value.trim(); if (!v) return; addByName(v, '', true); closeSheet(); });
   },
-  shop: () => openShop(ctx),
+  // On a phone: tell the others, then show the list. On the family screen: ask who is going first.
+  goShopping: () => {
+    const last = Number(recall('homeos-told')) || 0;
+    const say = (id) => {
+      if (Date.now() - last < 1800000 && !isScreen()) return; // once is enough for one trip
+      remember('homeos-told', String(Date.now()));
+      tell(S.members.filter((m) => m.id !== id), '🛒', 'n_shopping', { name: nameOf(id) });
+      toast(t('shopTold'));
+    };
+    if (!isScreen()) { say(S.user); return openShop(ctx); }
+    const s = openSheet(t('whoGoing'), `<div class="gowho">${L.household(S.members, []).map((m) => `<button class="tile ${shade(ctx, m.id)}" data-go="${esc(m.id)}">${initial(ctx, m.id, 'big')}<span>${esc(m.name)}</span></button>`).join('')}</div>`);
+    s.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { say(b.dataset.go); closeSheet(); }; });
+  },
+  page: (id) => setPage(ctx, id),
+  event: (both) => { const [id, day] = both.split('|'); openEvent(ctx, id, day); },
+  wallNotes: () => openSheet(t('notes'), `${[...S.notes].sort((a, b) => b.at - a.at).map((n) => `<div class="card">${esc(n.text)}<p class="muted small">${esc(nameOf(n.by))} · ${fmtDate(L.dayOf(n.at))}</p></div>`).join('')}<button class="btn primary wide" data-act="addNote"><i class="em">＋</i>${t('addNote')}</button>`),
+  reply: (both) => reply(ctx, both),
   thank: (id) => {
     if (S.thanksOut.some((x) => x.id === thankId(id))) return;
     const r = L.tasksForToday(S.tasks, S.done, S.today).due.find((x) => x.task.id === id);
@@ -1121,8 +1247,22 @@ const handlers = {
     toast(t('thanksSent'));
   },
   thanksOk: (id) => act(actions.seenThanks([byId(S.thanksIn, id)])),
-  dinner: () => dinnerSheet(ctx),
-  kids: () => openKids(ctx),
+  prayers: () => prayersSheet(ctx),
+  testAzan: () => { closeSheet(); testAzan(ctx); },
+  tonight: () => tonightSheet(ctx),
+  house: () => houseSheet(ctx),
+  photos: () => { closeSheet(); if (!photosWanted && !isScreen()) listenPhotos(); openPhotos(ctx); },
+  showPhotos: () => {
+    closeSheet();
+    if (!S.photos.length) return toast(t('photosFromPhone'));
+    setTimeout(() => { startNow(); saverTick(ctx, false); }, 400);
+  },
+  magic: () => { closeSheet(); openMagic(ctx); },
+  meal: (id) => mealSheet(ctx, id),
+  planDinner: () => planSheet(ctx, S.today, 'dinner'),
+  planWeek: () => openWeek(ctx),
+  recipes: () => recipesSheet(ctx),
+  kids: () => (isScreen() ? setPage(ctx, 'stars') : openKids(ctx)),
   kidsSetup: () => kidsSheet(ctx),
   lowSet: () => amountSheet(t('change'), t('lowAsk'), (sen) => { act(actions.setLow(sen)); toast(t('saved')); }),
   hideNote: (id) => act(actions.hideNote(byId(S.notes, id))),
@@ -1200,6 +1340,7 @@ const handlers = {
   signOut: async () => {
     closeSheet();
     outbox.flush();
+    if (isScreen()) await forgetPhotos();
     if (demo) { remember('homeos-demo-user', null); return showPicker(); }
     // a signed-out phone should stop getting this person's notifications
     await Promise.race([push.disable(), new Promise((done) => setTimeout(done, 3000))]).catch(() => {});
@@ -1209,14 +1350,22 @@ const handlers = {
 };
 
 document.addEventListener('click', (e) => {
+  const ev = e.target.closest('#schedule [data-ev]');
+  if (ev) return openEvent(ctx, ev.dataset.ev, ev.dataset.on);
   const el = e.target.closest('[data-act]');
   if (el && !el.disabled) handlers[el.dataset.act]?.(el.dataset.id);
 });
 
 // What the other screens (shop mode, missions, dinner wheel, family screen) need from here.
 const ctx = {
-  S, isParent, canMoney, nameOf, fmtDate, act, armed, saveEvent, removeEvent,
-  people: () => [...S.members.filter((m) => m.active && m.role !== 'screen'), ...kids()],
+  S, isParent, canMoney, nameOf, fmtDate, fmtTime, act, armed, saveEvent, removeEvent, colours, family, toast,
+  // notifications list and phone, the list alone, or the phone alone
+  deliver: (messages) => deliver(messages),
+  keep: (messages) => actions.keepNotices(messages).catch((err) => console.error('notice', err)),
+  ring: (messages) => { if (push.ready()) push.send(messages).catch((err) => console.error('notify', err)); },
+  seen: (list) => actions.seenNotices(list).catch((err) => console.error('notice', err)),
+  usuals: () => usualTiles(false),
+  people: () => L.household(S.members, kids()),
   addTask: (date) => taskSheet(date),
   canAddTask: () => isParent() || isScreen(),
   actions: () => actions,
@@ -1224,7 +1373,20 @@ const ctx = {
   spend: () => spendSheet(),
   note: (text) => postNote(text),
   canTell: () => push.ready(),
-  tellShopping: () => tell(everyone(), '🛒', 'n_shopping', { name: S.me.name }),
+  demo, isAdmin, isScreen, kids, house, tonight, shrink, thumb, tellSender, addEvents,
+  face: (id) => S.faces.find((x) => x.id === id)?.img || '',
+  dayOf: L.dayOf,
+  newId: (col) => store.newId(col),
+  getDoc: (col, id) => store.get(col, id),
+  senderUrl: () => (demo ? '' : S.pushCfg?.url || ''),
+  setTonight: (v) => setTonight(ctx, v),
+  saveHouse: (v) => { S.houseCfg = { ...house(), ...v }; const { id, ...h } = S.houseCfg; act(actions.setHouse(h)); tellSender(); schedule(); },
+  houseSheet: () => houseSheet(ctx),
+  clockRange: (from, to) => fmtClock(from) + ' – ' + fmtClock(to),
+  // reading letters and recipes happens on the sender, which only answers people in this house
+  canImport: () => !isScreen() && push.ready(),
+  askSender: (path, body) => push.call(path, body, false),
+  readRecipe: (done) => readRecipe(ctx, done),
 };
 
 // Keep bottom sheets above the iPhone keyboard.

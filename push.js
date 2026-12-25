@@ -8,12 +8,14 @@ export function createPush({ url, token, lang }) {
   let reg = null, key = '', keyFrom = '';
   const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
-  async function call(path, body) {
+  // `brief` messages may finish after the app is closed; that only works for small ones.
+  async function call(path, body, brief = true) {
+    const file = body instanceof Blob;
     const res = await fetch(url() + path, {
       method: 'POST',
-      keepalive: true,
-      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (await token()) },
-      body: JSON.stringify(body),
+      keepalive: brief,
+      headers: { 'content-type': file ? 'application/pdf' : 'application/json', authorization: 'Bearer ' + (await token()) },
+      body: file ? body : JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'error ' + res.status);
@@ -32,6 +34,7 @@ export function createPush({ url, token, lang }) {
   }
   return {
     ready: () => !!url(),
+    call,
     async state() {
       if (!url()) return 'unset';
       if (!supported()) return 'unsupported';
@@ -49,7 +52,7 @@ export function createPush({ url, token, lang }) {
         await old.unsubscribe();
         sub = await reg.pushManager.subscribe(options);
       }
-      await call('/subscribe', { sub: sub.toJSON(), lang: lang() });
+      await call('/subscribe', { sub: sub.toJSON(), lang: lang(), solat: recall('homeos-solat-off') !== '1' });
       remember('homeos-push', '1');
     },
     async disable() {
@@ -64,7 +67,7 @@ export function createPush({ url, token, lang }) {
     async refresh() {
       if (!url() || recall('homeos-push') !== '1' || !supported() || Notification.permission !== 'granted') return;
       const sub = await prepare();
-      if (sub) await call('/subscribe', { sub: sub.toJSON(), lang: lang() });
+      if (sub) await call('/subscribe', { sub: sub.toJSON(), lang: lang(), solat: recall('homeos-solat-off') !== '1' });
     },
     send: (messages) => (url() && messages.length ? call('/send', { messages }) : Promise.resolve({ sent: 0 })),
     setPassword: (email, password) => call('/password', { email, password }),

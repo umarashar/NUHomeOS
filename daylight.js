@@ -2,28 +2,36 @@
 // then it turns dark with light lettering, so it can be read at every moment in between.
 import { nightLevel, minuteOfDay } from './logic.js';
 
-const DUSK_COLOURS = {
-  tv: { bg: ['#f7f5f1', '#cfbda1'], card: ['#ffffff', '#e6d8c0'], line: ['#d9d2c6', '#b3a084'], muted: ['#524d45', '#372f24'] },
-  phone: { bg: ['#f7f5f1', '#cfbda1'], card: ['#ffffff', '#e6d8c0'], line: ['#e7e2d9', '#b3a084'], muted: ['#6f6a61', '#372f24'] },
+// [daytime, just before it turns dark]
+export const DUSK_COLOURS = {
+  bg: ['#ffffff', '#ead9bd'], card: ['#f4f4f7', '#dfcdae'], field: ['#ffffff', '#f1e4cc'], line: ['#e2e2e8', '#c2ac86'], ink: ['#1d1d1f', '#1d1d1f'], muted: ['#5c5c64', '#453c2c'],
+  accent: ['#355d78', '#2c5069'], link: ['#355d78', '#24465d'], 'accent-soft': ['#e6edf2', '#d5cdb6'], side: ['#e6edf2', '#dccaa9'],
+  warn: ['#8a4b00', '#6d3a00'], 'warn-soft': ['#f3ead2', '#e5cd98'], danger: ['#a8322d', '#8d231f'], 'hol-soft': ['#f8e6e3', '#e8c4a8'],
+  blue: ['#dee6f1', '#ccc8b8'], rose: ['#f4e4ea', '#e5c5ae'], green: ['#e1ede3', '#ccd0ab'], lavender: ['#e9e5f4', '#d6c6bb'], teal: ['#cde6e3', '#b9ccb4'], peach: ['#f4e6db', '#e6c7a1'], olive: ['#e8ebd2', '#d3cd9c'], sand: ['#eee3cb', '#dec590'],
 };
-const NIGHT_COLOURS = { bg: ['#25232e', '#0c0e14'], card: ['#32303d', '#171a23'], line: ['#4b485a', '#2a2e3a'], ink: ['#f4f0e7', '#d6d1c6'], muted: ['#c4beb2', '#97928a'] };
-const NIGHT_FIXED = { 'accent-soft': '#1f3d34', warn: '#f0c06a', 'warn-soft': '#443414', danger: '#ff918c' };
-const TURNS_DARK = 0.6;
-const mix = (a, b, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+// [just after it turns dark, full night]
+export const NIGHT_COLOURS = {
+  bg: ['#25232e', '#121117'], card: ['#33313e', '#201f28'], field: ['#3d3a49', '#2a2934'], line: ['#4e4b5c', '#363441'], ink: ['#f6f1e7', '#ece6da'], muted: ['#cbc5b9', '#b5afa4'],
+  accent: ['#4b7592', '#3c637e'], link: ['#a8cde4', '#93bdd6'], 'accent-soft': ['#33424f', '#24323d'], side: ['#2b3640', '#1b242c'],
+  warn: ['#f2c879', '#eabd6b'], 'warn-soft': ['#544322', '#3d3117'], danger: ['#ffa39e', '#ff938d'], 'hol-soft': ['#553135', '#3f2327'],
+  blue: ['#344457', '#263341'], rose: ['#543440', '#3f2730'], green: ['#354b3b', '#27382c'], lavender: ['#443c5b', '#322c44'], teal: ['#2f514e', '#233d3b'], peach: ['#573f2f', '#412f23'], olive: ['#484c2d', '#363920'], sand: ['#574a2f', '#423823'],
+};
+export const TURNS_DARK = 0.6;
+export const mix = (a, b, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+
+// Every colour at one moment, from 0 (day) to 1 (night).
+export function coloursAt(level) {
+  const night = level >= TURNS_DARK;
+  const k = night ? (level - TURNS_DARK) / (1 - TURNS_DARK) : level / TURNS_DARK;
+  const from = night ? NIGHT_COLOURS : DUSK_COLOURS;
+  return { night, set: Object.fromEntries(Object.entries(from).map(([name, [a, b]]) => [name, mix(a, b, k)])) };
+}
 
 export function applyDaylight(now = new Date()) {
   const root = document.documentElement;
-  const level = nightLevel(minuteOfDay(now));
-  const night = level >= TURNS_DARK;
-  const set = night ? NIGHT_COLOURS : DUSK_COLOURS[root.classList.contains('tv') ? 'tv' : 'phone'];
-  const k = night ? (level - TURNS_DARK) / (1 - TURNS_DARK) : level / TURNS_DARK;
-  for (const name of Object.keys({ ...NIGHT_COLOURS, ...NIGHT_FIXED })) {
-    let value = '';
-    if (level > 0 && set[name]) value = mix(set[name][0], set[name][1], k);
-    else if (night) value = NIGHT_FIXED[name] || '';
-    if (value) root.style.setProperty('--' + name, value);
-    else root.style.removeProperty('--' + name);
-  }
+  const { night, set } = coloursAt(nightLevel(minuteOfDay(now)));
+  for (const [name, value] of Object.entries(set)) root.style.setProperty('--' + name, value);
   root.classList.toggle('night', night);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', level > 0 ? mix(set.bg[0], set.bg[1], k) : '#f7f5f1');
+  if (!root.classList.contains('settled')) setTimeout(() => root.classList.add('settled'), 1500);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', set.bg);
 }

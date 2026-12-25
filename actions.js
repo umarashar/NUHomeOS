@@ -27,7 +27,7 @@ export function createActions(store, ctx) {
     logged(line, set('cashEntries', id, e), upd('cash', 'box', { balanceSen: store.inc(e.own ? 0 : e.sen), last: id }), ...more);
 
   return {
-    saveMember: (email, m) => logged(['person_save', m.name], set('members', email, { name: m.name, role: m.role, lang: m.lang, money: !!m.money, active: m.active !== false })),
+    saveMember: (email, m) => logged(['person_save', m.name], set('members', email, { name: m.name, role: m.role, lang: m.lang, money: !!m.money, active: m.active !== false, ...(m.photos ? { photos: true } : {}) })),
     setLang: (lang) => run(upd('members', me(), { lang })),
 
     addTask: (t) => logged(['task_add', t.title], set('tasks', t.id || store.newId('tasks'), {
@@ -45,11 +45,13 @@ export function createActions(store, ctx) {
 
     addItem: (i) => logged(['item_add', i.name], set('shopping', i.id || store.newId('shopping'), {
       name: i.name, qty: i.qty || '', cat: i.cat, status: 'need', staple: !!i.staple,
-      gone: false, live: true, addedBy: me(), boughtBy: null, at: store.now(),
+      gone: false, live: true, addedBy: me(), boughtBy: null, at: store.now(), ...(i.parts ? { parts: i.parts } : {}),
     })),
     setBought: (item, bought) => logged([bought ? 'item_bought' : 'item_unbought', item.name], upd('shopping', item.id, { status: bought ? 'bought' : 'need', boughtBy: bought ? me() : null })),
-    addAgain: (item, qty) => logged(['item_again', item.name], upd('shopping', item.id, { qty: qty || item.qty, status: 'need', gone: false, live: true, boughtBy: null, at: store.now(), ...(item.who ? { who: '' } : {}) })),
-    editItem: (item, v) => logged(['item_edit', v.name], upd('shopping', item.id, { name: v.name, qty: v.qty, cat: v.cat, staple: !!v.staple, live: !item.gone || !!v.staple, ...(v.who || item.who ? { who: v.who || '' } : {}) })),
+    addAgain: (item, qty, parts) => logged(['item_again', item.name], upd('shopping', item.id, { qty: qty || item.qty, status: 'need', gone: false, live: true, boughtBy: null, at: store.now(), ...(item.who ? { who: '' } : {}), ...(item.urgent ? { urgent: false } : {}), ...(item.parts || parts ? { parts: parts || {} } : {}) })),
+    editItem: (item, v) => logged(['item_edit', v.name], upd('shopping', item.id, { name: v.name, qty: v.qty, cat: v.cat, staple: !!v.staple, live: !item.gone || !!v.staple, ...(v.who || item.who ? { who: v.who || '' } : {}), ...(v.urgent || item.urgent ? { urgent: !!v.urgent } : {}),
+      // an amount typed by hand replaces the sum of what each meal needs
+      ...(item.parts && v.qty !== item.qty ? { parts: { ...Object.fromEntries(Object.keys(item.parts).map((k) => [k, ''])), own: v.qty } } : {}) })),
     // who has been asked to buy these
     assignItems: (items, who) => Promise.all(items.map((i) => logged(['item_assign', i.name], upd('shopping', i.id, { who })))),
     removeItem: (item) => logged(['item_remove', item.name], upd('shopping', item.id, { gone: true, staple: false, live: false })),
@@ -64,8 +66,39 @@ export function createActions(store, ctx) {
     seenThanks: (items) => run(...items.map((x) => upd('thanks', x.id, { seen: true }))),
 
     setLow: (lowSen) => logged(['setting', '', lowSen], set('settings', 'home', { lowSen })),
-    setDinners: (list) => run(set('settings', 'dinner', { list })),
     setKids: ({ kids, missions, rewards }) => logged(['setting', 'Star missions'], set('settings', 'kids', { kids, missions, rewards })),
+    setColours: (people) => logged(['setting', 'Colours'], set('settings', 'colours', { people })),
+    setHouse: (h) => logged(['setting', 'Big screen'], set('settings', 'house', h)),
+    setTonight: (v) => logged(['tonight', v.guest ? 'Guest Mode' : v.skip ? 'Skip Tonight' : v.later ? '+' + v.later + ' min' : ''],
+      set('settings', 'tonight', { date: v.date, later: v.later || 0, skip: !!v.skip, guest: !!v.guest, mute: !!v.mute, by: me(), at: store.now() })),
+
+    // ---------- meals ----------
+    saveRecipe: (r) => {
+      const id = r.id || store.newId('recipes');
+      return logged(['recipe_save', r.name], merge('recipes', id, { name: r.name, pic: r.pic || '', serves: r.serves || 0, items: r.items || [], steps: r.steps || '', img: r.img || '', live: true, by: r.by || me(), at: store.now() }));
+    },
+    removeRecipe: (r) => logged(['recipe_remove', r.name], upd('recipes', r.id, { live: false })),
+    planMeal: (m) => logged(['meal_plan', m.name], set('meals', m.date + '_' + m.slot, {
+      date: m.date, slot: m.slot, name: m.name, pic: m.pic || '', recipe: m.recipe || '', cook: m.cook || '', have: m.have || [], by: me(), at: store.now() })),
+    // what the kitchen has already, so it is not asked about again
+    haveIngredients: (m, have) => run(upd('meals', m.id, { have, by: me(), at: store.now() })),
+    dropMeal: (m) => logged(['meal_drop', m.name], del('meals', m.id)),
+    // what meals need, already worked out by mealplan.js: one write each, like clearing the list
+    listIngredients: (list, catOf) => Promise.all(list.map((x) => (!x.item
+      ? logged(['item_add', x.name], set('shopping', store.newId('shopping'), { name: x.name, qty: x.qty, cat: catOf(x.name), status: 'need', staple: false, gone: false, live: true, addedBy: me(), boughtBy: null, at: store.now(), parts: x.parts }))
+      : logged([x.again ? 'item_again' : 'item_edit', x.name], upd('shopping', x.item.id, { qty: x.qty, parts: x.parts, ...(x.again ? { status: 'need', gone: false, live: true, boughtBy: null, at: store.now(), ...(x.item.who ? { who: '' } : {}), ...(x.item.urgent ? { urgent: false } : {}) } : {}) }))))),
+    unlistIngredients: (list) => Promise.all(list.map((x) => (x.off
+      ? logged(['item_remove', x.item.name], upd('shopping', x.item.id, { gone: true, live: !!x.item.staple, status: 'need', boughtBy: null, parts: {} }))
+      : logged(['item_edit', x.item.name], upd('shopping', x.item.id, { qty: x.qty, parts: x.parts }))))),
+
+    // ---------- photos: a small copy for lists, and the full one kept apart ----------
+    addPhoto: ({ thumb, img, wide }) => {
+      const id = store.newId('photos');
+      return logged(['photo_add', ''], set('photos', id, { thumb, wide: !!wide, by: me(), at: store.now() }), set('photoFiles', id, { img, by: me() })).then(() => id);
+    },
+    removePhoto: (p) => logged(['photo_remove', ''], del('photos', p.id), del('photoFiles', p.id)),
+    setFace: (id, img) => run(img ? set('faces', id, { img, by: me() }) : del('faces', id)),
+
     setPushUrl: (url) => logged(['setting', 'Notifications'], set('settings', 'push', { url })),
 
     addStar: (kid, mission) => logged(['star', kid.name + ' · ' + mission.name],
@@ -79,9 +112,9 @@ export function createActions(store, ctx) {
       merge('kidStats', kid.id, { spent: store.inc(reward.cost) })),
 
     addEvent: (e) => logged(['event_add', e.title], set('events', e.id || store.newId('events'), {
-      title: e.title, day: e.day, end: e.end || '', time: e.time || '', who: e.who || [], repeat: e.repeat || 'none', live: true, addedBy: me(), at: store.now(),
+      title: e.title, day: e.day, end: e.end || '', time: e.time || '', ...(e.until ? { until: e.until } : {}), who: e.who || [], repeat: e.repeat || 'none', live: true, addedBy: me(), at: store.now(),
     })),
-    editEvent: (ev, v) => logged(['event_edit', v.title], upd('events', ev.id, { title: v.title, day: v.day, end: v.end || '', time: v.time, who: v.who, repeat: v.repeat })),
+    editEvent: (ev, v) => logged(['event_edit', v.title], upd('events', ev.id, { title: v.title, day: v.day, end: v.end || '', time: v.time, ...(v.until || ev.until ? { until: v.until || '' } : {}), who: v.who, repeat: v.repeat })),
     removeEvent: (ev) => logged(['event_remove', ev.title], upd('events', ev.id, { live: false })),
     restoreEvent: (ev) => logged(['event_add', ev.title], upd('events', ev.id, { live: true })),
 
