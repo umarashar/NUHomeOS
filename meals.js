@@ -41,7 +41,7 @@ const SIDE = { breakfast: 'p-peach', lunch: 'p-blue', snack: 'p-rose' };
 function side(app, day) {
   return ['breakfast', 'lunch', 'snack'].map((slot) => {
     const m = mealOn(app, day, slot);
-    return `<button class="mealside ${SIDE[slot]}" ${m ? `data-meal="${esc(m.id)}"` : `data-plan="${day}|${slot}"`}>${m ? artOf(app, m) : `<span class="pic faint">${SLOT_PIC[slot]}</span>`}<span class="words"><small>${t('sl_' + slot)}</small><b>${m ? esc(m.name) : esc(t('notPlanned').replace(/\u00a0/g, ' '))}</b></span></button>`;
+    return `<button class="mealside ${SIDE[slot]} ${m ? '' : 'none'}" ${m ? `data-meal="${esc(m.id)}"` : `data-plan="${day}|${slot}"`}>${m ? artOf(app, m) : `<span class="pic faint">${SLOT_PIC[slot]}</span>`}<span class="words">${m ? `<small>${t('sl_' + slot)}</small><b>${esc(m.name)}</b>` : `<b>${t('sl_' + slot)}</b>`}</span></button>`;
   }).join('');
 }
 function wire(app, box) {
@@ -52,12 +52,12 @@ function wire(app, box) {
 /* ---------- the Meals tab on a phone ---------- */
 export function paintMeals(app, box) {
   const S = app.S;
-  const ahead = [1, 2, 3].map((n) => L.addDays(S.today, n));
+  // the dinners already chosen, then the days still open: once, as a row of days to tap
+  const ahead = [1, 2, 3, 4, 5, 6].map((n) => L.addDays(S.today, n));
+  const set = ahead.map((day) => [day, mealOn(app, day, 'dinner')]).filter(([, m]) => m), open = ahead.filter((day) => !mealOn(app, day, 'dinner'));
   box.innerHTML = `${hero(app, S.today, 4)}<div class="mealsides">${side(app, S.today)}</div>
-    <h2 class="gap">${t('comingUp')}</h2>${ahead.map((day) => {
-      const m = mealOn(app, day, 'dinner');
-      return `<button class="pillrow mealrow ${m ? 'p-lavender' : 'p-none'}" ${m ? `data-meal="${esc(m.id)}"` : `data-plan="${day}|dinner"`}>${m ? artOf(app, m) : '<span class="pic">＋</span>'}<span class="title">${m ? say(m.name) : t('planDinner')}</span><span class="rside">${esc(shortDay(app, day))}</span></button>`;
-    }).join('')}
+    <h2 class="gap">${t('comingUp')}</h2>${set.map(([day, m]) => `<button class="pillrow mealrow p-lavender" data-meal="${esc(m.id)}">${artOf(app, m)}<span class="title">${say(m.name)}</span><span class="rside">${esc(shortDay(app, day))}</span></button>`).join('')}
+    ${open.length ? `<div class="card opendays"><b>${t('planFor')}</b><div>${open.map((day) => `<button type="button" data-plan="${day}|dinner" aria-label="${esc(t('planDinner') + ', ' + app.fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' }))}"><small>${esc(app.fmtDate(day, { weekday: 'short' }))}</small><b>${Number(day.slice(8))}</b></button>`).join('')}</div></div>` : ''}
     <div class="stack gap"><button class="btn primary" data-act="planWeek"><i class="em">🗓️</i>${t('planWeek')}</button><button class="btn" data-act="recipes"><i class="em">📖</i>${t('ourRecipes')}</button></div>`;
   wire(app, box);
 }

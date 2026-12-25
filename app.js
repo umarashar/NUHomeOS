@@ -4,23 +4,23 @@ import * as L from './logic.js';
 import { createActions, SHOP_CATS, SPEND_CATS } from './actions.js';
 
 import { $, esc, say, facts, remember, recall, openSheet, closeSheet, onSubmit, choice, toast, armed, confetti, closeOverlay, paintOverlay, syncChips } from './ui.js';
-import { itemPic, taskPic, guessCat, CAT_PIC, SPEND_PIC } from './pictures.js';
+import { itemPic, taskPic, guessCat, SPEND_PIC, AISLES, aisleShade, byAisle } from './pictures.js';
 import { initial, shade } from './people.js';
 import { createPush } from './push.js';
 import { houseCard } from './fun.js';
 import { openShop } from './shop.js';
 import { openKids, kidsSheet, resetPeriod } from './kids.js';
-import { buildBig, renderBig, turnScreen, setPage, aisle } from './bigscreen.js';
+import { buildBig, renderBig, turnScreen, setPage, why, names } from './bigscreen.js';
 import { replyRow, reply, watchHelp, helpOn } from './ping.js';
 import { strip, prayersSheet, refreshTimes, azanTick, testAzan, warmAzan } from './prayers.js';
 import { paintMeals, openWeek, recipesSheet, mealSheet, planSheet, dinnerCard, mealOn, resetMeals } from './meals.js';
 import { tonightSheet, houseSheet, setTonight, bedNow } from './tonight.js';
 import { saverTick, wake, startNow, tidyPhotos, forgetPhotos } from './saver.js';
-import { openPhotos } from './photos.js';
+import { openPhotos, mayAdd } from './photos.js';
 import { openMagic, readRecipe } from './magic.js';
 import { applyDaylight } from './daylight.js';
 import { createOutbox } from './outbox.js';
-import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, fmtClock } from './calendar.js';
+import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, fmtClock, calTitle } from './calendar.js';
 
 const demo = !firebaseConfig;
 // Log lines are only sent once the published rules are known to accept them.
@@ -50,6 +50,8 @@ const lowLimit = () => S.home?.lowSen ?? 5000;
 const forKid = (id) => !!id && id.startsWith('kid:');
 const kids = () => (S.kidsCfg?.kids || []).map((k) => ({ id: 'kid:' + k.id, name: k.name }));
 const nameOf = (id) => member(id)?.name || (forKid(id) ? kids().find((k) => k.id === id)?.name || t('anyone') : (id || '').split('@')[0]);
+// The big screen is not a person: nobody can tell who tapped it.
+const byWhom = (key, id) => (member(id)?.role === 'screen' ? t(key + 'Screen') : t(key, { name: nameOf(id) }));
 const fmtDate = (d, opts = { day: 'numeric', month: 'short' }) =>
   new Intl.DateTimeFormat(locale(), { timeZone: 'UTC', ...opts }).format(new Date(d + 'T00:00:00Z'));
 const fmtTime = (ms) => new Intl.DateTimeFormat(locale(), { timeZone: L.TZ, hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
@@ -434,17 +436,18 @@ function buildShell() {
         <div id="people"></div>
         <div id="alerts"></div>
         <div id="prayers"></div>
+        <div id="notes"></div>
         <div id="schedule"></div>
         <div id="dinnertoday"></div>
-        <div id="notes"></div>
-        <div id="house"></div>
         <div class="sectionhead"><h2>${t('tasks')}</h2><div class="seg" id="filter"></div></div>
+        <div id="house"></div>
         <div id="tasks"></div>
         <div id="taskadd"></div>
         <div id="funrow"></div>
       </section>
       <section id="scr-shopping">
-        <form id="additem" class="card addbar" autocomplete="off">
+        <div id="shopgo"></div>
+        <form id="additem" class="addbar" autocomplete="off">
           <div class="addrow">
             <input name="item" autocapitalize="words" placeholder="${t('itemName')}" maxlength="80" enterkeyhint="done" aria-label="${t('itemName')}">
             <input name="qty" class="qty" placeholder="${t('qty')}" maxlength="40" aria-label="${t('qty')}">
@@ -452,7 +455,6 @@ function buildShell() {
           </div>
           <p class="muted small" id="goes" aria-live="polite"></p>
         </form>
-        <div id="shopgo"></div>
         <div id="staples"></div>
         <div id="need"></div>
         <div id="boughtlist"></div>
@@ -462,7 +464,7 @@ function buildShell() {
       <section id="scr-inbox"></section>
       <section id="scr-money">
         <div id="balance"></div>
-        <div class="actions" id="moneyactions"></div>
+        <div class="tiles row" id="moneyactions"></div>
         <div id="moneyalerts"></div>
         <div id="history"></div>
       </section>
@@ -496,7 +498,7 @@ function render() {
   if (!$('#tabs')) return;
   watchHelp(ctx);
   $('#date').textContent = fmtDate(S.today, { weekday: 'long', day: 'numeric', month: 'long' });
-  $('#title').textContent = S.tab === 'today' ? t('hello', { name: L.shortName(S.me.name) }) : t(S.tab);
+  $('#title').textContent = S.tab === 'today' ? t('hello', { name: L.shortName(S.me.name) }) : S.tab === 'calendar' ? calTitle(ctx) : t(S.tab);
   if (S.tab !== 'inbox') fresh.clear();
   const face = S.faces.find((x) => x.id === S.user)?.img, photo = String(face || '').startsWith('data:image/');
   $('#avatar').textContent = photo ? '' : S.me.name.slice(0, 1).toUpperCase();
@@ -543,7 +545,7 @@ function renderInbox() {
   }
   const off = push.ready() && recall('homeos-push') !== '1';
   $('#scr-inbox').innerHTML = (off ? `<div class="card alert"><span>${t('notifHint')}</span><button class="btn small primary" data-act="settings">${t('settings')}</button></div>` : '') +
-    (days.map((d) => `<h3>${esc(dayLabel(d.day))}</h3><ul class="card list">${d.rows.map((n) => `<li class="row notice ${fresh.has(n.id) ? 'new' : ''}">
+    (days.map((d) => `<h3>${esc(dayLabel(d.day))}</h3><ul class="pills">${d.rows.map((n) => `<li class="pillrow notice ${fresh.has(n.id) ? 'new' : 'p-none'}">
       <span class="pic">${esc((n.title || '').split(' ')[0])}</span><div class="main"><span class="title">${say(n.body)}</span>${replyRow(ctx, n)}<span class="sub">${facts([...fromName(n).split(' · '), n.at ? fmtTime(n.at) : ''])}</span></div></li>`).join('')}</ul>`).join('')
     || `<p class="card muted">${t('noNotices')}</p>`) +
     (S.inbox.length >= S.inboxLimit ? `<button class="btn wide" data-act="olderNotices">${t('showMore')}</button>` : '');
@@ -551,8 +553,8 @@ function renderInbox() {
 
 /* ---------- today ---------- */
 
-function alertCard(text, action, id, label) {
-  return `<div class="card alert"><span>${say(text)}</span>${action ? `<button class="btn small primary" data-act="${action}" data-id="${esc(id)}">${esc(label)}</button>` : ''}</div>`;
+function alertCard(text, action, id, label, note = '') {
+  return `<div class="card alert"><span class="words"><b>${say(text)}</b>${note ? `<small>${say(note)}</small>` : ''}</span>${action ? `<button class="btn small primary" data-act="${action}" data-id="${esc(id)}">${esc(label)}</button>` : ''}</div>`;
 }
 const lowAlert = () => (S.box && canMoney() && lowLimit() > 0 && S.box.balanceSen < lowLimit()
   ? alertCard(t('lowCash', { amount: L.fmtRM(S.box.balanceSen) }), isAdmin() ? 'topup' : '', '', t('topup')) : '');
@@ -586,9 +588,8 @@ function renderToday() {
   $('#dinnertoday').innerHTML = mealOn(ctx, S.today, 'dinner') ? dinnerCard(ctx, false) : '';
 
   const notes = [...S.notes].sort((a, b) => b.at - a.at).slice(0, 5);
-  $('#notes').innerHTML = `<div class="card"><div class="cardhead"><h2>${t('notes')}</h2><button class="link" data-act="addNote"><i class="em">＋</i>${t('addNote')}</button></div>
-    ${notes.length ? notes.map((n) => `<div class="note"><div><p>${say(n.text)}</p><p class="muted small">${esc(nameOf(n.by))} · ${fmtDate(L.dayOf(n.at))}</p></div>
-      ${isParent() || n.by === S.user ? `<button class="iconbtn" data-act="hideNote" data-id="${esc(n.id)}" aria-label="${t('remove')}">×</button>` : ''}</div>`).join('') : `<p class="muted">${t('noNotes')}</p>`}</div>`;
+  $('#notes').innerHTML = notes.map((n) => `<div class="pillrow p-sand noterow"><span class="pic">📌</span><div class="main"><span class="title">${say(n.text)}</span><span class="sub">${facts([nameOf(n.by), fmtDate(L.dayOf(n.at))])}</span></div>
+      ${isParent() || n.by === S.user ? `<button class="iconbtn" data-act="hideNote" data-id="${esc(n.id)}" aria-label="${t('remove')}">×</button>` : ''}</div>`).join('');
 
   const filter = S.filter || (S.me.role === 'helper' ? 'mine' : 'all');
   const who = ctx.people().some((p) => p.id === filter) ? filter : '';
@@ -609,7 +610,7 @@ function renderToday() {
       tk.repeat === 'daily' ? t('daily') : tk.repeat === 'weekly' ? t('weekly') : '',
       tk.repeat === 'monthly' ? t('monthly') : '',
       (tk.repeat === 'monthly' || tk.repeat === 'none') && r.date ? fmtDate(r.date) : '',
-      r.done && r.by ? t('doneBy', { name: nameOf(r.by) }) : ''].filter(Boolean);
+      r.done && r.by ? byWhom('doneBy', r.by) : ''].filter(Boolean);
     return `<li class="pillrow ${tk.who ? shade(ctx, tk.who) : 'p-none'} ${r.done ? 'done' : ''}">
       <span class="pic">${taskPic(tk.title)}</span>
       <button class="check" data-act="toggleTask" data-id="${esc(tk.id)}" aria-pressed="${r.done}" aria-label="${esc(tk.title)}" ${allowed ? '' : 'disabled'}></button>
@@ -645,23 +646,19 @@ const thankId = (taskId) => taskId + '_' + S.today + '_' + S.user;
 
 function itemRow(i) {
   const bought = i.status === 'bought';
-  return `<li class="pillrow ${aisle(i.cat)} ${bought ? 'done' : ''}"><span class="pic">${itemPic(i.name, i.cat)}</span>
+  return `<li class="pillrow ${aisleShade(i)} ${bought ? 'done' : ''}"><span class="pic">${itemPic(i.name, i.cat)}</span>
     <button class="check" data-act="toggleItem" data-id="${esc(i.id)}" aria-pressed="${bought}" aria-label="${esc(i.name)}"></button>
     <button class="main" data-act="editItem" data-id="${esc(i.id)}"><span class="title">${say(i.name + (i.qty ? ', ' + i.qty : ''))}</span>
-      <span class="sub">${facts([bought ? t('boughtBy', { name: nameOf(i.boughtBy) }) : t('addedBy', { name: nameOf(i.addedBy) })], i.urgent && !bought ? t('needToday') : '')}</span></button>
-    ${i.who && !bought ? initial(ctx, i.who) : ''}
-    <button class="iconbtn star ${i.staple ? 'on' : ''}" data-act="star" data-id="${esc(i.id)}" aria-pressed="${i.staple}" aria-label="${t('regular')}">${i.staple ? '★' : '☆'}</button></li>`;
+      <span class="sub">${facts([bought ? byWhom('boughtBy', i.boughtBy) : why(ctx, i)], i.urgent && !bought ? t('needToday') : '')}</span></button>
+    ${i.who && !bought ? initial(ctx, i.who) : ''}</li>`;
 }
 
 function renderShopping() {
   const items = [...S.shopping].sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent) || a.name.localeCompare(b.name));
-  $('#staples').innerHTML = `<h3>${t('usuals')}</h3>${usualTiles()}`;
+  $('#staples').innerHTML = S.shopping.some((i) => i.staple) ? `<div role="group" aria-label="${t('usuals')}">${usualTiles(false)}</div>` : `<h3>${t('usuals')}</h3>${usualTiles()}`;
   const need = items.filter((i) => !i.gone && i.status === 'need');
   $('#shopgo').innerHTML = need.length ? `<button class="btn primary wide" data-act="goShopping"><i class="em">🛍️</i>${t('goShopping')}</button>` : '';
-  $('#need').innerHTML = need.length ? SHOP_CATS.map((c) => {
-    const group = need.filter((i) => i.cat === c);
-    return group.length ? `<h3><i class="em">${CAT_PIC[c]}</i>${t(c)}</h3><ul class="pills">${group.map(itemRow).join('')}</ul>` : '';
-  }).join('') : `<p class="card muted">${t('listEmpty')}</p>`;
+  $('#need').innerHTML = need.length ? byAisle(need).map(([c, group]) => `<h3><i class="em">${AISLES[c][0]}</i>${t(c)}</h3><ul class="pills">${group.map(itemRow).join('')}</ul>`).join('') : `<p class="card muted">${t('listEmpty')}</p>`;
   const got = items.filter((i) => !i.gone && i.status === 'bought');
   $('#boughtlist').innerHTML = got.length ? `<div class="sectionhead"><h3>${t('bought')}</h3><button class="link" data-act="clearBought">${t('clearBought')}</button></div><ul class="pills">${got.map(itemRow).join('')}</ul>` : '';
 }
@@ -690,8 +687,7 @@ function addByName(typed, qty = '', staple = false) {
     return false;
   }
   if (same) {
-    act(actions.addAgain(same, qty));
-    if (staple && !same.staple) act(actions.editItem({ ...same, gone: false }, { ...same, qty: qty || same.qty, staple: true, who: '' }));
+    act(actions.addAgain(same, qty, null, staple));
   } else {
     const id = store.newId('shopping');
     act(actions.addItem({ id, name, qty, cat: guessCat(name), staple }));
@@ -737,11 +733,14 @@ function entryRow(e, flags) {
     e.kind === 'expense' && !e.hasReceipt && !off ? `<b class="tag warn">${t('noReceipt')}</b>` : '',
     e.kind === 'topup' && !e.receivedAt && !off ? `<b class="tag warn">${t('notReceived')}</b>` : '',
   ].join('');
-  const title = (SPEND_PIC[e.cat] ? SPEND_PIC[e.cat] + ' ' : '') + (e.note || (e.cat ? t(e.cat) : t('kind_' + e.kind)));
-  return `<li class="row ${off ? 'off' : ''}"><button class="main" data-act="entry" data-id="${esc(e.id)}">
-      <span class="title">${esc(title)}</span>
-      <span class="sub">${facts([fmtDate(e.date), nameOf(e.by), e.kind !== 'expense' && (e.note || e.cat) ? t('kind_' + e.kind) : ''])}${badges ? `<span class="tags">${badges}</span>` : ''}</span></button>
-      <span class="amt ${e.sen > 0 ? 'plus' : ''}">${e.sen > 0 ? '+' : ''}${L.fmtRM(e.sen)}</span></li>`;
+  // the picture of the thing bought, when its name gives it away
+  const bought = e.note && itemPic(e.note, e.cat);
+  const pic = e.kind === 'expense' ? (bought && bought !== '🛒' ? bought : SPEND_PIC[e.cat] || '🧾') : { topup: '💵', repay: '🤝', adjust: '🪙' }[e.kind] || '↩️';
+  const day = e.date === S.today ? t('today') : e.date === L.addDays(S.today, -1) ? t('yesterday') : fmtDate(e.date);
+  return `<li class="${off ? 'off cut' : e.kind === 'reversal' ? 'off' : ''}"><button class="record" data-act="entry" data-id="${esc(e.id)}"><span class="pic">${pic}</span>
+      <span class="main"><span class="title">${say(e.note || (e.cat ? t(e.cat) : t('kind_' + e.kind)))}</span>
+      <span class="sub">${facts([day, e.kind !== 'expense' && (e.note || e.cat) ? t('kind_' + e.kind) : '', e.hasReceipt ? t('withReceipt') : ''])}${badges ? `<span class="tags">${badges}</span>` : ''}</span></span>
+      ${initial(ctx, e.by)}<span class="amt ${e.sen > 0 ? 'plus' : ''}">${e.sen > 0 ? '+' : ''}${L.fmtRM(e.sen)}</span></button></li>`;
 }
 
 function renderMoney() {
@@ -750,20 +749,19 @@ function renderMoney() {
   const month = S.today.slice(0, 7);
   const spent = -S.entries.filter((e) => e.kind === 'expense' && !flags.reversed.has(e.id) && e.date.startsWith(month)).reduce((a, e) => a + e.sen, 0);
   const whole = S.entries.length < 100 || L.dayOf(S.entries[S.entries.length - 1].at) < month + '-01';
-  $('#balance').innerHTML = S.box ? `<div class="card balance"><p class="muted small">${t('pettyCash')}</p><p class="big">${L.fmtRM(S.box.balanceSen)}</p>
-      <p class="muted small">${demo ? '' : S.meta.box?.hasPendingWrites || !synced ? t('notSynced') : t('lastSynced', { time: fmtDate(L.dayOf(synced)) + ', ' + fmtTime(synced) })}</p>
-      ${whole ? `<p class="small">${t('spentMonth', { amount: L.fmtRM(spent) })}</p>` : ''}
-      <p class="small muted">${lowLimit() ? t('lowSet', { amount: L.fmtRM(lowLimit()) }) : t('lowOff')} ${isAdmin() ? `<button class="link" data-act="lowSet">${t('change')}</button>` : ''}</p></div>` : `<p class="card muted">${t('noBox')}</p>`;
-  $('#moneyactions').innerHTML = S.box ? `<button class="btn primary" data-act="spend"><i class="em">📷</i>${t('recordSpend')}</button>
-      ${isAdmin() ? `<button class="btn" data-act="topup">${t('topup')}</button>` : ''}
-      ${S.me.role !== 'adult' ? `<button class="btn" data-act="count">${t('countCash')}</button>` : ''}` : '';
+  const low = `<small>${t('lowAlert')}</small><b>${lowLimit() ? t('below', { amount: L.fmtRM(lowLimit()) }) : t('off')}</b>`;
+  $('#balance').innerHTML = S.box ? `<div class="card balance"><p>${t('inTheBox')}</p><p class="big">${L.fmtRM(S.box.balanceSen)}</p>
+      <div class="facts2">${whole ? `<span><small>${t('spentShort')}</small><b>${L.fmtRM(spent)}</b></span>` : ''}${isAdmin() ? `<button data-act="lowSet">${low}</button>` : `<span>${low}</span>`}</div></div>` : `<p class="card muted">${t('noBox')}</p>`;
+  const tile = (act, pic, label) => `<button class="tile" data-act="${act}"><span class="pic">${pic}</span><span>${t(label)}</span></button>`;
+  $('#moneyactions').innerHTML = S.box ? tile('spend', '🧾', 'addExpense') + (S.me.role !== 'adult' ? tile('count', '🪙', 'countCash') : '') + (isAdmin() ? tile('topup', '💵', 'topup') : '') : '';
   let alerts = S.me.role === 'helper' ? topupAlerts() : '';
   if (isAdmin()) {
-    alerts += L.owedEntries(S.entries, S.members).map((e) => alertCard(t('owe', { name: nameOf(e.by), amount: L.fmtRM(-e.sen) }) + (e.note ? ` (${e.note})` : ''), 'repayAsk', e.id, t('repay'))).join('');
+    alerts += L.owedEntries(S.entries, S.members).map((e) => alertCard(t('owe', { name: nameOf(e.by), amount: L.fmtRM(-e.sen) }), 'repayAsk', e.id, t('repay'), e.note)).join('');
   }
   $('#moneyalerts').innerHTML = lowAlert() + alerts + countAlert();
-  $('#history').innerHTML = `<div class="sectionhead"><h3>${t('history')}</h3>${isAdmin() ? `<button class="link" data-act="export">${t('export')}</button>` : ''}</div>` +
-    (S.entries.length ? `<ul class="card list">${S.entries.map((e) => entryRow(e, flags)).join('')}</ul>` : `<p class="card muted">${t('noHistory')}</p>`);
+  $('#history').innerHTML = `<div class="sectionhead"><h2>${t('history')}</h2>${isAdmin() ? `<button class="link" data-act="export">${t('exportShort')}</button>` : ''}</div>` +
+    (S.entries.length ? `<ul class="records">${S.entries.map((e) => entryRow(e, flags)).join('')}</ul>` : `<p class="card muted">${t('noHistory')}</p>`) +
+    (demo || !S.box ? '' : `<p class="muted small synced">${S.meta.box?.hasPendingWrites || !synced ? t('notSynced') : t('lastSynced', { time: fmtDate(L.dayOf(synced)) + ', ' + fmtTime(synced) })}</p>`);
 }
 
 /* ---------- sheets and toasts ---------- */
@@ -820,26 +818,56 @@ function taskSheet(date) {
   });
 }
 
+// Tapping an item: who should buy it, and is it needed today. Its name and amount are one tap further.
 function itemSheet(item) {
+  if (!item) return;
+  if (item.status === 'bought') return itemEdit(item);
+  const people = L.household(S.members, []), asked = people.some((m) => m.id === item.who) ? item.who : '';
+  let who = asked, urgent = !!item.urgent;
+  const others = names(people.filter(canHear).map((m) => L.shortName(m.name)));
+  const s = openSheet(item.name, `<div class="stack"><p class="label">${t('askBuy')}</p>
+      <div class="gowho ask">${people.map((m) => `<button type="button" class="tile ${shade(ctx, m.id)}" data-ask="${esc(m.id)}">${initial(ctx, m.id, 'mid')}<span>${esc(L.shortName(m.name))}</span></button>`).join('')}</div>
+      <p class="muted askhint" aria-live="polite"></p>
+      <button type="button" class="switchrow p-peach" role="switch" id="urgent"><span class="words"><b>${t('needToday')}</b><small>${say(t('alerts', { names: others }))}</small></span><span class="knob"><i></i></span></button>
+      <button type="button" class="btn primary" id="ok"></button>
+      <button type="button" class="link center" id="edit">${t('editItem')}</button></div>`,
+    `<span class="pic">${itemPic(item.name, item.cat)}</span><div><h2>${say(item.name + (item.qty ? ', ' + item.qty : ''))}</h2><p>${say(why(ctx, item))}</p></div>`);
+  const paint = () => {
+    const m = member(who), name = m && L.shortName(m.name);
+    s.querySelectorAll('[data-ask]').forEach((b) => { b.classList.toggle('on', b.dataset.ask === who); b.setAttribute('aria-pressed', b.dataset.ask === who); });
+    $('.askhint', s).innerHTML = say(!who ? t('askNobody') : who === S.user ? t('askMe') : who === asked ? t('askDone', { name }) : t('askOnly', { name }));
+    $('#urgent', s).setAttribute('aria-checked', urgent);
+    $('#urgent .knob', s).classList.toggle('on', urgent);
+    $('#ok', s).textContent = who && who !== asked && who !== S.user ? t('ask', { name }) : who === asked && urgent === !!item.urgent ? t('shopDone') : t('save');
+  };
+  s.querySelectorAll('[data-ask]').forEach((b) => { b.onclick = () => { who = who === b.dataset.ask ? '' : b.dataset.ask; paint(); }; });
+  $('#urgent', s).onclick = () => { urgent = !urgent; paint(); };
+  $('#edit', s).onclick = () => itemEdit(byId(S.shopping, item.id) || item);
+  $('#ok', s).onclick = () => {
+    const now = byId(S.shopping, item.id) || item;
+    if (who !== asked || urgent !== !!item.urgent) act(actions.editItem(now, { ...now, who, urgent }));
+    if (urgent && !item.urgent) tell(everyone(), '🛒', 'n_urgent', { name: S.me.name, items: item.name });
+    if (who !== asked) {
+      outbox.drop(item.id);
+      if (canHear(member(who))) { outbox.add({ to: who, kind: 'buy', id: item.id, name: item.name }); toast(t('askDone', { name: L.shortName(member(who).name) })); }
+    }
+    closeSheet();
+  };
+  paint();
+}
+
+function itemEdit(item) {
   const s = openSheet(t('editItem'), `<form class="stack">
     <label>${t('name')}<input name="item" autocapitalize="words" maxlength="80" value="${esc(item.name)}" required></label>
     <label>${t('qty')}<input name="qty" maxlength="40" value="${esc(item.qty)}"></label>
     <p class="label">${t('category')}</p>${choice('cat', SHOP_CATS.map((c) => [c, t(c)]), item.cat)}
-    <label class="switch needtoday"><input type="checkbox" name="urgent" ${item.urgent ? 'checked' : ''}><span><b>${t('needToday')}</b><small>${t('needTodayHint')}</small></span></label>
-    <p class="label">${t('askBuy')}</p>${choice('who', [['', t('anyone')], ...L.household(S.members, []).map((m) => [m.id, m.name])], item.who || '')}
-    <p class="muted small">${t('askBuyHint')}</p>
     <label class="switch"><input type="checkbox" name="staple" ${item.staple ? 'checked' : ''}> ${t('regular')}</label>
     <button class="btn primary">${t('save')}</button>
     <button class="btn danger" type="button" id="del">${t('remove')}</button></form>`);
   onSubmit(s, (f) => {
     const name = L.cap(f.item.value);
     if (!name) return;
-    act(actions.editItem(item, { name, qty: f.qty.value.trim(), cat: f.cat.value, staple: f.staple.checked, who: f.who.value, urgent: f.urgent.checked }));
-    if (f.urgent.checked && !item.urgent) tell(everyone(), '🛒', 'n_urgent', { name: S.me.name, items: name });
-    if (f.who.value !== (item.who || '')) {
-      outbox.drop(item.id);
-      if (canHear(member(f.who.value))) outbox.add({ to: f.who.value, kind: 'buy', id: item.id, name });
-    }
+    act(actions.editItem(item, { name, qty: f.qty.value.trim(), cat: f.cat.value, staple: f.staple.checked, who: item.who, urgent: item.urgent }));
     closeSheet();
   });
   $('#del', s).onclick = () => {
@@ -1041,12 +1069,11 @@ function settingsSheet() {
     ${isAdmin() ? `<p class="label">${t('family')}</p><ul class="card list">${S.members.map((m) => `<li class="row"><button class="main" data-act="person" data-id="${esc(m.id)}"><span class="title">${esc(m.name)}</span><span class="sub">${t(S.owner && m.id === S.user ? 'role_super' : 'role_' + m.role)} · ${esc(m.id)}</span></button></li>`).join('')}</ul>
       <button class="btn wide" data-act="person" data-id=""><i class="em">＋</i>${t('addPerson')}</button>` : ''}
     ${isScreen() ? '' : `<p class="label">${t('facePhotos')}</p><div class="faces">${(isParent() ? ctx.people() : [S.me]).map((p) => `<label class="face"><input type="file" accept="image/*" data-face="${esc(p.id)}">${initial(ctx, p.id, 'big')}<span>${esc(L.shortName(p.name))}</span></label>`).join('')}</div><p class="muted small">${t('faceHint')}</p>`}
-    ${isAdmin() ? `<button class="btn wide" data-act="house"><i class="em">⏰</i>${t('usualTimes')}</button>` : ''}
     ${isParent() ? `<p class="label">${t('colours')}</p><div id="colourpick"></div>` : ''}
-    ${S.owner ? `<button class="btn wide" data-act="log">${t('activityLog')}</button>` : ''}
-    ${standalone ? '' : `<p class="muted small">${t('install')}</p>`}
-    <div class="stack">${demo ? `<button class="btn" data-act="signOut">${t('switchPerson')}</button><button class="btn danger" data-act="resetSample">${t('resetSample')}</button>`
-      : `<button class="btn" data-act="signOut">${t('signOut')}</button>`}</div>`);
+    <div class="stack gap">${isAdmin() ? `<button class="btn" data-act="house"><i class="em">⏰</i>${t('usualTimes')}</button>` : ''}
+    ${S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>` : ''}${demo ? `<button class="btn" data-act="signOut">${t('switchPerson')}</button><button class="btn danger" data-act="resetSample">${t('resetSample')}</button>`
+      : `<button class="btn" data-act="signOut">${t('signOut')}</button>`}</div>
+    ${standalone ? '' : `<p class="muted small center">${t('install')}</p>`}`);
   document.querySelectorAll('#sheet [data-face]').forEach((i) => {
     i.onchange = async () => {
       if (!i.files[0]) return;
@@ -1206,7 +1233,7 @@ const handlers = {
   plus: () => {
     const tile = (act_, pic, label) => `<button class="tile" data-act="${act_}"><span class="pic">${pic}</span><span>${label}</span></button>`;
     openSheet(t('plusTitle'), `<div class="tiles two">${tile('pBuy', '🛒', t('pBuy'))}${canMoney() && S.box ? tile('spend', '💵', t('pSpent')) : ''}
-      ${isParent() ? tile('addTask', '✅', t('pTask')) : ''}${tile('addNote', '📝', t('pNote'))}${tile('newEvent', '📅', t('pEvent'))}${tile('magic', '✨', t('magic'))}</div>`);
+      ${isParent() ? tile('addTask', '✅', t('pTask')) : ''}${tile('addNote', '📝', t('pNote'))}${tile('newEvent', '📅', t('pEvent'))}${mayAdd(ctx) ? tile('photos', '🖼️', t('photoFrame')) : ''}${tile('magic', '✨', t('magic'))}</div>`);
   },
   pBuy: () => quickBuy(),
   usual: (id) => {
@@ -1291,7 +1318,6 @@ const handlers = {
     if (buy) toast('✓ ' + item.name, () => act(actions.setBought(item, false)));
   },
   editItem: (id) => itemSheet(byId(S.shopping, id)),
-  star: (id) => { const i = byId(S.shopping, id); act(actions.editItem(i, { ...i, staple: !i.staple })); },
   clearBought: () => act(actions.clearBought(S.shopping.filter((i) => !i.gone && i.status === 'bought'))),
   spend: () => spendSheet(),
   topup: () => amountSheet(t('topup'), t('amount'), (sen, note) => {
@@ -1373,7 +1399,7 @@ const ctx = {
   spend: () => spendSheet(),
   note: (text) => postNote(text),
   canTell: () => push.ready(),
-  demo, isAdmin, isScreen, kids, house, tonight, shrink, thumb, tellSender, addEvents,
+  demo, byWhom, isAdmin, isScreen, kids, house, tonight, shrink, thumb, tellSender, addEvents,
   face: (id) => S.faces.find((x) => x.id === id)?.img || '',
   dayOf: L.dayOf,
   newId: (col) => store.newId(col),

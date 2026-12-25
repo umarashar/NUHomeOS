@@ -11,6 +11,16 @@ export function createActions(store, ctx) {
   // write some fields, creating the document if it is not there yet
   const merge = (col, id, data) => ({ op: 'merge', col, id, data });
   const run = (...ops) => store.batch(ops);
+  // Puts an earlier item back on the list. The name shown is always whoever added it this time:
+  // a stored item keeps its first name for good, so another person's item is retired and a fresh one
+  // takes its place. The new id follows from the old, so two people adding it at once get one item.
+  const relist = (item, v = {}) => {
+    const next = { qty: item.qty || '', status: 'need', gone: false, live: true, boughtBy: null, at: store.now(), ...v };
+    if (item.addedBy === me()) return [upd('shopping', item.id, { ...next, ...(item.who ? { who: '' } : {}), ...(item.urgent ? { urgent: false } : {}) })];
+    const [, root, n] = item.id.match(/^(.*?)(?:-r(\d+))?$/);
+    return [set('shopping', root + '-r' + (Number(n || 0) + 1), { name: item.name, cat: item.cat, staple: !!item.staple, addedBy: me(), ...next }),
+      upd('shopping', item.id, { gone: true, live: false, staple: false })];
+  };
   // One line in the activity log, saved in the same write as the change it describes.
   const logLine = (type, text = '', sen = 0) => (ctx().log
     ? [set('log', store.newId('log'), { by: me(), at: store.now(), type, text: String(text).slice(0, 300), sen })]
@@ -48,7 +58,7 @@ export function createActions(store, ctx) {
       gone: false, live: true, addedBy: me(), boughtBy: null, at: store.now(), ...(i.parts ? { parts: i.parts } : {}),
     })),
     setBought: (item, bought) => logged([bought ? 'item_bought' : 'item_unbought', item.name], upd('shopping', item.id, { status: bought ? 'bought' : 'need', boughtBy: bought ? me() : null })),
-    addAgain: (item, qty, parts) => logged(['item_again', item.name], upd('shopping', item.id, { qty: qty || item.qty, status: 'need', gone: false, live: true, boughtBy: null, at: store.now(), ...(item.who ? { who: '' } : {}), ...(item.urgent ? { urgent: false } : {}), ...(item.parts || parts ? { parts: parts || {} } : {}) })),
+    addAgain: (item, qty, parts, staple) => logged(['item_again', item.name], ...relist(item, { ...(qty ? { qty } : {}), ...(staple ? { staple } : {}), ...(item.parts || parts ? { parts: parts || {} } : {}) })),
     editItem: (item, v) => logged(['item_edit', v.name], upd('shopping', item.id, { name: v.name, qty: v.qty, cat: v.cat, staple: !!v.staple, live: !item.gone || !!v.staple, ...(v.who || item.who ? { who: v.who || '' } : {}), ...(v.urgent || item.urgent ? { urgent: !!v.urgent } : {}),
       // an amount typed by hand replaces the sum of what each meal needs
       ...(item.parts && v.qty !== item.qty ? { parts: { ...Object.fromEntries(Object.keys(item.parts).map((k) => [k, ''])), own: v.qty } } : {}) })),
@@ -86,7 +96,7 @@ export function createActions(store, ctx) {
     // what meals need, already worked out by mealplan.js: one write each, like clearing the list
     listIngredients: (list, catOf) => Promise.all(list.map((x) => (!x.item
       ? logged(['item_add', x.name], set('shopping', store.newId('shopping'), { name: x.name, qty: x.qty, cat: catOf(x.name), status: 'need', staple: false, gone: false, live: true, addedBy: me(), boughtBy: null, at: store.now(), parts: x.parts }))
-      : logged([x.again ? 'item_again' : 'item_edit', x.name], upd('shopping', x.item.id, { qty: x.qty, parts: x.parts, ...(x.again ? { status: 'need', gone: false, live: true, boughtBy: null, at: store.now(), ...(x.item.who ? { who: '' } : {}), ...(x.item.urgent ? { urgent: false } : {}) } : {}) }))))),
+      : logged([x.again ? 'item_again' : 'item_edit', x.name], ...(x.again ? relist(x.item, { qty: x.qty, parts: x.parts || {} }) : [upd('shopping', x.item.id, { qty: x.qty, parts: x.parts })]))))),
     unlistIngredients: (list) => Promise.all(list.map((x) => (x.off
       ? logged(['item_remove', x.item.name], upd('shopping', x.item.id, { gone: true, live: !!x.item.staple, status: 'need', boughtBy: null, parts: {} }))
       : logged(['item_edit', x.item.name], upd('shopping', x.item.id, { qty: x.qty, parts: x.parts }))))),

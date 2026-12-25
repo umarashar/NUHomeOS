@@ -43,7 +43,7 @@ export function openMagic(app) {
   });
 }
 const pickRow = (cls, pic, label, note, input) => `<label class="bigpick ${cls}">${input}<span class="pic">${pic}</span><span class="words"><b>${label}</b><small>${note}</small></span></label>`;
-const choose = () => `<div class="fullin"><button class="btn round" id="mback" aria-label="${t('back')}">‹</button><h1 class="gap">${t('magic')} ✨</h1><p class="muted lead">${t('mgIntro')}</p>
+const choose = () => `<div class="fullin"><div class="fullhead"><button class="btn round" id="mback" aria-label="${t('back')}">‹</button><h1 class="grow">${t('magic')}</h1></div><p class="muted lead">${t('mgIntro')}</p>
   ${state.error ? `<p class="card alert">${esc(state.error)}</p>` : ''}
   ${pickRow('p-blue', '📷', t('mgPhoto'), t('mgPhotoHint'), '<input type="file" accept="image/*" capture="environment">')}
   ${pickRow('p-lavender', '🖼️', t('mgPicture'), t('mgPictureHint'), '<input type="file" accept="image/*">')}

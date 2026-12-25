@@ -166,22 +166,24 @@ function step(by) {
   else picked = L.addDays(picked, by * { day: 1, days: across(), week: 7 }[v]);
 }
 
-export function paintCalendar(app, box) {
-  const S = app.S;
-  if (!picked) resetCalendar(S.today);
-  const v = currentView();
-  const month = app.fmtDate(picked, { month: 'long', year: 'numeric' });
-  const title = v === 'year' ? picked.slice(0, 4) : v === 'day' ? app.fmtDate(picked, wall() ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' })
+// The month, year or day being looked at. On a phone this is the page's own title.
+export function calTitle(app) {
+  if (!picked) resetCalendar(app.S.today);
+  const v = currentView(), month = app.fmtDate(picked, { month: 'long', year: 'numeric' });
+  return v === 'year' ? picked.slice(0, 4) : v === 'day' ? app.fmtDate(picked, wall() ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' })
     : v === 'days' ? app.fmtDate(picked, { day: 'numeric', month: 'short' }) + ' – ' + app.fmtDate(L.addDays(picked, across() - 1), { day: 'numeric', month: 'short' }) : month;
+}
+
+export function paintCalendar(app, box) {
+  const S = app.S, title = calTitle(app), v = currentView();
   const here = v === 'month' ? picked.slice(0, 7) === S.today.slice(0, 7) : v === 'year' ? picked.slice(0, 4) === S.today.slice(0, 4) : picked === S.today;
   const names = { day: 'vDay', days: 'vDays', week: 'vWeek', month: 'vMonth', year: 'vYear' };
   const body = v === 'day' ? timeline(app, picked, 1) : v === 'days' ? timeline(app, picked, across()) : v === 'week' ? weekPage(app) : v === 'month' ? monthPage(app) : yearPage(app);
-  const html = `<div class="calwrap v-${v}">
-    <header class="calhead"><h1 class="caltitle">${esc(title)}</h1>
-      <div class="calmove"><button type="button" class="btn round" data-step="-1" aria-label="${t('back')}">‹</button>
-      <button type="button" class="btn" data-step="0" ${here ? 'disabled' : ''}>${t('today')}</button>
-      <button type="button" class="btn round" data-step="1" aria-label="${t('forward')}">›</button></div>
-      <div class="seg" role="group">${views().map((k) => `<button type="button" data-view="${k}" class="${k === v ? 'on' : ''}" aria-pressed="${k === v}">${t(names[k], { n: across() })}</button>`).join('')}</div></header>
+  const arrow = (by) => `<button type="button" class="btn round" data-step="${by}" aria-label="${t(by < 0 ? 'back' : 'forward')}">${by < 0 ? '‹' : '›'}</button>`;
+  const seg = `<div class="seg" role="group">${views().map((k) => `<button type="button" data-view="${k}" class="${k === v ? 'on' : ''}" aria-pressed="${k === v}">${t(names[k], { n: across() })}</button>`).join('')}</div>`;
+  const html = `<div class="calwrap v-${v} ${here ? '' : 'away'}">
+    ${wall() ? `<header class="calhead"><h1 class="caltitle">${esc(title)}</h1><div class="calmove">${arrow(-1)}<button type="button" class="btn" data-step="0" ${here ? 'disabled' : ''}>${t('today')}</button>${arrow(1)}</div>${seg}</header>`
+      : `<header class="calhead">${arrow(-1)}${seg}${arrow(1)}</header>${here ? '' : `<button type="button" class="btn small wide" data-step="0">${t('backToday')}</button>`}`}
     ${wall() && v !== 'year' ? `<div class="chips people">${app.people().map((p) => `<button type="button" class="chip ${shade(app, p.id)} ${only === p.id ? 'on' : ''}" data-only="${esc(p.id)}" aria-pressed="${only === p.id}">${initial(app, p.id)}${esc(L.shortName(p.name))}</button>`).join('')}</div>` : ''}
     <div class="calbody">${body}</div></div>`;
 
@@ -194,10 +196,10 @@ export function paintCalendar(app, box) {
   const tl = $('.tlscroll', box);
   if (tl) {
     const from = picked === S.today ? Math.max(0, Math.min(Math.floor(L.minuteOfDay(new Date()) / 60) - 2, 15)) : 8;
-    tl.scrollTop = top ?? (tl.scrollHeight / 24) * from;
+    tl.scrollTop = top ?? Math.max(0, (tl.scrollHeight / 24) * from - 12); // the hour's own label stays whole
   }
 
-  const repaint = () => paintCalendar(app, box);
+  const repaint = () => { paintCalendar(app, box); if (!wall()) app.repaint(); };
   const each = (sel, fn) => box.querySelectorAll(sel).forEach((b) => { b.onclick = (ev) => fn(b, ev); });
   each('[data-view]', (b) => { setView(b.dataset.view); repaint(); });
   each('[data-step]', (b) => { const by = Number(b.dataset.step); if (by) step(by); else picked = S.today; repaint(); });

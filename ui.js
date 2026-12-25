@@ -14,11 +14,11 @@ export const recall = (k) => { try { return localStorage.getItem(k); } catch { r
 export const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function closeSheet() { $('#sheet').innerHTML = ''; document.body.classList.remove('locked'); if (overlayPaint) document.body.classList.add('locked'); }
-export function openSheet(title, body) {
+export function openSheet(title, body, head = '') {
   $('#toast').classList.remove('show');
   $('#sheet').innerHTML = `<div class="backdrop" data-act="close"></div>
     <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-      <div class="sheethead"><h2>${esc(title)}</h2><button class="iconbtn" data-act="close" aria-label="${t('close')}">×</button></div>${body}</div>`;
+      <div class="sheethead">${head ? `<div class="itemhead">${head}</div>` : `<h2>${esc(title)}</h2>`}<button class="iconbtn" data-act="close" aria-label="${t('close')}">×</button></div>${body}</div>`;
   document.body.classList.add('locked');
   return $('#sheet .sheet');
 }
