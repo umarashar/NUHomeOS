@@ -1,11 +1,10 @@
 // Shop mode: big rows for one hand, and the screen stays on.
 import { t } from './i18n.js';
 import { $, esc, say, openOverlay, closeOverlay, openSheet, closeSheet } from './ui.js';
-import { itemPic } from './pictures.js';
-import { SHOP_CATS } from './actions.js';
-import { aisle } from './bigscreen.js';
+import { itemPic, aisleShade, aisleOf, AISLES } from './pictures.js';
 import { initial } from './people.js';
 
+const walk = Object.keys(AISLES);
 export function openShop(app) {
   const bought = new Set();
   let lock = null, open = true;
@@ -18,11 +17,11 @@ export function openShop(app) {
 
   const row = (i) => {
     const got = i.status === 'bought';
-    return `<button class="shoprow ${aisle(i.cat)} ${got ? 'got' : ''}" data-item="${esc(i.id)}" aria-pressed="${got}">
+    return `<button class="shoprow ${aisleShade(i)} ${got ? 'got' : ''}" data-item="${esc(i.id)}" aria-pressed="${got}">
       <span class="pic">${itemPic(i.name, i.cat)}</span><span class="title">${say(i.name)}${i.qty ? ` <em>${esc(i.qty)}</em>` : ''}${i.urgent && !got ? `<b class="late sub">${t('needToday')}</b>` : ''}</span>${i.who && !got ? initial(app, i.who) : ''}<span class="tick">${got ? '✓' : ''}</span></button>`;
   };
   openOverlay('shopmode', (box) => {
-    const items = app.S.shopping.filter((i) => !i.gone).sort((a, b) => SHOP_CATS.indexOf(a.cat) - SHOP_CATS.indexOf(b.cat) || a.name.localeCompare(b.name));
+    const items = app.S.shopping.filter((i) => !i.gone).sort((a, b) => walk.indexOf(aisleOf(a)) - walk.indexOf(aisleOf(b)) || a.name.localeCompare(b.name));
     const need = items.filter((i) => i.status === 'need');
     const got = items.filter((i) => i.status === 'bought');
     box.innerHTML = `<div class="fullin">

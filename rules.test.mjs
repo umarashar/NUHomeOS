@@ -203,10 +203,19 @@ test('a child\'s task can be ticked by the helper', async () => {
 test('shopping: someone can be asked to buy an item', async () => {
   const d = as(DAD), h = as(HELPER), s = as(SCREEN);
   await assertSucceeds(d.a.addItem({ name: 'Bread', cat: 'groceries' }));
-  const get = async () => (await d.store.all('shopping'))[0];
+  const get = async () => (await d.store.all('shopping')).find((i) => i.live);
   await assertSucceeds(d.a.assignItems([await get()], HELPER));
   await assertSucceeds(h.a.setBought(await get(), true));
   await assertSucceeds(s.a.addAgain(await get()));
+  assert.equal((await get()).addedBy, SCREEN);
+  // from the wall, then a phone, then the helper: always the last person, never two of them
+  for (const [x, who] of [[d, DAD], [h, HELPER], [d, DAD]]) {
+    const bread = await get();
+    await assertSucceeds(x.a.unlist(bread));
+    await assertSucceeds(x.a.addAgain(bread, '2', null, true));
+    assert.equal((await get()).addedBy, who);
+    assert.equal((await d.store.all('shopping')).filter((i) => i.live).length, 1);
+  }
   await assertSucceeds(s.a.assignItems([await get()], DAD));
   await assertFails(d.a.assignItems([await get()], 'x'.repeat(101)));
 });

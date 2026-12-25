@@ -266,7 +266,14 @@ test('an end time and "need today" are only written when used', async () => {
   await a.editItem(rice, { ...rice, urgent: true });
   assert.equal((await store.get('shopping', 's1')).urgent, true);
   await a.addAgain(await store.get('shopping', 's1'));
-  assert.equal((await store.get('shopping', 's1')).urgent, false, 'buying it again starts calm');
+  const again = (await store.all('shopping')).filter((i) => i.name === rice.name && i.live);
+  assert.equal(again.length, 1);
+  assert.ok(!again[0].urgent, 'buying it again starts calm');
+  assert.equal(again[0].addedBy, 'dad@demo', 'and it is credited to whoever put it back');
+  assert.equal(again[0].staple, rice.staple);
+  // the same person again: the same item, no copies
+  await a.addAgain(again[0]);
+  assert.equal((await store.all('shopping')).filter((i) => i.name === rice.name && i.live).length, 1);
 });
 
 test('every colour stays readable from day, through the evening, to night', async () => {

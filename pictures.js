@@ -74,6 +74,14 @@ const find = (name) => ITEMS.find((x) => x.re.test(String(name)));
 export const guessCat = (name) => find(name)?.cat || 'groceries';
 export const itemPic = (name, cat) => find(name)?.pic || CAT_PIC[cat] || '🛒';
 
+// Where to look for it in the shop. Food is split up so the list can be walked aisle by aisle.
+const FRESH = new Set([...'🧄🧅🥔🍅🥕🥬🥦🍄🫚🍌🍊🍋🍎🥥', '🌶️']), MEAT = new Set([...'🍗🥩🐟🦐']);
+export const AISLES = { fresh: ['🥬', 'p-green'], meat: ['🍗', 'p-rose'], groceries: ['🛒', 'p-sand'], cleaning: ['🧽', 'p-blue'], toiletries: ['🧴', 'p-lavender'], baby: ['🍼', 'p-teal'], household: ['🏠', 'p-peach'] };
+export const aisleOf = (i) => { const pic = i.cat === 'groceries' && itemPic(i.name, i.cat); return FRESH.has(pic) ? 'fresh' : MEAT.has(pic) ? 'meat' : AISLES[i.cat] ? i.cat : 'groceries'; };
+export const aisleShade = (i) => AISLES[aisleOf(i)][1];
+// The list as [aisle, items], in the order a shop is walked, leaving out empty ones.
+export const byAisle = (items) => Object.keys(AISLES).map((a) => [a, items.filter((i) => aisleOf(i) === a)]).filter(([, list]) => list.length);
+
 const TASKS = [
   ['air[- ]?con(d)?|aircond|a/c', '❄️'],
   ['electric(ity)?|tnb|listrik|elektrik', '💡'],

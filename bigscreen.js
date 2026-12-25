@@ -3,8 +3,7 @@
 import { t, locale, getLang } from './i18n.js';
 import { $, esc, say, remember, recall } from './ui.js';
 import * as L from './logic.js';
-import { itemPic, taskPic, eventPic, CAT_PIC } from './pictures.js';
-import { SHOP_CATS } from './actions.js';
+import { itemPic, taskPic, eventPic, byAisle, aisleShade, AISLES } from './pictures.js';
 import { paintCalendar, resetCalendar, fmtHours, fmtClock } from './calendar.js';
 import { holidaysOn } from './holidays.js';
 import { initial, initials, shade, shadeOf } from './people.js';
@@ -130,20 +129,27 @@ function home(app) {
 
 /* ---------- shopping ---------- */
 
-const AISLE = { groceries: 'p-green', cleaning: 'p-blue', toiletries: 'p-lavender', baby: 'p-rose', household: 'p-peach' };
-export const aisle = (cat) => AISLE[cat] || 'p-none';
+// Which meals an item is for, or who asked for it.
+export function why(app, i, short = false) {
+  const dishes = [...new Set(Object.keys(i.parts || {}).map((id) => app.S.meals.find((m) => m.id === id)?.name).filter(Boolean))];
+  if (dishes.length) return t('forMeal', { name: names(dishes) });
+  // on the wall the initial already says who has it, and there is no need to say it came from the wall
+  if (app.isScreen() && short && (i.who || app.S.members.find((m) => m.id === i.addedBy)?.role === 'screen')) return '';
+  return app.byWhom('addedBy', i.addedBy);
+}
+export const names = (list) => (list.length > 1 ? list.slice(0, -1).join(', ') + ' ' + t('and') + ' ' + list.at(-1) : list[0] || '');
 function shopping(app) {
   const items = app.S.shopping.filter((i) => !i.gone).sort((a, b) => Number(a.status === 'bought') - Number(b.status === 'bought') || Number(!!b.urgent) - Number(!!a.urgent) || a.name.localeCompare(b.name));
   const need = items.filter((i) => i.status === 'need').length;
   const card = (i) => {
     const got = i.status === 'bought';
-    return `<div class="buy ${aisle(i.cat)} ${got ? 'got' : ''}"><button class="buymain" data-act="editItem" data-id="${esc(i.id)}"><span class="pic">${itemPic(i.name, i.cat)}</span><span class="title">${say(i.name + (i.qty ? ', ' + i.qty : ''))}${i.urgent && !got ? `<b class="urgent">${t('needToday')}</b>` : ''}</span>${i.who ? initial(app, i.who) : ''}</button>
+    return `<div class="buy ${aisleShade(i)} ${got ? 'got' : ''}"><button class="buymain" data-act="editItem" data-id="${esc(i.id)}"><span class="pic">${itemPic(i.name, i.cat)}</span><span class="title">${say(i.name + (i.qty ? ', ' + i.qty : ''))}${got ? '' : `<small>${i.urgent ? `<b class="urgent">${t('needToday')}</b> ` : say(why(app, i, true))}</small>`}</span>${i.who ? initial(app, i.who) : ''}</button>
       <button class="tick" data-act="toggleItem" data-id="${esc(i.id)}" aria-pressed="${got}" aria-label="${esc(i.name)}">${got ? '✓' : ''}</button></div>`;
   };
-  const cols = SHOP_CATS.map((c) => [c, items.filter((i) => i.cat === c)]).filter(([, list]) => list.length);
+  const cols = byAisle(items);
   // the longest aisle gets the most room; the others share what is left, so nothing hides below a gap
   const [first, ...rest] = [...cols].sort((a, b) => b[1].length - a[1].length);
-  const part = ([c, list]) => `<section><h2><i class="em">${CAT_PIC[c]}</i>${t(c)}</h2><div class="buys">${list.map(card).join('')}</div></section>`;
+  const part = ([c, list]) => `<section><h2><i class="em">${AISLES[c][0]}</i>${t(c)}</h2><div class="buys">${list.map(card).join('')}</div></section>`;
   return `<div class="wallhead"><h1>${t('shopping')} <small>${need ? esc(t('things', { n: need })) : ''}</small></h1><div class="headbtns">${items.length > need ? `<button class="btn" data-act="clearBought">${t('clearBought')}</button>` : ''}<button class="btn" data-act="pBuy"><i class="em">＋</i>${t('pBuy')}</button><button class="btn primary" data-act="goShopping"><i class="em">🛍️</i>${t('goShopping')}</button></div></div>
     <div class="aisles" data-keep>${cols.length ? `<div class="aislecols ${first[1].length > 3 ? 'wide' : ''} ${rest.length ? '' : 'only'}">${part(first)}${rest.length ? `<div class="others">${rest.map(part).join('')}</div>` : ''}</div>` : `<p class="card calm"><i class="em">🎉</i>${t('listEmpty')}</p>`}</div>
     <section class="runout"><h2>${t('runningOut')}</h2>${app.usuals()}</section>`;
