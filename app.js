@@ -644,13 +644,19 @@ const thankId = (taskId) => taskId + '_' + S.today + '_' + S.user;
 
 /* ---------- shopping ---------- */
 
+// What was just added, with the chance to ask someone to buy it.
+const onList = (name) => S.shopping.find((i) => !i.gone && i.status === 'need' && i.name.toLowerCase() === L.cap(name).toLowerCase());
+function offerAsk(name, tries = 15) {
+  if (onList(name)) return toast(t('addedItem', { name: L.cap(name) }), () => itemSheet(onList(name)), t('askSomeone'));
+  if (tries) setTimeout(() => offerAsk(name, tries - 1), 100);
+}
 function itemRow(i) {
   const bought = i.status === 'bought';
   return `<li class="pillrow ${aisleShade(i)} ${bought ? 'done' : ''}"><span class="pic">${itemPic(i.name, i.cat)}</span>
     <button class="check" data-act="toggleItem" data-id="${esc(i.id)}" aria-pressed="${bought}" aria-label="${esc(i.name)}"></button>
     <button class="main" data-act="editItem" data-id="${esc(i.id)}"><span class="title">${say(i.name + (i.qty ? ', ' + i.qty : ''))}</span>
-      <span class="sub">${facts([bought ? byWhom('boughtBy', i.boughtBy) : why(ctx, i)], i.urgent && !bought ? t('needToday') : '')}</span></button>
-    ${i.who && !bought ? initial(ctx, i.who) : ''}</li>`;
+      <span class="sub">${facts([bought ? byWhom('boughtBy', i.boughtBy) : i.who ? (i.who === S.user ? t('meToBuy') : t('toBuy', { name: L.shortName(nameOf(i.who)) })) : why(ctx, i)], i.urgent && !bought ? t('needToday') : '')}</span></button>
+    ${bought ? '' : i.who ? initial(ctx, i.who) : `<span class="askpill" aria-hidden="true">${t('askShort')}</span>`}</li>`;
 }
 
 function renderShopping() {
@@ -715,7 +721,7 @@ function submitItem(e) {
   const name = f.item.value.trim();
   if (!name) return f.item.focus();
   const qty = f.qty.value.trim();
-  addByName(name, qty);
+  if (addByName(name, qty)) offerAsk(name);
   f.item.value = ''; f.qty.value = '';
   $('#goes').textContent = '';
   f.item.focus();
@@ -1239,9 +1245,9 @@ const handlers = {
   usual: (id) => {
     const i = byId(S.shopping, id);
     if (!i.gone && i.status === 'need') { outbox.drop(i.id); act(actions.unlist(i)); }
-    else act(actions.addAgain(i));
+    else { act(actions.addAgain(i)); offerAsk(i.name); }
   },
-  newUsual: (name) => addByName(name, '', true),
+  newUsual: (name) => { if (addByName(name, '', true)) offerAsk(name); },
   addUsual: () => {
     const s = openSheet(t('addUsual'), `<form class="stack" autocomplete="off"><label>${t('name')}<input name="item" autocapitalize="words" maxlength="80" required></label><button class="btn primary">${t('save')}</button></form>`);
     $('input', s).focus();

@@ -59,9 +59,9 @@ export function syncChips(root) {
 globalThis.document?.addEventListener('change', (e) => { const chips = e.target.closest?.('.chips'); if (chips) syncChips(chips); });
 
 let toastTimer;
-export function toast(msg, undo) {
+export function toast(msg, undo, label = t('undo')) {
   const box = $('#toast');
-  box.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button>${t('undo')}</button>` : ''}`;
+  box.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button>${label}</button>` : ''}`;
   box.classList.add('show');
   if (undo) $('button', box).onclick = () => { box.classList.remove('show'); undo(); };
   clearTimeout(toastTimer);
