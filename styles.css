@@ -944,6 +944,11 @@ html.tv .goodnight h1 { font-size: 3.6rem; max-width: 22em; }
 .guestpanel .btn { background: #45414f; color: #fff; }
 
 /* ---------- asking someone to buy a thing ---------- */
+/* the whole row opens the item; only the circle ticks it */
+#need .pillrow, #boughtlist .pillrow { position: relative; }
+#need .main::before, #boughtlist .main::before { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+#need .check, #boughtlist .check { z-index: 1; }
+.askpill { flex: none; padding: 7px 13px; border-radius: 99px; background: var(--field); color: var(--link); font-size: 0.85rem; font-weight: 700; line-height: 1.2; }
 .itemhead { padding-bottom: 8px; flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; }
 .itemhead .pic { flex: none; font-size: 2.8rem; line-height: 1.1; }
 .itemhead div { min-width: 0; }

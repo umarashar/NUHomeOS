@@ -135,7 +135,7 @@ export function why(app, i, short = false) {
   if (dishes.length) return t('forMeal', { name: names(dishes) });
   // on the wall the initial already says who has it, and there is no need to say it came from the wall
   if (app.isScreen() && short && (i.who || app.S.members.find((m) => m.id === i.addedBy)?.role === 'screen')) return '';
-  return app.byWhom('addedBy', i.addedBy);
+  return i.addedBy === app.S.user && !app.isScreen() ? t('addedByMe') : app.byWhom('addedBy', i.addedBy);
 }
 export const names = (list) => (list.length > 1 ? list.slice(0, -1).join(', ') + ' ' + t('and') + ' ' + list.at(-1) : list[0] || '');
 function shopping(app) {
