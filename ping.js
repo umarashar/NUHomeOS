@@ -62,10 +62,12 @@ export function pingPage(app, box) {
   const target = people.find((p) => p.id === to);
   box.innerHTML = target ? `<div class="wallhead"><button class="btn round" id="pback" aria-label="${t('back')}">‹</button>${initial(app, target.id, 'mid')}<h1>${esc(t('tellThem', { name: target.name }))}</h1></div>
     <div class="pinggrid">${PINGS.map(([k, pic], i) => `<button class="pingmsg p-${['blue', 'green', 'peach', 'teal', 'rose', 'lavender'][i]}" data-say="${k}"><span class="pic">${pic}</span><span>${t(k)}</span></button>`).join('')}</div>`
-    : `<div class="wallhead"><h1>${t('pingWho')}</h1>${kids.length ? `<div class="iam"><span>${t('iAm')}</span>${kids.map((k) => `<button class="chip ${shade(app, k.id)} ${self.id === k.id ? 'on' : ''}" data-me="${esc(k.id)}" aria-pressed="${self.id === k.id}">${initial(app, k.id)}${esc(k.name)}</button>`).join('')}</div>` : ''}</div>
-    <div class="pingwho">${people.map((p) => `<button class="pingcard ${shade(app, p.id)}" data-to="${esc(p.id)}">${initial(app, p.id, 'huge')}<b>${esc(shortName(p.name))}</b><span><i class="em">👋</i>${t('pingTap')}</span></button>`).join('')}</div>
+    // small children can only reach the lower part: help goes above, and everything they tap sits below it
+    : `<div class="wallhead"><h1>${t('pingWho')}</h1></div>
+    <button class="helpbtn" id="help"><span class="pic">🆘</span><span><b>${t('helpHold')}</b><small>${esc(t('helpAll', { names: people.map((p) => shortName(p.name)).join(', ') }))}</small></span></button>
     ${app.canTell() ? '' : `<p class="card alert">${t('pingNoPush')}</p>`}
-    <button class="helpbtn" id="help"><span class="pic">🆘</span><span><b>${t('helpHold')}</b><small>${esc(t('helpAll', { names: people.map((p) => shortName(p.name)).join(', ') }))}</small></span></button>`;
+    ${kids.length ? `<div class="iam"><span>${t('iAm')}</span>${kids.map((k) => `<button class="chip ${shade(app, k.id)} ${self.id === k.id ? 'on' : ''}" data-me="${esc(k.id)}" aria-pressed="${self.id === k.id}">${initial(app, k.id)}${esc(k.name)}</button>`).join('')}</div>` : ''}
+    <div class="pingwho">${people.map((p) => `<button class="pingcard ${shade(app, p.id)}" data-to="${esc(p.id)}">${initial(app, p.id, 'huge')}<b>${esc(shortName(p.name))}</b><span><i class="em">👋</i>${t('pingTap')}</span></button>`).join('')}</div>`;
   box.querySelectorAll('[data-me]').forEach((b) => { b.onclick = () => { me = me === b.dataset.me ? '' : b.dataset.me; app.repaint(); }; });
   box.querySelectorAll('[data-to]').forEach((b) => { b.onclick = () => { to = b.dataset.to; app.repaint(); }; });
   box.querySelectorAll('[data-say]').forEach((b) => {
