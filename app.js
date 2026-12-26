@@ -9,7 +9,7 @@ import { initial, shade } from './people.js';
 import { createPush } from './push.js';
 import { houseCard } from './fun.js';
 import { openShop } from './shop.js';
-import { openKids, kidsSheet, resetPeriod } from './kids.js';
+import { openKids, kidsSheet, addKid, resetPeriod } from './kids.js';
 import { buildBig, renderBig, turnScreen, setPage, why, names } from './bigscreen.js';
 import { replyRow, reply, watchHelp, helpOn } from './ping.js';
 import { strip, prayersSheet, refreshTimes, azanTick, testAzan, warmAzan } from './prayers.js';
@@ -41,8 +41,26 @@ const inboxCol = () => 'inbox/' + S.user + '/items';
 const fresh = new Set(); // notifications not yet seen when the tab was opened
 
 const isAdmin = () => S.me?.role === 'admin';
-const isScreen = () => S.me?.role === 'screen';
 const isParent = () => S.me && (S.me.role === 'admin' || S.me.role === 'adult');
+// A parent can look at the big screen from a phone. It shows the real things, but nothing is saved or sent.
+let peeking = false;
+try {
+  if (location.hash === '#bigscreen') { sessionStorage.setItem('homeos-peek', '1'); history.replaceState(null, '', './'); }
+  peeking = sessionStorage.getItem('homeos-peek') === '1';
+} catch { /* no storage: no preview */ }
+const isPeek = () => peeking && !!isParent();
+const atWall = () => S.me?.role === 'screen'; // truly signed in as the big screen
+const isScreen = () => atWall() || isPeek();
+let peekSaid = 0;
+function onlyLooking() { clearTimeout(peekSaid); peekSaid = setTimeout(() => toast(t('peekOnly')), 80); return Promise.resolve(); }
+// The big screen's pages need a big screen's room, so a phone shows them whole and small.
+function fitWall(on) {
+  const small = Math.min(window.screen.width, window.screen.height) < 600;
+  const want = on && small ? `width=${innerHeight > innerWidth ? 1080 : 1600}, viewport-fit=cover` : 'width=device-width, initial-scale=1, viewport-fit=cover';
+  const meta = $('meta[name=viewport]');
+  if (meta.content !== want) meta.content = want;
+}
+matchMedia('(orientation: portrait)').addEventListener?.('change', () => { if (isScreen()) setTimeout(() => fitWall(true), 50); });
 const canMoney = () => S.me && !isScreen() && (S.me.role === 'admin' || S.me.money);
 const member = (id) => S.members.find((m) => m.id === id);
 const lowLimit = () => S.home?.lowSen ?? 5000;
@@ -78,12 +96,13 @@ const push = createPush({
 // Neither step ever holds up or breaks the action itself.
 function deliver(messages) {
   if (!messages.length) return;
+  if (isPeek()) return onlyLooking();
   actions.keepNotices(messages).catch((err) => console.error('notice', err));
   if (push.ready()) push.send(messages).catch((err) => console.error('notify', err));
 }
 // The sender on Cloudflare cannot see the database, so it is told when bedtime is, and about tonight.
 function tellSender() {
-  if (demo || !push.ready() || !(isAdmin() || isScreen())) return;
+  if (demo || !push.ready() || isPeek() || !(isAdmin() || isScreen())) return;
   const h = house(), n = S.tonightCfg;
   const body = { bed: { on: h.bedOn && kids().length > 0, start: h.bedStart, end: h.bedEnd }, night: n ? { date: n.date, later: n.later || 0, off: !!(n.skip || n.guest) } : null };
   const key = JSON.stringify(body);
@@ -169,6 +188,11 @@ function removeEvent(item) {
 
 /* ---------- start-up ---------- */
 
+function lookOnly(to) {
+  const batch = to.batch.bind(to), add = outbox.add;
+  to.batch = (ops) => (isPeek() ? onlyLooking() : batch(ops));
+  outbox.add = (x) => (isPeek() ? onlyLooking() : add(x));
+}
 async function boot() {
   applyDaylight();
   setLang(recall('homeos-lang') || 'en');
@@ -176,6 +200,7 @@ async function boot() {
   if (demo) {
     const { demoStore } = await import('./store-demo.js');
     store = demoStore();
+    lookOnly(store);
     actions = createActions(store, () => ({ me: S.user, today: S.today, log: logReady() }));
     const who = recall('homeos-demo-user');
     return who ? signedIn(who) : showPicker();
@@ -187,6 +212,7 @@ async function boot() {
   auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
   const db = fb.initializeFirestore(app, { localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) });
   store = firebaseStore(db, fb);
+  lookOnly(store);
   actions = createActions(store, () => ({ me: S.user, today: S.today, log: logReady() }));
   fb.onAuthStateChanged(auth, (u) => (u ? signedIn(u.email.toLowerCase()) : showSignIn()));
 }
@@ -219,7 +245,7 @@ function signedIn(email) {
     const first = !S.me || S.me.role !== m.role;
     S.me = m;
     if (first || m.lang !== getLang()) { setLang(m.lang); remember('homeos-lang', m.lang); buildShell(); }
-    if (first && isScreen()) { keepAwake(); warmAzan(); }
+    if (first && atWall()) { keepAwake(); warmAzan(); }
     startData();
     schedule();
   }, () => showNotMember());
@@ -249,7 +275,7 @@ function startData() {
     }, (err) => console.error(name, err)));
   };
   listen('members', { col: 'members' }, (list) => {
-    if (restored || !list.length) return;
+    if (restored || !list.length || isPeek()) return;
     restored = true;
     outbox.resume(); // left over from when the app was closed
   });
@@ -274,8 +300,8 @@ function startData() {
   listen('recipes', { col: 'recipes', where: ['live', true] });
   listen('meals', { col: 'meals', since: ['date', L.mondayOf(S.today)] });
   listen('faces', { col: 'faces' });
-  if (isScreen()) listen('photos', { col: 'photos' }, (list, meta) => { if (!meta.fromCache) tidyPhotos(list).catch(() => {}); });
-  else if (photosWanted) listenPhotos();
+  if (atWall()) listen('photos', { col: 'photos' }, (list, meta) => { if (!meta.fromCache) tidyPhotos(list).catch(() => {}); });
+  else if (photosWanted || isPeek()) listenPhotos();
   listen('kidsCfg', { col: 'settings', id: 'kids' });
   listen('colourCfg', { col: 'settings', id: 'colours' });
   listen('pushCfg', { col: 'settings', id: 'push' }, (cfg) => {
@@ -334,7 +360,7 @@ document.addEventListener('visibilitychange', () => {
   applyDaylight();
   newDayCheck();
   navigator.clearAppBadge?.().catch(() => {});
-  if (isScreen()) keepAwake();
+  if (atWall()) keepAwake();
 });
 // The family screen stays on, keeps its clock right, and tidies itself after a minute or two untouched.
 async function keepAwake() { try { await navigator.wakeLock?.request('screen'); } catch { /* the screen's own timer applies */ } }
@@ -343,10 +369,10 @@ setInterval(() => isScreen() && schedule(), 15000);
 setInterval(() => {
   if (!isScreen() || !$('#page')) return;
   newDayCheck();
-  azanTick(ctx);
+  if (atWall()) azanTick(ctx);
   const bed = !!bedNow(ctx);
   if (bed !== wasBed) { wasBed = bed; if (bed) { closeSheet(); closeOverlay(); } schedule(); }
-  saverTick(ctx, helpOn() || bed || !!$('#answer') || !!$('#sheet .sheet'));
+  if (atWall()) saverTick(ctx, helpOn() || bed || !!$('#answer') || !!$('#sheet .sheet'));
 }, 4000);
 let wasBed = false;
 let idle;
@@ -421,8 +447,9 @@ const svg = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="non
 function buildShell() {
   closeOverlay();
   document.documentElement.classList.toggle('tv', isScreen());
+  fitWall(isScreen());
   applyDaylight();
-  if (isScreen()) { buildBig(ctx, demo); return schedule(); }
+  if (isScreen()) { buildBig(ctx, demo, isPeek()); return schedule(); }
   $('#app').innerHTML = `
     ${demo ? `<div class="banner">${t('sample')}</div>` : ''}
     <header class="top">
@@ -786,11 +813,15 @@ function postNote(typed) {
 function taskSheet(date) {
   const days = Array.from({ length: 7 }, (_, i) => [String(i), new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + i)))]);
   const bills = [1, 2, 3, 4].map((i) => t('tpl_' + i));
+  // on Today, a new task starts with whoever's tasks are showing: yours under Mine, or the face that was tapped
+  const people = L.household(S.members, kids()), showing = S.tab === 'today' && !isScreen() ? (S.filter === 'mine' ? S.user : S.filter) : '';
+  const forWhom = people.some((m) => m.id === showing) ? showing : '';
   const s = openSheet(t('addTask'), `<form class="stack">
     <p class="label">${t('quickBills')}</p><div class="chips">${bills.map((b) => `<button type="button" class="chip add" data-bill="${esc(b)}"><i class="em">${taskPic(b)}</i>${esc(b)}</button>`).join('')}</div>
     <label>${t('whatTask')}<input name="title" autocapitalize="words" maxlength="120" required></label>
-    <p class="label">${t('who')}</p>${choice('who', [['', t('anyone')], ...L.household(S.members, kids()).map((m) => [m.id, m.name])], '')}
-    ${isParent() ? `<button type="button" class="link" id="addkid"><i class="em">＋</i>${t('addChild')}</button>` : ''}
+    <p class="label">${t('who')}</p>${choice('who', [['', t('anyone')], ...L.household(S.members, kids()).map((m) => [m.id, m.name])], forWhom)}
+    ${isParent() ? `<button type="button" class="link center" id="addkid"><i class="em">＋</i>${t('addChild')}</button>
+      <div class="kidrow" id="kidrow" hidden><input id="kidname" autocapitalize="words" autocomplete="off" maxlength="40" placeholder="${t('kidNameHint')}" aria-label="${t('kidNameHint')}" enterkeyhint="done"><button type="button" class="btn" id="kidyes">${t('add')}</button><button type="button" class="link" id="kidno">${t('cancel')}</button></div>` : ''}
     <p class="label">${t('repeat')}</p>${choice('repeat', [['none', t('once')], ['daily', t('daily')], ['weekly', t('weekly')], ['monthly', t('monthly')]], 'none')}
     <label id="whenMonth" hidden>${t('dayOfMonth')}<input name="mday" inputmode="numeric" maxlength="2" value="${Number((date || S.today).slice(8))}"></label>
     <div id="whenDay" hidden><p class="label">${t('day')}</p>${choice('day', days, String(L.weekday(date || S.today)))}</div>
@@ -801,8 +832,30 @@ function taskSheet(date) {
     $('#whenDate').hidden = repeat !== 'none';
     $('#whenMonth').hidden = repeat !== 'monthly';
   };
-  const addKid = $('#addkid', s);
-  if (addKid) addKid.onclick = () => kidsSheet(ctx);
+  // a child is added right here, so the task being written is never lost
+  if ($('#addkid', s)) {
+    const name = $('#kidname', s);
+    const ask = (open) => { $('#kidrow', s).hidden = !open; $('#addkid', s).hidden = open; name.value = ''; if (open) name.focus(); };
+    const add = () => {
+      const typed = name.value.trim();
+      if (!typed) return name.focus();
+      const kid = addKid(ctx, typed);
+      if (!kid) return;
+      const id = 'kid:' + kid;
+      if (![...s.querySelectorAll('input[name=who]')].some((x) => x.value === id)) {
+        const box = document.createElement('div');
+        box.innerHTML = choice('who', [[id, kids().find((k) => k.id === id)?.name || L.cap(typed)]], '');
+        $('input[name=who]', s).closest('.chips').append(box.querySelector('label'));
+      }
+      [...s.querySelectorAll('input[name=who]')].find((x) => x.value === id).checked = true;
+      syncChips(s);
+      ask(false);
+    };
+    $('#addkid', s).onclick = () => ask(true);
+    $('#kidno', s).onclick = () => ask(false);
+    $('#kidyes', s).onclick = add;
+    name.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } if (e.key === 'Escape') { e.stopPropagation(); ask(false); } };
+  }
   s.querySelectorAll('[data-bill]').forEach((b) => {
     b.onclick = () => {
       $('input[name=title]', s).value = b.dataset.bill;
@@ -1076,7 +1129,8 @@ function settingsSheet() {
       <button class="btn wide" data-act="person" data-id=""><i class="em">＋</i>${t('addPerson')}</button>` : ''}
     ${isScreen() ? '' : `<p class="label">${t('facePhotos')}</p><div class="faces">${(isParent() ? ctx.people() : [S.me]).map((p) => `<label class="face"><input type="file" accept="image/*" data-face="${esc(p.id)}">${initial(ctx, p.id, 'big')}<span>${esc(L.shortName(p.name))}</span></label>`).join('')}</div><p class="muted small">${t('faceHint')}</p>`}
     ${isParent() ? `<p class="label">${t('colours')}</p><div id="colourpick"></div>` : ''}
-    <div class="stack gap">${isAdmin() ? `<button class="btn" data-act="house"><i class="em">⏰</i>${t('usualTimes')}</button>` : ''}
+    <div class="stack gap">${isParent() && !isPeek() ? `<button class="btn" data-act="peek"><i class="em">🖥️</i>${t('peek')}</button>` : ''}
+    ${isAdmin() ? `<button class="btn" data-act="house"><i class="em">⏰</i>${t('usualTimes')}</button>` : ''}
     ${S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>` : ''}${demo ? `<button class="btn" data-act="signOut">${t('switchPerson')}</button><button class="btn danger" data-act="resetSample">${t('resetSample')}</button>`
       : `<button class="btn" data-act="signOut">${t('signOut')}</button>`}</div>
     ${standalone ? '' : `<p class="muted small center">${t('install')}</p>`}`);
@@ -1257,6 +1311,7 @@ const handlers = {
   goShopping: () => {
     const last = Number(recall('homeos-told')) || 0;
     const say = (id) => {
+      if (isPeek()) return onlyLooking();
       if (Date.now() - last < 1800000 && !isScreen()) return; // once is enough for one trip
       remember('homeos-told', String(Date.now()));
       tell(S.members.filter((m) => m.id !== id), '🛒', 'n_shopping', { name: nameOf(id) });
@@ -1362,6 +1417,8 @@ const handlers = {
     act(actions.setLang(id));
     buildShell(); settingsSheet();
   },
+  peek: () => { outbox.flush(); try { sessionStorage.setItem('homeos-peek', '1'); } catch { return; } setTimeout(() => location.reload(), 500); },
+  peekEnd: () => { try { sessionStorage.removeItem('homeos-peek'); } catch { /* nothing kept */ } location.reload(); },
   demoAs: (id) => { remember('homeos-demo-user', id); signedIn(id); },
   forgot: async () => {
     const email = $('#signin input[name=email]').value.trim();
@@ -1372,7 +1429,7 @@ const handlers = {
   signOut: async () => {
     closeSheet();
     outbox.flush();
-    if (isScreen()) await forgetPhotos();
+    if (atWall()) await forgetPhotos();
     if (demo) { remember('homeos-demo-user', null); return showPicker(); }
     // a signed-out phone should stop getting this person's notifications
     await Promise.race([push.disable(), new Promise((done) => setTimeout(done, 3000))]).catch(() => {});
@@ -1405,7 +1462,7 @@ const ctx = {
   spend: () => spendSheet(),
   note: (text) => postNote(text),
   canTell: () => push.ready(),
-  demo, byWhom, isAdmin, isScreen, kids, house, tonight, shrink, thumb, tellSender, addEvents,
+  demo, byWhom, isAdmin, isScreen, isPeek, onlyLooking, kids, house, tonight, shrink, thumb, tellSender, addEvents,
   face: (id) => S.faces.find((x) => x.id === id)?.img || '',
   dayOf: L.dayOf,
   newId: (col) => store.newId(col),

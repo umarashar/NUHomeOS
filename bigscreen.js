@@ -40,12 +40,12 @@ export function setPage(app, next) {
   app.repaint();
 }
 
-export function buildBig(app, demo) {
+export function buildBig(app, demo, peek) {
   applyTurn(recall('homeos-turn') || '');
   page = 'home';
   $('#app').innerHTML = `<div class="wall">
     <nav class="side" id="side" aria-label="NUHomeOS"></nav>
-    <div class="wallmain">${demo ? `<div class="banner">${t('sample')}</div>` : ''}<main id="page"></main></div></div>`;
+    <div class="wallmain">${peek ? `<div class="banner peekbar"><span>${t('peekNote')}</span><button type="button" data-act="peekEnd">${t('peekEnd')}</button></div>` : demo ? `<div class="banner">${t('sample')}</div>` : ''}<main id="page"></main></div></div>`;
   resumeHelp(app);
 }
 
