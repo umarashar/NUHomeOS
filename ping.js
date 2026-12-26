@@ -70,6 +70,7 @@ export function pingPage(app, box) {
   box.querySelectorAll('[data-to]').forEach((b) => { b.onclick = () => { to = b.dataset.to; app.repaint(); }; });
   box.querySelectorAll('[data-say]').forEach((b) => {
     b.onclick = () => {
+      if (app.isPeek()) return app.onlyLooking();
       const [key, pic] = PINGS.find(([k]) => k === b.dataset.say);
       app.deliver([{ to: target.id, title: `${PING} ${self.name}`.slice(0, 80), body: pic + ' ' + tIn(target.lang, key) }]);
       app.toast(t('pingSent', { name: target.name }));
@@ -87,12 +88,14 @@ let help = null, helpTimer = 0;
 const saveHelp = () => remember('homeos-help', help ? JSON.stringify(help) : null);
 export const helpOn = () => !!help;
 export function resumeHelp(app) {
+  if (app.isPeek()) return;
   try { const kept = JSON.parse(recall('homeos-help')); if (kept && Date.now() - kept.at < FRESH) help = kept; else saveHelp(); } catch { help = null; }
   if (help) helpLoop(app);
 }
 const helpMessages = (app, people) => people.map((p) => ({ to: p.id, title: `${HELP} ${help.name}`.slice(0, 80), body: tIn(p.lang, 'n_help', { name: help.name }) }));
 export function startHelp(app) {
   if (help) return;
+  if (app.isPeek()) return app.onlyLooking(); // never a false alarm from a preview
   help = { name: whoAmI(app).name, at: Date.now(), got: {}, rings: 0 };
   saveHelp();
   app.deliver(helpMessages(app, grownUps(app)));

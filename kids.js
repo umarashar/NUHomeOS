@@ -135,6 +135,19 @@ export function openKids(app) {
   });
 }
 
+// One more child, from wherever a parent happens to be. Returns the new id, or '' when the list is full.
+export function addKid(app, typed) {
+  const cfg = config(app), name = cap(typed);
+  if (!name) return '';
+  const same = cfg.kids.find((k) => k.name.toLowerCase() === name.toLowerCase());
+  if (same) return same.id;
+  if (cfg.kids.length >= 6) { toast(t('listFull')); return ''; }
+  const kid = { id: uid(), name }, next = { ...cfg, kids: [...cfg.kids, kid] };
+  app.S.kidsCfg = next;
+  app.act(app.actions().setKids(next));
+  return kid.id;
+}
+
 // Parents: names, missions, rewards, and handing a reward over.
 export function kidsSheet(app, draft) {
   const cfg = draft || config(app);
@@ -168,7 +181,15 @@ export function kidsSheet(app, draft) {
     if (list === 'rewards') item.cost = Math.min(1000, Math.max(1, parseInt(form.elements.cost.value, 10) || 10));
     save({ ...cfg, [list]: [...cfg[list], item] });
   }));
-  s.querySelectorAll('[data-drop]').forEach((b) => { b.onclick = () => save({ ...cfg, [b.dataset.drop]: cfg[b.dataset.drop].filter((x) => x.id !== b.dataset.id) }); });
+  // taking one off can always be undone, and a child needs a second tap
+  s.querySelectorAll('[data-drop]').forEach((b) => {
+    b.onclick = () => {
+      const list = b.dataset.drop, gone = cfg[list].find((x) => x.id === b.dataset.id);
+      if (list === 'kids' && !armed(b)) return;
+      save({ ...cfg, [list]: cfg[list].filter((x) => x !== gone) });
+      toast(gone.name + ' ×', () => save(cfg));
+    };
+  });
   s.querySelectorAll('[data-give]').forEach((b) => {
     b.onclick = () => {
       if (!armed(b)) return;
