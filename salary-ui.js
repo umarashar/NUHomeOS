@@ -167,7 +167,7 @@ export function salaryView(app) {
     const known = (x) => have.some((e) => e.ref === x.ref);
     const names = [...new Set(found.map((x) => x.recipient).filter(Boolean))];
     const box = $('#picks', s);
-    box.innerHTML = `<p>${t('salPick')}</p>
+    box.innerHTML = `<p>${t('salPick')}</p>${found.some((x) => x.estimated) ? `<p class="card small">${t('salEstimate')}</p>` : ''}
       <div class="chips">${names.slice(0, 8).map((name, i) => `<button type="button" class="chip" data-all="${i}">${esc(t('salTickAll', { name }))}</button>`).join('')}</div>
       <p class="label">${t('salMonth')}</p>${choice('when', [['same', t('salSamePaid')], ['before', t('salBefore')]], 'same')}
       <form class="stack" novalidate>${found.map((x, i) => `<label class="pickrow"><input type="checkbox" data-pick="${i}" ${known(x) ? 'disabled' : ''}>

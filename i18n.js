@@ -638,6 +638,7 @@ const S = {
   salPaid: ['Salary for {month} paid: {amount}', 'Gaji {month} dibayar: {amount}', 'Gaji {month} sudah dibayar: {amount}'],
   salWaiting: ['{n} salary payments to confirm', '{n} bayaran gaji untuk disahkan', '{n} pembayaran gaji untuk dikonfirmasi'],
   salView: ['View', 'Lihat', 'Lihat'],
+  salEstimate: ['This statement shows rupiah only. The ringgit amounts are estimates, so correct them before adding.', 'Penyata ini tunjuk rupiah sahaja. Jumlah ringgit ialah anggaran, jadi betulkan sebelum tambah.', 'Laporan ini hanya menampilkan rupiah. Jumlah ringgit adalah perkiraan, jadi betulkan dulu sebelum menambah.'],
   salFor: ['Salary for {month}', 'Gaji {month}', 'Gaji {month}'],
   salNone: ['No salary recorded yet.', 'Belum ada gaji direkodkan.', 'Belum ada gaji tercatat.'],
   salYear: ['Paid in the Last 12 Months', 'Dibayar dalam 12 Bulan Lepas', 'Dibayar dalam 12 Bulan Terakhir'],

@@ -67,10 +67,38 @@ export function parseCSV(text) {
 
 const num = (v) => { const n = Number(String(v ?? '').replace(/,/g, '').trim()); return Number.isFinite(n) ? n : 0; };
 
-// Completed transfers from ringgit into rupiah, newest first. Null when this is not a Wise transaction history.
+// Wise's statement of a rupiah balance: money is added from ringgit, then sent on. It has no ringgit
+// column, so each transfer is converted at the rate of the top-up before it (Wise's charge for that is not shown).
+function readBalance(head, rows) {
+  const at = (name) => head.findIndex((h) => h.trim().toLowerCase() === name.toLowerCase());
+  const need = {
+    ref: at('TransferWise ID'), time: at('Date Time'), amount: at('Amount'), currency: at('Currency'), fromCur: at('Exchange From'),
+    toCur: at('Exchange To'), rate: at('Exchange Rate'), payee: at('Payee Name'), fees: at('Total fees'), kind: at('Transaction Details Type'),
+  };
+  if (Object.values(need).some((i) => i < 0)) return null;
+  const items = rows.map((r) => {
+    const v = (k) => String(r[need[k]] ?? '').trim();
+    const m = v('time').match(/^(\d{2})-(\d{2})-(\d{4}) ([\d:.]+)/);
+    return m && { v, date: `${m[3]}-${m[2]}-${m[1]}`, when: `${m[3]}-${m[2]}-${m[1]} ${m[4]}` };
+  }).filter(Boolean).sort((a, b) => (a.when < b.when ? -1 : a.when > b.when ? 1 : 0));
+  const out = [];
+  let rate = 0; // rupiah for one ringgit
+  for (const { v, date } of items) {
+    if (v('fromCur') === 'MYR' && v('toCur') === 'IDR' && num(v('rate')) > 0) { rate = num(v('rate')); continue; }
+    if (v('kind') !== 'TRANSFER' || v('currency') !== 'IDR' || v('toCur') || num(v('amount')) >= 0 || !v('payee') || !v('ref') || !rate) continue;
+    const fees = num(v('fees')), idr = Math.round(-num(v('amount')) - fees);
+    if (idr <= 0) continue;
+    out.push({ ref: v('ref'), date, sen: Math.round((idr / rate) * 100), feeSen: Math.round((fees / rate) * 100), idr, rate, recipient: v('payee'), estimated: true });
+  }
+  return out.reverse();
+}
+
+// Completed transfers from ringgit into rupiah, newest first. Takes a Wise transaction history
+// or a rupiah balance statement; null for any other file.
 export function readWise(text) {
   const [head, ...rows] = parseCSV(text);
   if (!head) return null;
+  if (head.some((h) => h.trim() === 'TransferWise ID')) return readBalance(head, rows);
   const at = (name) => head.findIndex((h) => h.trim().toLowerCase() === name.toLowerCase());
   const need = {
     ref: at('ID'), status: at('Status'), direction: at('Direction'), created: at('Created on'), finished: at('Finished on'),

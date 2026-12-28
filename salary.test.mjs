@@ -24,6 +24,16 @@ test('a Wise export: only completed ringgit to rupiah transfers, newest first', 
   assert.equal(P.readWise(''), null);
 });
 
+test('a Wise rupiah balance statement: transfers sent on, converted at the rate of the top-up', () => {
+  const head = '"TransferWise ID",Date,"Date Time",Amount,Currency,Description,"Exchange From","Exchange To","Exchange Rate","Payee Name","Total fees","Transaction Details Type"';
+  const found = P.readWise([head,
+    'TRANSFER-12,26-02-2026,"26-02-2026 19:01:11.338",-7606458.00,IDR,"Sent money",,,,"Sample Helper",6458.00,TRANSFER',
+    'TRANSFER-11,26-02-2026,"26-02-2026 19:00:11.408",7600000.00,IDR,"Topped up account",MYR,IDR,4000.00000,,0.00,MONEY_ADDED',
+    'TRANSFER-10,07-02-2026,"07-02-2026 14:03:38.130",-315420.00,IDR,"Sent money",IDR,MYR,0.00022,"Someone",1756.00,TRANSFER',
+  ].join('\n'));
+  assert.deepEqual(found, [{ ref: 'TRANSFER-12', date: '2026-02-26', sen: 190000, feeSen: 161, idr: 7600000, rate: 4000, recipient: 'Sample Helper', estimated: true }]);
+});
+
 test('rupiah typed by hand', () => {
   for (const v of ['4500000', '4,500,000', '4.500.000', 'Rp 4.500.000', 'IDR 4,500,000.00']) assert.equal(P.parseIDR(v), 4500000, v);
   for (const v of ['', 'abc', '12.5', '-4']) assert.equal(P.parseIDR(v), null, v);
