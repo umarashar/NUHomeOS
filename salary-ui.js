@@ -1,11 +1,12 @@
 // The salary screen: a bank-style list, records from admins, "Received" from the helper, and the PDF.
 import { t } from './i18n.js';
 import * as L from './logic.js';
-import { $, esc, say, facts, openSheet, closeSheet, openOverlay, closeOverlay, onSubmit, choice, toast, armed } from './ui.js';
+import { $, esc, say, facts, openSheet, closeSheet, onSubmit, choice, toast, armed } from './ui.js';
 import * as P from './salary.js';
 import { statementPDF } from './statement.js';
 
-export function openSalary(app) {
+// The Salary half of the Money tab. Returns what paints it into a box.
+export function salaryView(app) {
   let picked = '';
   const me = () => app.S.me;
   const admin = () => app.isAdmin();
@@ -18,12 +19,6 @@ export function openSalary(app) {
   const methodName = (m) => (m === 'wise' ? 'Wise' : t(m === 'cash' ? 'salCash' : 'salBank'));
   const sayMonth = (ym) => (lang) => new Intl.DateTimeFormat(lang === 'id' ? 'id-ID' : lang === 'ms' ? 'ms-MY' : 'en-MY', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(ym + '-01T00:00:00Z'));
   const tellHer = (to, month) => app.tell([app.S.members.find((m) => m.id === to)], '💼', 'n_salary', (lang) => ({ month: sayMonth(month)(lang) }));
-
-  function received(e) {
-    app.act(app.actions().confirmSalary(e));
-    app.tell(app.S.members.filter((m) => m.role === 'admin'), '💼', 'n_salary_received', (lang) => ({ name: me().name, month: sayMonth(e.month)(lang) }));
-    toast(t('saved'));
-  }
 
   function row(e, off) {
     const state = off ? t('cancelled') : e.receivedAt ? '✓ ' + t('received') : t('notReceived');
@@ -43,8 +38,7 @@ export function openSalary(app) {
       if (e.date.slice(0, 4) !== y) { body += `${y ? '</div>' : ''}<h3>${e.date.slice(0, 4)}</h3><div class="card">`; y = e.date.slice(0, 4); }
       body += row(e, off.has(e.id));
     }
-    box.innerHTML = `<div class="fullin">
-      <div class="fullhead"><h1>${t('salTitle')}</h1><button class="btn small" id="salclose">${t('close')}</button></div>
+    box.innerHTML = `<div class="stack">
       ${admin() && helpers().length > 1 ? `<div class="chips">${helpers().map((h) => `<button type="button" class="chip ${h.id === who() ? 'on' : ''}" data-helper="${esc(h.id)}">${esc(h.name)}</button>`).join('')}</div>` : ''}
       ${app.S.salaryDenied ? `<p class="card alert">${t('salLocked')}</p>` : ''}
       <div class="card balance"><p class="muted small">${t('salYear')}</p><h2>${L.fmtRM(year.sen)}</h2>
@@ -57,12 +51,11 @@ export function openSalary(app) {
         <button class="link" type="button" id="salcfg">${t('salDetails')}</button>` : ''}
       </div>
       ${body ? body + '</div>' : `<p class="card muted">${t('salNone')}</p>`}</div>`;
-    $('#salclose', box).onclick = () => closeOverlay();
     $('#salpdf', box).onclick = pdfSheet;
     if (admin()) { $('#saladd', box).onclick = addSheet; $('#salimport', box).onclick = importSheet; $('#salcfg', box).onclick = cfgSheet; }
     box.querySelectorAll('[data-helper]').forEach((b) => { b.onclick = () => { picked = b.dataset.helper; app.repaint(); }; });
     box.querySelectorAll('[data-entry]').forEach((b) => { b.onclick = () => entrySheet(b.dataset.entry); });
-    box.querySelectorAll('[data-received]').forEach((b) => { b.onclick = () => { if (b.disabled) return; b.disabled = true; received(all.find((e) => e.id === b.dataset.received)); }; });
+    box.querySelectorAll('[data-received]').forEach((b) => { b.onclick = () => { if (b.disabled) return; b.disabled = true; app.salaryGot(b.dataset.received); }; });
   }
 
   function entrySheet(id) {
@@ -92,7 +85,7 @@ export function openSalary(app) {
       app.getDoc('salaryReceipts', e.id).then((r) => show(r && String(r.img).startsWith('data:image/') ? `<img class="receipt" src="${esc(r.img)}" alt="${t('receipt')}">` : `<p class="muted">${t('receiptMissing')}</p>`))
         .catch(() => show(`<p class="muted">${t('receiptMissing')}</p>`));
     }
-    if ($('#got', s)) $('#got', s).onclick = () => { received(e); closeSheet(); };
+    if ($('#got', s)) $('#got', s).onclick = () => { app.salaryGot(e.id); closeSheet(); };
     if ($('#cancel', s)) $('#cancel', s).onclick = (ev) => { if (armed(ev.currentTarget)) { app.act(app.actions().cancelSalary(e)); closeSheet(); } };
   }
 
@@ -281,6 +274,5 @@ export function openSalary(app) {
     };
   }
 
-  closeSheet();
-  openOverlay('salary', paint);
+  return paint;
 }
