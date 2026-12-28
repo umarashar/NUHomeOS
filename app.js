@@ -4,6 +4,7 @@ import * as L from './logic.js';
 import { createActions, SHOP_CATS, SPEND_CATS } from './actions.js';
 
 import { $, esc, say, facts, remember, recall, openSheet, closeSheet, onSubmit, choice, toast, armed, confetti, closeOverlay, paintOverlay, syncChips } from './ui.js';
+import { openSalary } from './salary-ui.js';
 import { itemPic, taskPic, guessCat, SPEND_PIC, AISLES, aisleShade, byAisle } from './pictures.js';
 import { initial, shade } from './people.js';
 import { createPush } from './push.js';
@@ -34,7 +35,8 @@ const S = {
 };
 const EMPTY = () => ({ members: [], tasks: [], done: [], shopping: [], notes: [], box: null, entries: [], counts: [], meta: {},
   home: null, dinner: null, kidsCfg: null, pushCfg: null, colourCfg: null, houseCfg: null, tonightCfg: null, kidStats: [], stars: [], thanksIn: [], thanksOut: [],
-  recipes: [], meals: [], photos: [], faces: [], events: [], inbox: [], inboxLimit: 60 });
+  recipes: [], meals: [], photos: [], faces: [], events: [], inbox: [], inboxLimit: 60,
+  salaries: [], salaryCfg: [], salaryDenied: false });
 let store, actions, fb, auth;
 let unsubs = [], meUnsub = null, dataKey = '', queued = false, refreshed = false, restored = false, openInbox = location.hash === '#inbox';
 const inboxCol = () => 'inbox/' + S.user + '/items';
@@ -315,6 +317,8 @@ function startData() {
   listen('stars', { col: 'stars', where: ['date', S.today] });
   listen('thanksIn', { col: 'thanks', where: [['to', S.user], ['seen', false]] });
   listen('thanksOut', { col: 'thanks', where: [['by', S.user], ['date', S.today]] });
+  if (isAdmin() || S.me.role === 'helper') listenSalary(listen);
+  else Object.assign(S, { salaries: [], salaryCfg: [] });
   if (canMoney()) {
     listen('box', { col: 'cash', id: 'box' }, (box, meta) => {
       if (!box && !meta.fromCache && isAdmin()) act(actions.startBox());
@@ -326,6 +330,15 @@ function startData() {
     Object.assign(S, { box: null, entries: [], counts: [] });
     if (S.tab === 'money') S.tab = 'today';
   }
+}
+
+// Admins see the salary record; the helper sees only her own.
+function listenSalary(listen) {
+  const own = S.me.role === 'helper';
+  const denied = (err) => { console.error('salary', err); if (err.code === 'permission-denied') { S.salaryDenied = true; schedule(); } };
+  S.salaryDenied = false;
+  unsubs.push(store.watch(own ? { col: 'salaries', where: ['to', S.user] } : { col: 'salaries' }, (list, meta) => { S.salaries = list; S.meta.salaries = meta; schedule(); }, denied));
+  unsubs.push(store.watch(own ? { col: 'salaryCfg', id: S.user } : { col: 'salaryCfg' }, (data) => { S.salaryCfg = [].concat(data || []); schedule(); }, denied));
 }
 
 // Phones only fetch the photo list once someone opens the photo page.
@@ -651,7 +664,8 @@ function renderToday() {
   $('#tasks').innerHTML = (visible.length ? `<ul class="pills">${visible.map((r) => row(r)).join('')}</ul>` : `<p class="card muted">${t('noTasks')}</p>`) +
     (upcoming.length ? `<h3>${t('comingUp')}</h3><ul class="pills">${upcoming.slice(0, 10).map((r) => row(r, true)).join('')}</ul>` : '');
   $('#taskadd').innerHTML = isParent() ? `<button class="btn wide" data-act="addTask"><i class="em">＋</i>${t('addTask')}</button>` : '';
-  $('#funrow').innerHTML = `<div class="tiles two">
+  const pays = S.me.role === 'helper' || (isAdmin() && S.members.some((m) => m.role === 'helper'));
+  $('#funrow').innerHTML = `${pays ? `<button class="btn wide salarybtn" data-act="salary"><i class="em">💼</i>${t('salTitle')}</button>` : ''}<div class="tiles two">
     <button class="tile" data-act="kids"><span class="pic">⭐</span><span>${t('stars')}</span></button>
     ${isAdmin() ? `<button class="tile" data-act="tonight"><span class="pic">🌙</span><span>${t('tonight')}</span></button>` : ''}
     <button class="tile" data-act="photos"><span class="pic">🖼️</span><span>${t('photoFrame')}</span></button>
@@ -1407,6 +1421,7 @@ const handlers = {
     toast(t('saved'));
   },
   log: () => logSheet(),
+  salary: () => openSalary(ctx),
   repayAsk: (id) => repaySheet(byId(S.entries, id)),
   entry: (id) => entrySheet(byId(S.entries, id)),
   export: () => exportSheet(),
@@ -1462,7 +1477,7 @@ const ctx = {
   spend: () => spendSheet(),
   note: (text) => postNote(text),
   canTell: () => push.ready(),
-  demo, byWhom, isAdmin, isScreen, isPeek, onlyLooking, kids, house, tonight, shrink, thumb, tellSender, addEvents,
+  tell, demo, byWhom, isAdmin, isScreen, isPeek, onlyLooking, kids, house, tonight, shrink, thumb, tellSender, addEvents,
   face: (id) => S.faces.find((x) => x.id === id)?.img || '',
   dayOf: L.dayOf,
   newId: (col) => store.newId(col),

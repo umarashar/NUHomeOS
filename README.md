@@ -178,6 +178,14 @@ In the app: your initial → tap a person → **New password**. Changing another
 
 The Worker must be running the latest `notifications-worker.js`. **Or email them a reset link** works without any of this, if they can read that email.
 
+## Salary record
+
+A **Salary** button on Today, for admins and the helper only. Admins record each payment or import the Wise transaction history (CSV), and the helper confirms what she received and makes a PDF statement in Bahasa Indonesia and English for any period.
+
+- Publish the new `firestore.rules` first, or the screen stays locked.
+- Fill in **Salary → Statement Details** once. These details are kept in your database, never in these files.
+- Records cannot be edited or deleted. Cancel a wrong one and add it again.
+
 ## Updating from an earlier version
 
 1. Firebase → Firestore Database → **Rules**: replace with the new `firestore.rules` and **Publish**. Do this first.

@@ -1,0 +1,99 @@
+// The helper's salary record: reading a Wise export, and choosing what goes on a statement.
+// Pure functions only. No names or amounts are written here: they live in the private database.
+import { todayStr, addDays } from './logic.js';
+
+// ---------- numbers ----------
+export const fmtIDR = (n) => 'Rp ' + Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+// "4,500,000" or "4.500.000" or "Rp 4500000": whole rupiah
+export function parseIDR(text) {
+  const s = String(text).trim().replace(/^(rp|idr)\s*/i, '').replace(/[.,]00$/, '').replace(/[.,\s](?=\d{3}(\D|$))/g, '');
+  return /^\d{1,10}$/.test(s) ? Number(s) : null;
+}
+
+// ---------- entries ----------
+export const salaryMoney = ({ basicSen = 0, extraSen = 0, deductSen = 0 }) => basicSen + extraSen - deductSen;
+export const cancelledIds = (list) => new Set(list.filter((e) => e.kind === 'reversal').map((e) => e.ref));
+// payments that still stand, newest first
+export function validSalaries(list) {
+  const off = cancelledIds(list);
+  return list.filter((e) => e.kind === 'salary' && !off.has(e.id)).sort(newest);
+}
+export const newest = (a, b) => (a.date === b.date ? (b.at || 0) - (a.at || 0) : a.date < b.date ? 1 : -1);
+export const totals = (list) => list.reduce((a, e) => ({ sen: a.sen + e.sen, idr: a.idr + (e.idr || 0) }), { sen: 0, idr: 0 });
+
+// N months back from today, as a first date to include
+export function monthsBack(today, n) {
+  const [y, m, d] = today.split('-').map(Number);
+  const first = new Date(Date.UTC(y, m - 1 - n, 1));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  return addDays(first.toISOString().slice(0, 8) + String(Math.min(d, last)).padStart(2, '0'), 1);
+}
+export const inPeriod = (list, from, to) => list.filter((e) => e.date >= from && e.date <= to);
+export const monthBefore = (day) => addDays(day.slice(0, 8) + '01', -1).slice(0, 7);
+
+// An id that is free: a transfer can only be recorded once, unless that record was cancelled.
+export function freeId(list, base) {
+  const off = cancelledIds(list), taken = new Set(list.map((e) => e.id));
+  for (let n = 1; n < 20; n++) {
+    const id = n === 1 ? base : base + '_' + n;
+    if (!taken.has(id)) return id;
+    if (!off.has(id)) return null;
+  }
+  return null;
+}
+export const wiseBase = (ref) => 'wise_' + String(ref).replace(/[^A-Za-z0-9-]/g, '').slice(0, 60);
+
+// ---------- Wise export ----------
+export function parseCSV(text) {
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  const s = String(text).replace(/^\ufeff/, '');
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (s[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && s[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x.trim() !== ''));
+}
+
+const num = (v) => { const n = Number(String(v ?? '').replace(/,/g, '').trim()); return Number.isFinite(n) ? n : 0; };
+
+// Completed transfers from ringgit into rupiah, newest first. Null when this is not a Wise transaction history.
+export function readWise(text) {
+  const [head, ...rows] = parseCSV(text);
+  if (!head) return null;
+  const at = (name) => head.findIndex((h) => h.trim().toLowerCase() === name.toLowerCase());
+  const need = {
+    ref: at('ID'), status: at('Status'), direction: at('Direction'), created: at('Created on'), finished: at('Finished on'),
+    fee: at('Source fee amount'), feeCur: at('Source fee currency'), source: at('Source amount (after fees)'), sourceCur: at('Source currency'),
+    to: at('Target name'), target: at('Target amount (after fees)'), targetCur: at('Target currency'), rate: at('Exchange rate'),
+  };
+  if (['ref', 'status', 'source', 'sourceCur', 'target', 'targetCur'].some((k) => need[k] < 0) || (need.finished < 0 && need.created < 0)) return null;
+  const out = [];
+  for (const r of rows) {
+    const v = (k) => (need[k] < 0 ? '' : String(r[need[k]] ?? '').trim());
+    const date = (v('finished') || v('created')).slice(0, 10);
+    if (v('status').toUpperCase() !== 'COMPLETED' || v('direction').toUpperCase() === 'IN') continue;
+    if (v('sourceCur').toUpperCase() !== 'MYR' || v('targetCur').toUpperCase() !== 'IDR') continue;
+    const sen = Math.round(num(v('source')) * 100), idr = Math.round(num(v('target')));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || sen <= 0 || idr <= 0 || !v('ref')) continue;
+    const feeSen = !v('feeCur') || v('feeCur').toUpperCase() === 'MYR' ? Math.round(num(v('fee')) * 100) : 0;
+    out.push({ ref: v('ref'), date, sen, feeSen, idr, rate: num(v('rate')) || idr / (sen / 100), recipient: v('to') });
+  }
+  return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+
+// ---------- the statement ----------
+export const statementNo = (now = new Date(), rand = Math.random()) =>
+  'SAL-' + todayStr(now).replace(/-/g, '') + '-' + Math.floor(rand * 36 ** 4).toString(36).toUpperCase().padStart(4, '0');
+export const last4 = (v) => String(v ?? '').replace(/\D/g, '').slice(-4);
+export const statementReady = (cfg) => !!(cfg && cfg.holder && cfg.employer && cfg.payer);
