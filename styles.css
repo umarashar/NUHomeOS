@@ -127,6 +127,7 @@ div.main { cursor: default; }
 input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea { width: 100%; min-height: 48px; padding: 10px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--field); -webkit-appearance: none; appearance: none; }
 input[type=date] { text-align: left; }
 input.amount { font-size: 2rem; font-weight: 600; text-align: center; }
+input.amount:focus::placeholder { color: transparent; } /* a centred box puts the cursor through the middle of its "0.00" */
 label { display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; font-weight: 600; }
 label input, label textarea { font-weight: 400; font-size: 1.05rem; }
 .label { font-size: 0.9rem; font-weight: 600; }
