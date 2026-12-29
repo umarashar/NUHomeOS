@@ -118,6 +118,7 @@ export function salaryView(app) {
       <dl id="summary"></dl>
       ${money('deduct', t('salLoan'), last?.deductSen)}
       <dl id="topay" aria-live="polite"></dl>
+      <label>${t('salIDR')}<input name="idr" inputmode="numeric" autocomplete="off"></label>
       <details class="salmore" ${last ? '' : 'open'}><summary>${t('salChange')}</summary><div class="stack">
         ${money('basic', t('salBasic'), last?.basicSen)}
         ${money('extra', t('salExtra'), last?.extraSen)}
@@ -140,25 +141,18 @@ export function salaryView(app) {
     onSubmit(s, () => {
       const a = amounts();
       if (Object.values(a).includes(null) || !a.basicSen || P.salaryMoney(a) <= 0) { $('.error', s).textContent = t('badAmount'); return; }
+      const idr = f.idr.value.trim() ? P.parseIDR(f.idr.value) : 0;
+      if (idr === null) { $('.error', s).textContent = t('salBadIDR'); return; }
       const id = P.freeId(list(), 's_' + month + '_' + to);
       if (!id) { $('.error', s).textContent = t('salAdded'); return; }
       if (saving) return;
       saving = true;
-      const e = { id, to, month, date: f.date.value || today, ...a, method: last?.method || 'wise', note: f.note.value.trim() };
+      const e = { id, to, month, date: f.date.value || today, ...a, method: last?.method || 'wise', note: f.note.value.trim(), idr, rate: idr ? idr / (P.salaryMoney(a) / 100) : 0 };
       app.act(app.actions().addSalary(e));
       tellHer(to, month);
-      sentSheet({ ...e, sen: P.salaryMoney(a) }, name);
+      closeSheet();
+      toast(t('salSent', { name }));
     });
-  }
-
-  function sentSheet(e, name) {
-    const ready = P.statementReady(cfg());
-    const s = openSheet(t('salFor', { month: monthName(e.month) }), `<div class="stack"><p>✓ ${esc(t('salSent', { name }))}</p>
-      ${ready ? `<button class="btn primary" type="button" id="sendpdf"><i class="em">📄</i>${t('salSharePDF')}</button>` : `<button class="btn primary" type="button" id="setup">${t('salDetails')}</button><p class="muted small">${t('salNeed')}</p>`}
-      <button class="btn" type="button" id="done">${t('salDone')}</button></div>`);
-    if (ready) $('#sendpdf', s).onclick = () => view(slip(e));
-    else $('#setup', s).onclick = cfgSheet;
-    $('#done', s).onclick = closeSheet;
   }
 
   function addSheet() {
