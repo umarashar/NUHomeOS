@@ -26,7 +26,7 @@ export function salaryView(app) {
   function row(e, off) {
     const state = off ? t('cancelled') : '';
     return `<button type="button" class="row salrow ${off ? 'off' : ''}" data-entry="${esc(e.id)}">
-      <span class="main"><span class="title">${say(t('salFor', { month: monthName(e.month) }))}</span><span class="sub">${facts([app.fmtDate(e.date, { day: 'numeric', month: 'short' }), methodName(e.method), e.note, state])}</span></span>
+      <span class="main"><span class="title">${say(t('salFor', { month: monthName(e.month) }))}</span><span class="sub">${facts([app.fmtDate(e.date, { day: 'numeric', month: 'short' }), methodName(e.method), P.paidTo(e, cfg()?.holder), state])}</span></span>
       <span class="amt">${L.fmtRM(e.sen)}${e.idr ? `<small>${P.fmtIDR(e.idr)}</small>` : ''}</span></button>`;
   }
 
