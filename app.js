@@ -5,7 +5,6 @@ import { createActions, SHOP_CATS, SPEND_CATS } from './actions.js';
 
 import { $, esc, say, facts, remember, recall, openSheet, closeSheet, onSubmit, choice, toast, armed, confetti, closeOverlay, paintOverlay, syncChips } from './ui.js';
 import { salaryView } from './salary-ui.js';
-import { validSalaries, newest } from './salary.js';
 import { itemPic, taskPic, guessCat, SPEND_PIC, AISLES, aisleShade, byAisle } from './pictures.js';
 import { initial, shade } from './people.js';
 import { createPush } from './push.js';
@@ -614,24 +613,9 @@ function countAlert() {
 }
 const topupAlerts = () => openTopups().map((e) => alertCard(t('gave', { name: nameOf(e.by), amount: L.fmtRM(e.sen) }), 'confirmTopup', e.id, t('received'))).join('');
 
-function salaryAlert() {
-  const waiting = validSalaries(S.salaries.filter((e) => e.to === S.user)).filter((e) => !e.receivedAt).sort(newest);
-  if (!waiting.length) return '';
-  if (waiting.length > 1) return alertCard(t('salWaiting', { n: waiting.length }), 'salaryOpen', '', t('salView'));
-  const e = waiting[0];
-  return alertCard(t('salPaid', { month: fmtDate(e.month + '-01', { month: 'long', year: 'numeric' }), amount: L.fmtRM(e.sen) }), 'salaryGot', e.id, t('received'));
-}
-function salaryGot(id) {
-  const e = S.salaries.find((x) => x.id === id);
-  if (!e || e.receivedAt) return;
-  act(actions.confirmSalary(e));
-  tell(S.members.filter((m) => m.role === 'admin'), '💼', 'n_salary_received', (lang) => ({ name: S.me.name, month: new Intl.DateTimeFormat(localeOf(lang), { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(e.month + '-01T00:00:00Z')) }));
-  toast(t('saved'));
-}
-
 function renderToday() {
   let alerts = thanksCards();
-  if (S.me.role === 'helper') alerts += salaryAlert() + (canMoney() ? topupAlerts() : '');
+  if (S.me.role === 'helper') alerts += canMoney() ? topupAlerts() : '';
   if (isAdmin()) {
     const owed = L.owedEntries(S.entries, S.members);
     for (const who of new Set(owed.map((e) => e.by))) {
@@ -1450,8 +1434,6 @@ const handlers = {
     toast(t('saved'));
   },
   log: () => logSheet(),
-  salaryGot: (id) => salaryGot(id),
-  salaryOpen: () => { S.tab = 'money'; S.moneyView = 'salary'; schedule(); },
   pettyOpen: () => { S.tab = 'money'; S.moneyView = 'petty'; schedule(); },
   moneyView: (id) => { S.moneyView = id; schedule(); },
   repayAsk: (id) => repaySheet(byId(S.entries, id)),
@@ -1509,7 +1491,7 @@ const ctx = {
   spend: () => spendSheet(),
   note: (text) => postNote(text),
   canTell: () => push.ready(),
-  tell, salaryGot, demo, byWhom, isAdmin, isScreen, isPeek, onlyLooking, kids, house, tonight, shrink, thumb, tellSender, addEvents,
+  tell, demo, byWhom, isAdmin, isScreen, isPeek, onlyLooking, kids, house, tonight, shrink, thumb, tellSender, addEvents,
   face: (id) => S.faces.find((x) => x.id === id)?.img || '',
   dayOf: L.dayOf,
   newId: (col) => store.newId(col),
