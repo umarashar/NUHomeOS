@@ -20,7 +20,7 @@ export function salaryView(app) {
   const sayMonth = (ym) => (lang) => new Intl.DateTimeFormat(lang === 'id' ? 'id-ID' : lang === 'ms' ? 'ms-MY' : 'en-MY', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(ym + '-01T00:00:00Z'));
   const tellHer = (to, month) => app.tell([app.S.members.find((m) => m.id === to)], '💼', 'n_salary', (lang) => ({ month: sayMonth(month)(lang) }));
 
-  const payeeField = (attrs) => `<label>${t('salTo')}<input ${attrs} maxlength="100" autocomplete="off" autocapitalize="words" list="payees" placeholder="${esc(cfg()?.holder || '')}"></label>`;
+  const payeeField = (attrs) => `<label>${t('salPayee')}<input ${attrs} maxlength="100" autocomplete="off" autocapitalize="words" list="payees" placeholder="${esc(cfg()?.holder || '')}"></label>`;
   const payeeList = () => `<datalist id="payees">${[...new Set([cfg()?.holder, ...list().map((e) => e.note)].filter(Boolean))].map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>`;
 
   function row(e, off) {
@@ -79,7 +79,7 @@ export function salaryView(app) {
       admin() && e.feeSen ? [t('salFee'), L.fmtRM(e.feeSen)] : null,
       [t('salMethod'), methodName(e.method)],
       e.ref ? [t('salRef'), e.ref] : null,
-      P.paidTo(e, cfg()?.holder) ? [t('salTo'), P.paidTo(e, cfg()?.holder)] : null,
+      P.paidTo(e, cfg()?.holder) ? [t('salPayee'), P.paidTo(e, cfg()?.holder)] : null,
       off ? [t('status'), t('cancelled')] : null,
     ].filter(Boolean);
     const s = openSheet(t('salFor', { month: monthName(e.month) }), `<dl>${lines.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>

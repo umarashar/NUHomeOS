@@ -649,7 +649,7 @@ const S = {
   salPastHelp: ['Check each date and amount. Untick a month that was not paid. Months already recorded are left out.', 'Semak setiap tarikh dan jumlah. Buang tanda bulan yang tidak dibayar. Bulan yang sudah direkodkan tidak disenaraikan.', 'Periksa tiap tanggal dan jumlah. Hapus centang bulan yang tidak dibayar. Bulan yang sudah tercatat tidak ditampilkan.'],
   salNoMonths: ['No unrecorded months in this range.', 'Tiada bulan belum direkodkan dalam julat ini.', 'Tidak ada bulan yang belum tercatat di rentang ini.'],
   status: ['Status', 'Status', 'Status'],
-  salTo: ['Paid To', 'Dibayar kepada', 'Dibayar ke'],
+  salPayee: ['Paid To', 'Dibayar kepada', 'Dibayar ke'],
   salFor: ['Salary for {month}', 'Gaji {month}', 'Gaji {month}'],
   salNone: ['No salary recorded yet.', 'Belum ada gaji direkodkan.', 'Belum ada gaji tercatat.'],
   salYear: ['Paid in the Last 12 Months', 'Dibayar dalam 12 Bulan Lepas', 'Dibayar dalam 12 Bulan Terakhir'],
