@@ -419,9 +419,7 @@ service cloud.firestore {
         && money(d.sen) && d.sen > 0 && money(d.basicSen) && money(d.extraSen) && money(d.deductSen) && money(d.feeSen)
         && d.idr is int && d.idr >= 0 && d.rate is number && d.rate >= 0
         && d.method in ['wise', 'bank', 'cash'] && text(d.ref, 100) && text(d.note, 200) && d.source in ['app', 'wise']
-        && d.by == me() && d.at == request.time && d.hasReceipt is bool
-        // waiting for her, or marked by the admin who records an old payment
-        && ((d.receivedAt == null && d.receivedBy == null) || (d.kind == 'salary' && d.receivedAt == request.time && d.receivedBy == me()))
+        && d.by == me() && d.at == request.time && d.receivedAt == null && d.receivedBy == null && d.hasReceipt is bool
         && (d.kind == 'salary'
           ? d.sen == d.basicSen + d.extraSen - d.deductSen
           : id == 'rev_' + d.ref && cancels(d));
@@ -433,8 +431,8 @@ service cloud.firestore {
     match /salaries/{id} {
       allow read: if isAdmin() || isThatHelper(resource.data.to);
       allow create: if isAdmin() && goodSalary(id, request.resource.data);
-      // the only change ever: it arrived, said once by her or by an admin for her
-      allow update: if (isAdmin() || isThatHelper(resource.data.to)) && resource.data.kind == 'salary' && resource.data.receivedAt == null
+      // the only change ever: she says it arrived
+      allow update: if isThatHelper(resource.data.to) && resource.data.kind == 'salary' && resource.data.receivedAt == null
         && changed().hasOnly(['receivedAt', 'receivedBy'])
         && request.resource.data.receivedAt == request.time && request.resource.data.receivedBy == me();
     }

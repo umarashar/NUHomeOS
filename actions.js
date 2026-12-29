@@ -155,7 +155,7 @@ export function createActions(store, ctx) {
         kind: 'salary', to: s.to, date: s.date, month: s.month,
         sen: s.basicSen + (s.extraSen || 0) - (s.deductSen || 0), basicSen: s.basicSen, extraSen: s.extraSen || 0, deductSen: s.deductSen || 0,
         feeSen: s.feeSen || 0, idr: s.idr || 0, rate: s.rate || 0, method: s.method, ref: s.ref || '', note: s.note || '', source: s.source || 'app',
-        by: me(), at: store.now(), receivedAt: s.received ? store.now() : null, receivedBy: s.received ? me() : null, hasReceipt: !!s.img,
+        by: me(), at: store.now(), receivedAt: null, receivedBy: null, hasReceipt: !!s.img,
       };
       return logged(['salary_add', s.month, e.sen], set('salaries', s.id, e), ...(s.img ? [set('salaryReceipts', s.id, { img: s.img, by: me(), to: s.to })] : []));
     },
