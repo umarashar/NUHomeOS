@@ -85,6 +85,7 @@ export function salaryView(app) {
     const s = openSheet(t('salFor', { month: monthName(e.month) }), `<dl>${lines.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       ${e.hasReceipt ? `<div id="salphoto"><p class="muted">${t('receiptLoading')}</p></div>` : ''}
       <div class="stack">${!off && P.statementReady(cfg()) ? `<button class="btn" type="button" id="slip"><i class="em">📄</i>${t('salSlip')}</button>` : ''}
+      ${admin() && !off ? `<form class="stack" id="payee" novalidate>${payeeField(`name="note" value="${esc(e.note || '')}"`)}${payeeList()}<button class="btn">${t('salEditTo')}</button></form>` : ''}
       ${admin() && !off ? `<button class="btn danger" type="button" id="cancel">${t('cancelEntry')}</button>` : ''}</div>`);
     if (e.hasReceipt) {
       const show = (html) => { const b = $('#salphoto', s); if (b) b.innerHTML = html; };
@@ -92,6 +93,12 @@ export function salaryView(app) {
         .catch(() => show(`<p class="muted">${t('receiptMissing')}</p>`));
     }
     if ($('#slip', s)) $('#slip', s).onclick = () => share(slip(e));
+    if ($('#payee', s)) $('#payee', s).onsubmit = (ev) => {
+      ev.preventDefault();
+      app.act(app.actions().setSalaryPayee(e, ev.target.note.value.trim()));
+      closeSheet();
+      toast(t('saved'));
+    };
     if ($('#cancel', s)) $('#cancel', s).onclick = (ev) => { if (armed(ev.currentTarget)) { app.act(app.actions().cancelSalary(e)); closeSheet(); } };
   }
 
