@@ -434,7 +434,6 @@ test('salary: admins record it, only the helper herself can see it and confirm i
   }
   const [e] = await d.store.all('salaries');
   assert.equal(e.sen, 154000);
-  await assertFails(d.a.confirmSalary(e)); // only she can say it arrived
   await assertSucceeds(h.a.confirmSalary(e));
   await assertFails(h.a.confirmSalary(e));
   await assertFails(firestore.updateDoc(firestore.doc(d.db, 'salaries/' + e.id), { sen: 1 }));
@@ -442,6 +441,19 @@ test('salary: admins record it, only the helper herself can see it and confirm i
   await assertFails(h.a.cancelSalary(e));
   await assertSucceeds(d.a.cancelSalary(e));
   await assertFails(d.a.cancelSalary(e));
+});
+
+test('salary: an admin can mark old payments received, the helper cannot record them', async () => {
+  const d = as(DAD), h = as(HELPER), k = as(KID);
+  const pay = { id: 's_2026-06', to: HELPER, date: TODAY, month: '2026-06', basicSen: 100000, method: 'wise', received: true };
+  await assertFails(h.a.addSalary(pay));
+  await assertSucceeds(d.a.addSalary(pay));
+  await assertSucceeds(d.a.addSalary({ ...pay, id: 's_2026-07', month: '2026-07', received: false }));
+  const list = await d.store.all('salaries');
+  const waiting = list.find((e) => e.id === 's_2026-07');
+  await assertFails(k.a.confirmSalary(waiting));
+  await assertSucceeds(d.a.confirmSalary(waiting));
+  await assertFails(h.a.confirmSalary(waiting)); // said once only
 });
 
 test('statement details: admins write, only admins and that helper read', async () => {
