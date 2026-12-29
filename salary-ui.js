@@ -53,12 +53,12 @@ export function salaryView(app) {
       <button class="btn ${admin() ? '' : 'primary '}wide" id="salpdf"><i class="em">📄</i>${t('salStatement')}</button>
       ${admin() ? `<details class="salmore"><summary>${t('salMore')}</summary><div class="stack">
         <button class="btn wide" id="saladd"><i class="em">＋</i>${t('salAdd')}</button>
-        <button class="btn wide" id="salimport"><i class="em">⬇️</i>${t('salImport')}</button>
+        <button class="btn wide" id="salpast"><i class="em">🗓️</i>${t('salPast')}</button>
         <button class="link" type="button" id="salcfg">${t('salDetails')}</button></div></details>` : ''}
       ${body ? body + '</div>' : `<p class="card muted">${t('salNone')}</p>`}</div>`;
     $('#salpdf', box).onclick = pdfSheet;
     if ($('#salquick', box)) $('#salquick', box).onclick = () => quickSheet(due);
-    if (admin()) { $('#saladd', box).onclick = addSheet; $('#salimport', box).onclick = importSheet; $('#salcfg', box).onclick = cfgSheet; }
+    if (admin()) { $('#saladd', box).onclick = addSheet; $('#salpast', box).onclick = pastSheet; $('#salcfg', box).onclick = cfgSheet; }
     box.querySelectorAll('[data-helper]').forEach((b) => { b.onclick = () => { picked = b.dataset.helper; app.repaint(); }; });
     box.querySelectorAll('[data-entry]').forEach((b) => { b.onclick = () => entrySheet(b.dataset.entry); });
     box.querySelectorAll('[data-received]').forEach((b) => { b.onclick = () => { if (b.disabled) return; b.disabled = true; app.salaryGot(b.dataset.received); }; });
@@ -209,74 +209,65 @@ export function salaryView(app) {
     });
   }
 
-  function importSheet() {
-    const to = who();
-    const s = openSheet(t('salImport'), `<div class="stack">
-      <p class="muted small">${t('salFileHelp')}</p>
-      <label class="btn filebtn"><input type="file" accept=".csv,text/csv" id="csv"><span>${t('salFile')}</span></label>
-      <p class="error" role="alert"></p><div id="picks" class="stack"></div></div>`);
-    $('#csv', s).addEventListener('change', async (ev) => {
-      const file = ev.target.files[0];
-      if (!file) return;
-      let found = null;
-      try { found = file.size < 3000000 ? P.readWise(await file.text()) : null; } catch (err) { console.error(err); }
-      $('.error', s).textContent = !found ? t('salFileBad') : found.length ? '' : t('salFileNone');
-      $('#picks', s).innerHTML = '';
-      if (found?.length) picks(s, to, found);
-    });
-  }
-
-  function picks(s, to, found) {
-    const have = P.validSalaries(app.S.salaries.filter((e) => e.to === to));
-    const known = (x) => have.some((e) => e.ref === x.ref || P.sameByHand(e, x));
-    const names = [...new Set(found.map((x) => x.recipient).filter(Boolean))];
-    const box = $('#picks', s);
-    box.innerHTML = `<p>${t('salPick')}</p>${found.some((x) => x.estimated) ? `<p class="card small">${t('salEstimate')}</p>` : ''}
-      <div class="chips">${names.slice(0, 8).map((name, i) => `<button type="button" class="chip" data-all="${i}">${esc(t('salTickAll', { name }))}</button>`).join('')}</div>
-      <p class="label">${t('salMonth')}</p>${choice('when', [['same', t('salSamePaid')], ['before', t('salBefore')]], 'same')}
-      <form class="stack" novalidate><p class="label">${t('salUsual')}</p>
-      ${[['basic', 'salBasic', 'basicSen'], ['extra', 'salExtra', 'extraSen'], ['deduct', 'salDeduct', 'deductSen']].map(([name, label, key]) => `<label>${t(label)}<input name="${name}" inputmode="decimal" placeholder="0.00" autocomplete="off" value="${have[0]?.[key] ? (have[0][key] / 100).toFixed(2) : ''}"></label>`).join('')}
-      ${found.map((x, i) => `<label class="pickrow"><input type="checkbox" data-pick="${i}" ${known(x) ? 'disabled' : ''}>
-        <span class="main"><span class="title">${esc(longDate(x.date))}</span><span class="sub">${facts([x.recipient, P.fmtIDR(x.idr), known(x) ? t('salAdded') : ''])}</span></span>
-        <input class="rm" data-rm="${i}" inputmode="decimal" aria-label="RM" value="${(x.sen / 100).toFixed(2)}" ${known(x) ? 'disabled' : ''}></label>`).join('')}
-      <p class="error" role="alert" id="pickerr"></p>
-      <button class="btn primary" id="addn" disabled></button></form>`;
-    const ticked = () => [...box.querySelectorAll('[data-pick]:checked')].map((c) => Number(c.dataset.pick));
-    const count = () => { const n = ticked().length; $('#addn', box).textContent = t('salAddN', { n }); $('#addn', box).disabled = !n; };
-    const form = $('form', box);
+  // months paid before the app had a salary record, filled in together
+  function pastSheet() {
+    const to = who(), today = app.S.today, have = P.validSalaries(list()), last = have[0];
+    const val = (sen) => (sen ? (sen / 100).toFixed(2) : '');
+    const money = (n, label, sen) => `<label>${label}<input name="${n}" inputmode="decimal" placeholder="0.00" autocomplete="off" value="${val(sen)}"></label>`;
+    const month = (n, label, value) => `<label>${label}<input name="${n}" type="month" value="${value}" max="${today.slice(0, 7)}"></label>`;
+    const s = openSheet(t('salPast'), `<form class="stack" novalidate>
+      ${month('first', t('salFirst'), today.slice(0, 4) + '-01')}
+      ${month('until', t('salUntil'), P.monthBefore(today))}
+      ${money('basic', t('salBasic'), last?.basicSen)}
+      ${money('extra', t('salExtra'), last?.extraSen)}
+      ${money('deduct', t('salLoan'), last?.deductSen)}
+      ${month('loan', t('salLoanFrom'), '')}
+      <p class="muted small">${t('salPastHelp')}</p>
+      <div id="months" class="stack"></div>
+      <p class="error" role="alert"></p>
+      <button class="btn primary" id="addpast"></button></form>`);
+    const f = $('form', s), box = $('#months', s);
     const read = (input) => (input.value.trim() ? L.parseRM(input.value) : 0);
-    const usual = () => [read(form.basic), read(form.extra), read(form.deduct)];
-    // filling in the usual pay puts the usual amount on every row, ready to be changed where it differed
-    const fill = () => {
-      const [b, e, d] = usual();
-      if (!b || e === null || d === null || b + e - d <= 0) return;
-      box.querySelectorAll('[data-rm]:not(:disabled)').forEach((i) => { i.value = ((b + e - d) / 100).toFixed(2); });
+    const usual = () => [read(f.basic), read(f.extra), read(f.deduct)];
+    const count = () => {
+      const n = box.querySelectorAll('[data-pick]:checked').length;
+      $('#addpast', s).textContent = t('salAddN', { n });
+      $('#addpast', s).disabled = !n;
     };
-    [form.basic, form.extra, form.deduct].forEach((i) => i.addEventListener('input', fill));
-    fill();
+    const draw = () => {
+      const [b, x, d] = usual();
+      const recorded = new Set(have.map((e) => e.month));
+      const months = b && x !== null && d !== null ? P.monthRange(f.first.value, f.until.value).filter((m) => !recorded.has(m)) : [];
+      box.innerHTML = months.map((m) => {
+        const paid = b + x - (!f.loan.value || m >= f.loan.value ? d : 0);
+        const end = P.monthEnd(m);
+        return `<div class="card stack" data-month="${m}"><label class="pickrow"><input type="checkbox" data-pick checked><span class="main"><span class="title">${esc(monthName(m))}</span></span></label>
+          <label>${t('salPaidOn')}<input type="date" data-date value="${end > today ? today : end}" max="${today}"></label>
+          <label>RM<input data-rm inputmode="decimal" autocomplete="off" value="${val(paid)}"></label>
+          <label>${t('salIDR')}<input data-idr inputmode="numeric" autocomplete="off"></label></div>`;
+      }).join('') || `<p class="muted">${t('salNoMonths')}</p>`;
+      count();
+    };
+    [f.first, f.until, f.basic, f.extra, f.deduct, f.loan].forEach((i) => i.addEventListener('input', draw));
     box.addEventListener('change', count);
-    box.querySelectorAll('[data-all]').forEach((b) => {
-      b.onclick = () => {
-        box.querySelectorAll('[data-pick]:not(:disabled)').forEach((c) => { if (found[c.dataset.pick].recipient === names[b.dataset.all]) c.checked = true; });
-        count();
-      };
-    });
-    count();
+    draw();
     let saving = false;
-    onSubmit(box, () => {
-      const rows = ticked().map((i) => ({ ...found[i], paid: L.parseRM($(`[data-rm="${i}"]`, box).value) }));
-      const [basic, extra, deduct] = usual();
-      if (basic === null || extra === null || deduct === null || rows.some((x) => !x.paid)) { $('#pickerr', box).textContent = t('badAmount'); return; }
+    onSubmit(s, () => {
+      const [basic, extra] = usual();
+      const rows = [...box.querySelectorAll('[data-month]')].filter((c) => $('[data-pick]', c).checked).map((c) => {
+        const idr = $('[data-idr]', c).value.trim();
+        return { month: c.dataset.month, date: $('[data-date]', c).value, paid: L.parseRM($('[data-rm]', c).value), idr: idr ? P.parseIDR(idr) : 0 };
+      });
+      const bad = rows.some((r) => r.idr === null) ? 'salBadIDR' : rows.some((r) => !r.paid || !r.date) ? 'badAmount' : '';
+      if (bad) { $('.error', s).textContent = t(bad); return; }
       if (saving) return;
       saving = true;
-      const before = $('input[name=when]:checked', box).value === 'before';
       const taken = [...app.S.salaries.filter((e) => e.to === to)];
-      for (const x of rows) {
-        const id = P.freeId(taken, P.wiseBase(x.ref));
+      for (const r of rows) {
+        const id = P.freeId(taken, 's_' + r.month + '_' + to);
         if (!id) continue;
         taken.push({ id });
-        app.act(app.actions().addSalary({ id, to, date: x.date, month: before ? P.monthBefore(x.date) : x.date.slice(0, 7),
-          ...P.splitPay(x.paid, basic, extra), feeSen: x.feeSen, idr: x.idr, rate: x.rate, method: 'wise', ref: x.ref, source: 'wise' }));
+        app.act(app.actions().addSalary({ id, to, month: r.month, date: r.date, ...P.splitPay(r.paid, basic, extra), idr: r.idr, rate: r.idr ? r.idr / (r.paid / 100) : 0, method: 'wise' }));
       }
       closeSheet();
       toast(t('saved'));
