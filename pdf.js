@@ -27,10 +27,13 @@ export function wrap(s, size, max, bold) {
   return line ? [...lines, line] : lines;
 }
 
+const xml = (s) => clean(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const shade = (g) => `rgb(${Math.round(g * 255)},${Math.round(g * 255)},${Math.round(g * 255)})`;
+
 export function makePDF() {
-  const pages = [];
-  let ops;
-  const page = () => { ops = []; pages.push(ops); };
+  const pages = [], shown = [];
+  let ops, art;
+  const page = () => { ops = []; pages.push(ops); art = []; shown.push(art); };
   page();
   return {
     width: W, height: H, margin: M, page,
@@ -38,14 +41,17 @@ export function makePDF() {
     text(x, y, s, { size = 10, bold = false, grey = 0, align = 'left' } = {}) {
       const w = widthOf(s, size, bold);
       const left = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+      art.push(`<text x="${n(left)}" y="${n(y)}" font-size="${size}"${bold ? ' font-weight="700"' : ''} fill="${shade(grey)}" textLength="${n(w)}" lengthAdjust="spacingAndGlyphs">${xml(s)}</text>`);
       ops.push(`BT /F${bold ? 2 : 1} ${size} Tf ${grey} g ${n(left)} ${n(H - y)} Td (${esc(s)}) Tj ET`);
     },
-    line(x1, y1, x2, y2, { grey = 0.75, width = 0.7 } = {}) { ops.push(`${width} w ${grey} G ${n(x1)} ${n(H - y1)} m ${n(x2)} ${n(H - y2)} l S`); },
-    box(x, y, w, h, grey = 0.94) { ops.push(`${grey} g ${n(x)} ${n(H - y - h)} ${n(w)} ${n(h)} re f`); },
+    line(x1, y1, x2, y2, { grey = 0.75, width = 0.7 } = {}) { art.push(`<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" stroke="${shade(grey)}" stroke-width="${width}"/>`); ops.push(`${width} w ${grey} G ${n(x1)} ${n(H - y1)} m ${n(x2)} ${n(H - y2)} l S`); },
+    box(x, y, w, h, grey = 0.94) { art.push(`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="${shade(grey)}"/>`); ops.push(`${grey} g ${n(x)} ${n(H - y - h)} ${n(w)} ${n(h)} re f`); },
+    // one picture per page; ask after bytes(), which draws the page numbers
+    pictures: () => shown.map((a) => `<svg viewBox="0 0 ${W} ${H}" role="img" font-family="Helvetica, Arial, sans-serif"><rect width="${W}" height="${H}" fill="#fff"/>${a.join('')}</svg>`),
     get count() { return pages.length; },
     // `foot(pdf, pageNumber, pages)` is drawn on every page once their number is known
     bytes(title, foot) {
-      pages.forEach((p, i) => { ops = p; foot?.(this, i + 1, pages.length); });
+      pages.forEach((p, i) => { ops = p; art = shown[i]; foot?.(this, i + 1, pages.length); });
       const objects = [
         '<< /Type /Catalog /Pages 2 0 R >>',
         `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${6 + i * 2} 0 R`).join(' ')}] >>`,

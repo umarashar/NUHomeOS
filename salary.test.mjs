@@ -43,9 +43,9 @@ test('the statement is a readable PDF, over several pages when long', () => {
   const bytes = statementPDF({ cfg, rows, from: '2026-02-01', to: '2026-12-28', number: 'SAL-TEST', issued: '2026-12-28' });
   const text = Buffer.from(bytes).toString('latin1');
   assert.ok(text.startsWith('%PDF-1.4'));
-  assert.match(text, /\/Count 3 /);
+  assert.match(text, /\/Count 5 /);
   assert.match(text, /Sample \\\(Helper\\\)/);
-  assert.match(text, /\*\*\*\* 1234/);
+  assert.doesNotMatch(text, /1234|Sample Bank/); // no account details, only names
   assert.match(text, /RM 90,000\.00/);
   // every entry in the index points at its object
   const xref = Number(text.match(/startxref\n(\d+)/)[1]);
