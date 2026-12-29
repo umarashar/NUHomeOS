@@ -21,7 +21,7 @@ export function salaryView(app) {
   const tellHer = (to, month) => app.tell([app.S.members.find((m) => m.id === to)], '💼', 'n_salary', (lang) => ({ month: sayMonth(month)(lang) }));
 
   function row(e, off) {
-    const state = off ? t('cancelled') : e.receivedAt ? '✓ ' + t('received') : t('notReceived');
+    const state = off ? t('cancelled') : '';
     return `<button type="button" class="row salrow ${off ? 'off' : ''}" data-entry="${esc(e.id)}">
       <span class="main"><span class="title">${say(t('salFor', { month: monthName(e.month) }))}</span><span class="sub">${facts([app.fmtDate(e.date, { day: 'numeric', month: 'short' }), methodName(e.method), state])}</span></span>
       <span class="amt">${L.fmtRM(e.sen)}${e.idr ? `<small>${P.fmtIDR(e.idr)}</small>` : ''}</span></button>`;
@@ -32,7 +32,6 @@ export function salaryView(app) {
     const today = app.S.today;
     const year = P.totals(P.inPeriod(valid, P.monthsBack(today, 12), today));
     const c = cfg();
-    const waiting = admin() ? [] : valid.filter((e) => !e.receivedAt);
     let body = '', y = '';
     for (const e of shown) {
       if (e.date.slice(0, 4) !== y) { body += `${y ? '</div>' : ''}<h3>${e.date.slice(0, 4)}</h3><div class="card">`; y = e.date.slice(0, 4); }
@@ -41,14 +40,13 @@ export function salaryView(app) {
     const due = P.dueMonth(today, valid), done = valid.find((e) => e.month === due);
     const name = app.S.members.find((m) => m.id === who())?.name || '';
     const quick = !admin() || !who() || app.S.salaryDenied ? '' : done
-      ? `<button type="button" class="card paidnote" data-entry="${esc(done.id)}"><b>✓ ${esc(t('salFor', { month: monthName(due) }))} · ${L.fmtRM(done.sen)}</b><span class="muted small">${esc(done.receivedAt ? t('received') : t('salWaitHer', { name }))}</span></button>`
+      ? `<button type="button" class="card paidnote" data-entry="${esc(done.id)}"><b>✓ ${esc(t('salFor', { month: monthName(due) }))} · ${L.fmtRM(done.sen)}</b></button>`
       : `<button class="btn primary wide" id="salquick">${esc(t('salQuick', { month: app.fmtDate(due + '-01', { month: 'long' }) }))}</button>`;
     box.innerHTML = `<div class="stack">
       ${admin() && helpers().length > 1 ? `<div class="chips">${helpers().map((h) => `<button type="button" class="chip ${h.id === who() ? 'on' : ''}" data-helper="${esc(h.id)}">${esc(h.name)}</button>`).join('')}</div>` : ''}
       ${app.S.salaryDenied ? `<p class="card alert">${t('salLocked')}</p>` : ''}
       <div class="card balance"><p class="muted small">${t('salYear')}</p><h2>${L.fmtRM(year.sen)}</h2>
         <p class="small">${facts([year.idr ? P.fmtIDR(year.idr) : '', c?.holder, c?.last4 ? [c.bank, '•••• ' + c.last4].filter(Boolean).join(' ') : ''])}</p></div>
-      ${waiting.map((e) => `<div class="card alert"><span>${esc(t('salFor', { month: monthName(e.month) }))} · ${L.fmtRM(e.sen)}</span><button class="btn small primary" data-received="${esc(e.id)}">${t('received')}</button></div>`).join('')}
       ${quick}
       <button class="btn ${admin() ? '' : 'primary '}wide" id="salpdf"><i class="em">📄</i>${t('salStatement')}</button>
       ${admin() ? `<details class="salmore"><summary>${t('salMore')}</summary><div class="stack">
@@ -61,7 +59,6 @@ export function salaryView(app) {
     if (admin()) { $('#saladd', box).onclick = addSheet; $('#salpast', box).onclick = pastSheet; $('#salcfg', box).onclick = cfgSheet; }
     box.querySelectorAll('[data-helper]').forEach((b) => { b.onclick = () => { picked = b.dataset.helper; app.repaint(); }; });
     box.querySelectorAll('[data-entry]').forEach((b) => { b.onclick = () => entrySheet(b.dataset.entry); });
-    box.querySelectorAll('[data-received]').forEach((b) => { b.onclick = () => { if (b.disabled) return; b.disabled = true; app.salaryGot(b.dataset.received); }; });
   }
 
   function entrySheet(id) {
@@ -80,11 +77,11 @@ export function salaryView(app) {
       [t('salMethod'), methodName(e.method)],
       e.ref ? [t('salRef'), e.ref] : null,
       e.note ? [t('note'), e.note] : null,
-      [t('received'), off ? t('cancelled') : e.receivedAt ? '✓' : t('notReceived')],
+      off ? [t('status'), t('cancelled')] : null,
     ].filter(Boolean);
     const s = openSheet(t('salFor', { month: monthName(e.month) }), `<dl>${lines.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       ${e.hasReceipt ? `<div id="salphoto"><p class="muted">${t('receiptLoading')}</p></div>` : ''}
-      <div class="stack">${!off && P.statementReady(cfg()) ? `<button class="btn" type="button" id="slip"><i class="em">📄</i>${t('salSlip')}</button>` : ''}${!admin() && !off && !e.receivedAt ? `<button class="btn primary" id="got">${t('received')}</button>` : ''}
+      <div class="stack">${!off && P.statementReady(cfg()) ? `<button class="btn" type="button" id="slip"><i class="em">📄</i>${t('salSlip')}</button>` : ''}
       ${admin() && !off ? `<button class="btn danger" type="button" id="cancel">${t('cancelEntry')}</button>` : ''}</div>`);
     if (e.hasReceipt) {
       const show = (html) => { const b = $('#salphoto', s); if (b) b.innerHTML = html; };
@@ -92,7 +89,6 @@ export function salaryView(app) {
         .catch(() => show(`<p class="muted">${t('receiptMissing')}</p>`));
     }
     if ($('#slip', s)) $('#slip', s).onclick = () => share(slip(e));
-    if ($('#got', s)) $('#got', s).onclick = () => { app.salaryGot(e.id); closeSheet(); };
     if ($('#cancel', s)) $('#cancel', s).onclick = (ev) => { if (armed(ev.currentTarget)) { app.act(app.actions().cancelSalary(e)); closeSheet(); } };
   }
 
@@ -116,7 +112,7 @@ export function salaryView(app) {
         ${money('extra', t('salExtra'), last?.extraSen)}
         <label>${t('salPaidOn')}<input name="date" type="date" value="${today}" max="${today}"></label></div></details>
       <p class="error" role="alert"></p>
-      <button class="btn primary">${esc(t('salSend', { name }))}</button></form>`);
+      <button class="btn primary">${t('save')}</button></form>`);
     const f = $('form', s);
     const read = (input) => (input.value.trim() ? L.parseRM(input.value) : 0);
     const amounts = () => ({ basicSen: read(f.basic), extraSen: read(f.extra), deductSen: read(f.deduct) });
