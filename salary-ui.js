@@ -97,8 +97,8 @@ export function salaryView(app) {
       <label>${t('salPaidOn')}<input name="date" type="date" value="${today}" max="${today}"></label>
       <label>${t('salMonth')}<input name="month" type="month" value="${today.slice(0, 7)}"></label>
       ${money('basic', t('salBasic'), last ? (last.basicSen / 100).toFixed(2) : '')}
-      ${money('extra', t('salExtra'))}
-      ${money('deduct', t('salDeduct'))}
+      ${money('extra', t('salExtra'), last?.extraSen ? (last.extraSen / 100).toFixed(2) : '')}
+      ${money('deduct', t('salDeduct'), last?.deductSen ? (last.deductSen / 100).toFixed(2) : '')}
       <p class="card" id="saltotal" aria-live="polite"></p>
       <p class="label">${t('salMethod')}</p>${choice('method', [['wise', 'Wise'], ['bank', t('salBank')], ['cash', t('salCash')]], 'wise')}
       <label>${t('salIDR')}<input name="idr" inputmode="numeric" autocomplete="off"></label>
@@ -170,13 +170,26 @@ export function salaryView(app) {
     box.innerHTML = `<p>${t('salPick')}</p>${found.some((x) => x.estimated) ? `<p class="card small">${t('salEstimate')}</p>` : ''}
       <div class="chips">${names.slice(0, 8).map((name, i) => `<button type="button" class="chip" data-all="${i}">${esc(t('salTickAll', { name }))}</button>`).join('')}</div>
       <p class="label">${t('salMonth')}</p>${choice('when', [['same', t('salSamePaid')], ['before', t('salBefore')]], 'same')}
-      <form class="stack" novalidate>${found.map((x, i) => `<label class="pickrow"><input type="checkbox" data-pick="${i}" ${known(x) ? 'disabled' : ''}>
+      <form class="stack" novalidate><p class="label">${t('salUsual')}</p>
+      ${[['basic', 'salBasic', 'basicSen'], ['extra', 'salExtra', 'extraSen'], ['deduct', 'salDeduct', 'deductSen']].map(([name, label, key]) => `<label>${t(label)}<input name="${name}" inputmode="decimal" placeholder="0.00" autocomplete="off" value="${have[0]?.[key] ? (have[0][key] / 100).toFixed(2) : ''}"></label>`).join('')}
+      ${found.map((x, i) => `<label class="pickrow"><input type="checkbox" data-pick="${i}" ${known(x) ? 'disabled' : ''}>
         <span class="main"><span class="title">${esc(longDate(x.date))}</span><span class="sub">${facts([x.recipient, P.fmtIDR(x.idr), known(x) ? t('salAdded') : ''])}</span></span>
         <input class="rm" data-rm="${i}" inputmode="decimal" aria-label="RM" value="${(x.sen / 100).toFixed(2)}" ${known(x) ? 'disabled' : ''}></label>`).join('')}
       <p class="error" role="alert" id="pickerr"></p>
       <button class="btn primary" id="addn" disabled></button></form>`;
     const ticked = () => [...box.querySelectorAll('[data-pick]:checked')].map((c) => Number(c.dataset.pick));
     const count = () => { const n = ticked().length; $('#addn', box).textContent = t('salAddN', { n }); $('#addn', box).disabled = !n; };
+    const form = $('form', box);
+    const read = (input) => (input.value.trim() ? L.parseRM(input.value) : 0);
+    const usual = () => [read(form.basic), read(form.extra), read(form.deduct)];
+    // filling in the usual pay puts the usual amount on every row, ready to be changed where it differed
+    const fill = () => {
+      const [b, e, d] = usual();
+      if (!b || e === null || d === null || b + e - d <= 0) return;
+      box.querySelectorAll('[data-rm]:not(:disabled)').forEach((i) => { i.value = ((b + e - d) / 100).toFixed(2); });
+    };
+    [form.basic, form.extra, form.deduct].forEach((i) => i.addEventListener('input', fill));
+    fill();
     box.addEventListener('change', count);
     box.querySelectorAll('[data-all]').forEach((b) => {
       b.onclick = () => {
@@ -188,7 +201,8 @@ export function salaryView(app) {
     let saving = false;
     onSubmit(box, () => {
       const rows = ticked().map((i) => ({ ...found[i], paid: L.parseRM($(`[data-rm="${i}"]`, box).value) }));
-      if (rows.some((x) => !x.paid)) { $('#pickerr', box).textContent = t('badAmount'); return; }
+      const [basic, extra, deduct] = usual();
+      if (basic === null || extra === null || deduct === null || rows.some((x) => !x.paid)) { $('#pickerr', box).textContent = t('badAmount'); return; }
       if (saving) return;
       saving = true;
       const before = $('input[name=when]:checked', box).value === 'before';
@@ -198,7 +212,7 @@ export function salaryView(app) {
         if (!id) continue;
         taken.push({ id });
         app.act(app.actions().addSalary({ id, to, date: x.date, month: before ? P.monthBefore(x.date) : x.date.slice(0, 7),
-          basicSen: x.paid, feeSen: x.feeSen, idr: x.idr, rate: x.rate, method: 'wise', ref: x.ref, source: 'wise' }));
+          ...P.splitPay(x.paid, basic, extra), feeSen: x.feeSen, idr: x.idr, rate: x.rate, method: 'wise', ref: x.ref, source: 'wise' }));
       }
       closeSheet();
       toast(t('saved'));

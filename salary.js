@@ -13,6 +13,12 @@ export function parseIDR(text) {
 // ---------- entries ----------
 export const salaryMoney = ({ basicSen = 0, extraSen = 0, deductSen = 0 }) => basicSen + extraSen - deductSen;
 export const cancelledIds = (list) => new Set(list.filter((e) => e.kind === 'reversal').map((e) => e.ref));
+// What was paid, shown against the usual pay: anything short of it is a deduction, anything over is extra.
+export function splitPay(paid, basic, extra) {
+  if (!basic) return { basicSen: paid, extraSen: 0, deductSen: 0 };
+  const short = basic + extra - paid;
+  return short >= 0 ? { basicSen: basic, extraSen: extra, deductSen: short } : { basicSen: basic, extraSen: extra - short, deductSen: 0 };
+}
 // payments that still stand, newest first
 export function validSalaries(list) {
   const off = cancelledIds(list);

@@ -51,6 +51,12 @@ test('cancelled payments drop out, and their transfer can be recorded again', ()
   assert.equal(P.wiseBase('TRANSFER-1/../x'), 'wise_TRANSFER-1x');
 });
 
+test('a payment shown against the usual pay', () => {
+  assert.deepEqual(P.splitPay(90000, 100000, 5000), { basicSen: 100000, extraSen: 5000, deductSen: 15000 });
+  assert.deepEqual(P.splitPay(110000, 100000, 5000), { basicSen: 100000, extraSen: 10000, deductSen: 0 });
+  assert.deepEqual(P.splitPay(90000, 0, 0), { basicSen: 90000, extraSen: 0, deductSen: 0 });
+});
+
 test('periods', () => {
   assert.equal(P.monthsBack('2026-12-28', 3), '2026-09-29');
   assert.equal(P.monthsBack('2026-12-31', 10), '2026-03-01');

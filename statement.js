@@ -46,20 +46,26 @@ export function statementPDF({ cfg, rows, from, to, number, issued }) {
     h(col.date, 'Tanggal', 'Date paid');
     h(col.month, 'Gaji bulan', 'Salary month');
     h(col.ref, 'Cara / Referensi', 'Method / Reference');
-    h(col.rm, 'Jumlah (RM)', 'Amount', 'right');
+    h(col.rm, 'Dibayar (RM)', 'Paid', 'right');
     h(col.idr, 'Diterima (IDR)', 'Received', 'right');
     y += 32;
   };
   const room = (need) => { if (y + need > pdf.height - 70) { pdf.page(); y = M + 8; head(); } };
   head();
   for (const e of list) {
-    room(22);
+    const split = e.extraSen || e.deductSen;
+    room(split ? 34 : 22);
     y += 15;
     pdf.text(col.date, y, dayText(e.date), { size: 9.5 });
     pdf.text(col.month, y, monthText(e.month), { size: 9.5 });
     pdf.text(col.ref, y, [METHOD[e.method] || e.method, e.ref].filter(Boolean).join('  ').slice(0, 34), { size: 9.5 });
     pdf.text(col.rm, y, fmtRM(e.sen), { size: 9.5, align: 'right' });
     pdf.text(col.idr, y, e.idr ? fmtIDR(e.idr) : '-', { size: 9.5, align: 'right' });
+    if (split) {
+      y += 12;
+      const parts = [`Pokok / Basic ${fmtRM(e.basicSen)}`, e.extraSen && `Lembur / Overtime ${fmtRM(e.extraSen)}`, e.deductSen && `Potongan / Deduction -${fmtRM(e.deductSen)}`];
+      pdf.text(col.month, y, parts.filter(Boolean).join('     '), { size: 8.5, grey });
+    }
     y += 7;
     pdf.line(M, y, R, y, { grey: 0.88 });
   }
@@ -72,6 +78,15 @@ export function statementPDF({ cfg, rows, from, to, number, issued }) {
   pdf.text(col.idr, y, sum.idr ? fmtIDR(sum.idr) : '-', { size: 10, bold: true, align: 'right' });
   y += 9;
   pdf.line(M, y, R, y, { grey: 0.2, width: 1.2 });
+  const deducted = list.reduce((a, e) => a + (e.deductSen || 0), 0);
+  if (deducted) {
+    room(34);
+    for (const [label, sen] of [['Gaji sebelum potongan / Salary before deductions', sum.sen + deducted], ['Jumlah potongan / Total deductions', deducted]]) {
+      y += 15;
+      pdf.text(col.date, y, label, { size: 9.5 });
+      pdf.text(col.rm, y, fmtRM(sen), { size: 9.5, align: 'right' });
+    }
+  }
 
   const notes = [
     'Dokumen ini dibuat secara otomatis dari catatan pembayaran rumah tangga. Tidak memerlukan tanda tangan. Bukti transfer tersedia atas permintaan.',
