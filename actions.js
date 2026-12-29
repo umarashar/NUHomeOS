@@ -165,6 +165,7 @@ export function createActions(store, ctx) {
       by: me(), at: store.now(), receivedAt: null, receivedBy: null, hasReceipt: false,
     })),
     confirmSalary: (e) => logged(['salary_received', e.month, e.sen], upd('salaries', e.id, { receivedAt: store.now(), receivedBy: me() })),
+    setSalaryPayee: (e, note) => logged(['salary_payee', e.month, e.sen], upd('salaries', e.id, { note })),
     saveSalaryCfg: (to, c) => logged(['salary_setup', ''], set('salaryCfg', to, { holder: c.holder, bank: c.bank, last4: c.last4, employer: c.employer, payer: c.payer })),
 
     recordCount: ({ countedSen, systemSen, note }) =>

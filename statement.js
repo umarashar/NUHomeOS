@@ -1,7 +1,7 @@
 // Lays out the salary statement, in Bahasa Indonesia with English beside it.
 import { makePDF, wrap } from './pdf.js';
 import { fmtRM } from './logic.js';
-import { fmtIDR, totals, newest, last4 } from './salary.js';
+import { fmtIDR, totals, newest, last4, paidTo, byReceiver } from './salary.js';
 
 const MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -31,7 +31,10 @@ export function statementPDF({ cfg, rows, from, to, number, issued }) {
     lines.forEach((l, i) => pdf.text(M + 190, y + i * 13, l, { size: 10.5, bold: true }));
     y += Math.max(1, lines.length) * 13 + 5;
   };
-  detail('Nama penerima / Recipient', cfg.holder);
+  const receivers = byReceiver(list, cfg.holder);
+  // money sent to someone else is shown under that person's name, not hers
+  const others = receivers.some((r) => r.name.toLowerCase() !== cfg.holder.toLowerCase());
+  detail(others ? 'Nama pekerja / Employee' : 'Nama penerima / Recipient', cfg.holder);
   if (cfg.bank || last4(cfg.last4)) detail('Rekening / Account', [cfg.bank, last4(cfg.last4) && '**** ' + last4(cfg.last4)].filter(Boolean).join('  '));
   detail('Pemberi kerja terdaftar / Registered employer', cfg.employer);
   detail('Gaji dibayar oleh / Salary paid by', cfg.payer);
@@ -54,13 +57,15 @@ export function statementPDF({ cfg, rows, from, to, number, issued }) {
   head();
   for (const e of list) {
     const split = e.extraSen || e.deductSen;
-    room(split ? 34 : 22);
+    const to = others ? wrap(`Dibayar ke / Paid to: ${paidTo(e, cfg.holder)}`, 8.5, R - col.month - 6) : [];
+    room((split ? 34 : 22) + to.length * 12);
     y += 15;
     pdf.text(col.date, y, dayText(e.date), { size: 9.5 });
     pdf.text(col.month, y, monthText(e.month), { size: 9.5 });
     pdf.text(col.ref, y, [METHOD[e.method] || e.method, e.ref].filter(Boolean).join('  ').slice(0, 34), { size: 9.5 });
     pdf.text(col.rm, y, fmtRM(e.sen), { size: 9.5, align: 'right' });
     pdf.text(col.idr, y, e.idr ? fmtIDR(e.idr) : '-', { size: 9.5, align: 'right' });
+    for (const l of to) { y += 12; pdf.text(col.month, y, l, { size: 8.5 }); }
     if (split) {
       y += 12;
       const parts = [`Pokok / Basic ${fmtRM(e.basicSen)}`, e.extraSen && `Lembur / Overtime ${fmtRM(e.extraSen)}`, e.deductSen && `Potongan / Deduction -${fmtRM(e.deductSen)}`];
@@ -85,6 +90,21 @@ export function statementPDF({ cfg, rows, from, to, number, issued }) {
       y += 15;
       pdf.text(col.date, y, label, { size: 9.5 });
       pdf.text(col.rm, y, fmtRM(sen), { size: 9.5, align: 'right' });
+    }
+  }
+
+  if (others) {
+    room(40 + Math.min(receivers.length, 3) * 15);
+    y += 24;
+    pdf.text(col.date, y, 'Ringkasan per penerima / Totals by receiver', { size: 10, bold: true });
+    for (const r of receivers) {
+      const lines = wrap(`${r.name}  (${r.n})`, 9.5, col.rm - col.date - 80);
+      room(lines.length * 13 + 4);
+      y += 15;
+      lines.forEach((l, i) => pdf.text(col.date, y + i * 13, l, { size: 9.5 }));
+      pdf.text(col.rm, y, fmtRM(r.sen), { size: 9.5, align: 'right' });
+      pdf.text(col.idr, y, r.idr ? fmtIDR(r.idr) : '-', { size: 9.5, align: 'right' });
+      y += (lines.length - 1) * 13;
     }
   }
 

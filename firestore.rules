@@ -436,6 +436,10 @@ service cloud.firestore {
         && changed().hasOnly(['receivedAt', 'receivedBy'])
         && request.resource.data.receivedAt == request.time && request.resource.data.receivedBy == me();
     }
+    // and an admin may put right who the money was sent to; amounts and dates never change
+    match /salaries/{id} {
+      allow update: if isAdmin() && resource.data.kind == 'salary' && changed().hasOnly(['note']) && text(request.resource.data.note, 100);
+    }
     match /salaryReceipts/{id} {
       allow read: if isAdmin() || isThatHelper(resource.data.to);
       allow create: if isAdmin() && exactly(['img', 'by', 'to'])

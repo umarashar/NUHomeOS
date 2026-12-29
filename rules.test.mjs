@@ -444,6 +444,17 @@ test('salary: admins record it, only the helper herself can see it and confirm i
   await assertFails(d.a.cancelSalary(e));
 });
 
+test('salary: only an admin can change who it was paid to, and nothing else', async () => {
+  const d = as(DAD), h = as(HELPER), k = as(KID);
+  await assertSucceeds(d.a.addSalary({ id: 's_2026-05', to: HELPER, date: TODAY, month: '2026-05', basicSen: 100000, method: 'wise' }));
+  const [e] = await d.store.all('salaries');
+  await assertFails(h.a.setSalaryPayee(e, 'Someone'));
+  await assertFails(k.a.setSalaryPayee(e, 'Someone'));
+  await assertFails(d.a.setSalaryPayee(e, 'x'.repeat(101)));
+  await assertFails(firestore.updateDoc(firestore.doc(d.db, 'salaries/' + e.id), { note: 'Someone', sen: 1 }));
+  await assertSucceeds(d.a.setSalaryPayee(e, 'Someone'));
+});
+
 test('statement details: admins write, only admins and that helper read', async () => {
   const d = as(DAD), h = as(HELPER), k = as(KID), s = as(SCREEN);
   const cfg = { holder: 'Sample Helper', bank: 'Sample Bank', last4: '1234', employer: 'Sample Employer', payer: 'Sample Payer' };

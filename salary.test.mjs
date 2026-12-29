@@ -25,6 +25,11 @@ test('the month the one-tap button records', () => {
   assert.equal(P.dueMonth('2027-02-26', v), '2027-02');
 });
 
+test('totals by who the money went to', () => {
+  const r = P.byReceiver([{ sen: 100, idr: 5 }, { sen: 200, note: 'Kin One' }, { sen: 50, note: 'kin one ' }], 'Helper');
+  assert.deepEqual(r, [{ name: 'Helper', n: 1, sen: 100, idr: 5 }, { name: 'Kin One', n: 2, sen: 250, idr: 0 }]);
+});
+
 test('periods', () => {
   assert.equal(P.monthsBack('2026-12-28', 3), '2026-09-29');
   assert.equal(P.monthsBack('2026-12-31', 10), '2026-03-01');
