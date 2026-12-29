@@ -179,6 +179,7 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .salrow { width: 100%; border: 0; background: none; text-align: left; padding: 6px 0; gap: 10px; }
 .row + .salrow, .salrow + .salrow { border-top: 1px solid var(--line); }
 .salrow .amt { text-align: right; padding-right: 0; display: flex; flex-direction: column; font-weight: 700; }
+.salrow .amt { font-variant-numeric: proportional-nums; } /* equal-width digits leave a gap after a 1 */
 .salrow .amt small { font-weight: 400; color: var(--muted); }
 .salrow.off .title, .salrow.off .amt { text-decoration: line-through; color: var(--muted); }
 .pickrow { flex-direction: row; align-items: center; gap: 10px; min-height: 56px; font-weight: 400; }

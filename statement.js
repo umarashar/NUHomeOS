@@ -13,7 +13,9 @@ const METHOD = { wise: 'Wise', bank: 'Bank transfer', cash: 'Tunai / Cash' };
 
 // `rows` are payments that still stand, `cfg` the statement details kept in the database.
 // Gives the file and a picture of each page.
-export function statementDoc({ cfg, rows, from, to, number, issued }) {
+// `months` ([first, last]) names the period by salary month; otherwise it is the dates `from` to `to`.
+export function statementDoc({ cfg, rows, from, to, months, number, issued }) {
+  const period = !months ? `${dayText(from)} - ${dayText(to)}` : months[0] === months[1] ? monthText(months[0]) : `${monthText(months[0])} - ${monthText(months[1])}`;
   const pdf = makePDF();
   const M = pdf.margin, R = pdf.width - M, grey = 0.45, half = M + (R - M) / 2 + 10;
   const list = [...rows].sort(newest).reverse(); // oldest first, like a bank statement
@@ -34,7 +36,7 @@ export function statementDoc({ cfg, rows, from, to, number, issued }) {
     }
     y += 32 + deepest * 15;
   };
-  pair(['Employee / Nama pekerja', cfg.holder], ['Period / Periode', `${dayText(from)} - ${dayText(to)}`]);
+  pair(['Employee / Nama pekerja', cfg.holder], ['Period / Periode', period]);
   pair(['Employer / Pemberi kerja', cfg.employer], ['Paid by / Dibayar oleh', cfg.payer]);
   y += 6;
 

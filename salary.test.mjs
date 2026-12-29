@@ -30,6 +30,15 @@ test('totals by who the money went to', () => {
   assert.deepEqual(r, [{ name: 'Helper', n: 1, sen: 100, idr: 5 }, { name: 'Kin One', n: 2, sen: 250, idr: 0 }]);
 });
 
+test('ready-made periods end at the newest salary month', () => {
+  const v = ['2026-11', '2026-10', '2026-07', '2026-06', '2026-05'].map((month) => ({ month }));
+  const six = P.lastMonths(v, 6);
+  assert.deepEqual([six.first, six.last, six.rows.length], ['2026-06', '2026-11', 4]);
+  assert.equal(P.lastMonths(v, 0).first, '2026-05');
+  assert.equal(P.lastMonths([{ month: '2027-01' }, { month: '2026-10' }], 3).rows.length, 1);
+  assert.deepEqual(P.lastMonths([], 6).rows, []);
+});
+
 test('periods', () => {
   assert.equal(P.monthsBack('2026-12-28', 3), '2026-09-29');
   assert.equal(P.monthsBack('2026-12-31', 10), '2026-03-01');
