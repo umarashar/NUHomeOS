@@ -37,6 +37,15 @@ export function monthsBack(today, n) {
 export const inPeriod = (list, from, to) => list.filter((e) => e.date >= from && e.date <= to);
 export const monthBefore = (day) => addDays(day.slice(0, 8) + '01', -1).slice(0, 7);
 
+// The month the one-tap button records: early in a month, an unrecorded last month comes first.
+export function dueMonth(today, valid) {
+  const before = monthBefore(today);
+  const early = Number(today.slice(8)) <= 10;
+  return early && valid.length && !valid.some((e) => e.month === before) ? before : today.slice(0, 7);
+}
+// a payment already recorded by hand, met again in a Wise file
+export const sameByHand = (e, x) => !e.ref && Math.abs(Date.parse(e.date) - Date.parse(x.date)) <= 5 * 864e5 && Math.abs(e.sen - x.sen) <= 5000;
+
 // An id that is free: a transfer can only be recorded once, unless that record was cancelled.
 export function freeId(list, base) {
   const off = cancelledIds(list), taken = new Set(list.map((e) => e.id));

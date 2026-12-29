@@ -38,20 +38,26 @@ export function salaryView(app) {
       if (e.date.slice(0, 4) !== y) { body += `${y ? '</div>' : ''}<h3>${e.date.slice(0, 4)}</h3><div class="card">`; y = e.date.slice(0, 4); }
       body += row(e, off.has(e.id));
     }
+    const due = P.dueMonth(today, valid), done = valid.find((e) => e.month === due);
+    const name = app.S.members.find((m) => m.id === who())?.name || '';
+    const quick = !admin() || !who() || app.S.salaryDenied ? '' : done
+      ? `<button type="button" class="card paidnote" data-entry="${esc(done.id)}"><b>✓ ${esc(t('salFor', { month: monthName(due) }))} · ${L.fmtRM(done.sen)}</b><span class="muted small">${esc(done.receivedAt ? t('received') : t('salWaitHer', { name }))}</span></button>`
+      : `<button class="btn primary wide" id="salquick">${esc(t('salQuick', { month: app.fmtDate(due + '-01', { month: 'long' }) }))}</button>`;
     box.innerHTML = `<div class="stack">
       ${admin() && helpers().length > 1 ? `<div class="chips">${helpers().map((h) => `<button type="button" class="chip ${h.id === who() ? 'on' : ''}" data-helper="${esc(h.id)}">${esc(h.name)}</button>`).join('')}</div>` : ''}
       ${app.S.salaryDenied ? `<p class="card alert">${t('salLocked')}</p>` : ''}
       <div class="card balance"><p class="muted small">${t('salYear')}</p><h2>${L.fmtRM(year.sen)}</h2>
         <p class="small">${facts([year.idr ? P.fmtIDR(year.idr) : '', c?.holder, c?.last4 ? [c.bank, '•••• ' + c.last4].filter(Boolean).join(' ') : ''])}</p></div>
       ${waiting.map((e) => `<div class="card alert"><span>${esc(t('salFor', { month: monthName(e.month) }))} · ${L.fmtRM(e.sen)}</span><button class="btn small primary" data-received="${esc(e.id)}">${t('received')}</button></div>`).join('')}
-      <div class="stack">
-        <button class="btn primary wide" id="salpdf"><i class="em">📄</i>${t('salStatement')}</button>
-        ${admin() ? `<button class="btn wide" id="saladd"><i class="em">＋</i>${t('salAdd')}</button>
+      ${quick}
+      <button class="btn ${admin() ? '' : 'primary '}wide" id="salpdf"><i class="em">📄</i>${t('salStatement')}</button>
+      ${admin() ? `<details class="salmore"><summary>${t('salMore')}</summary><div class="stack">
+        <button class="btn wide" id="saladd"><i class="em">＋</i>${t('salAdd')}</button>
         <button class="btn wide" id="salimport"><i class="em">⬇️</i>${t('salImport')}</button>
-        <button class="link" type="button" id="salcfg">${t('salDetails')}</button>` : ''}
-      </div>
+        <button class="link" type="button" id="salcfg">${t('salDetails')}</button></div></details>` : ''}
       ${body ? body + '</div>' : `<p class="card muted">${t('salNone')}</p>`}</div>`;
     $('#salpdf', box).onclick = pdfSheet;
+    if ($('#salquick', box)) $('#salquick', box).onclick = () => quickSheet(due);
     if (admin()) { $('#saladd', box).onclick = addSheet; $('#salimport', box).onclick = importSheet; $('#salcfg', box).onclick = cfgSheet; }
     box.querySelectorAll('[data-helper]').forEach((b) => { b.onclick = () => { picked = b.dataset.helper; app.repaint(); }; });
     box.querySelectorAll('[data-entry]').forEach((b) => { b.onclick = () => entrySheet(b.dataset.entry); });
@@ -78,15 +84,73 @@ export function salaryView(app) {
     ].filter(Boolean);
     const s = openSheet(t('salFor', { month: monthName(e.month) }), `<dl>${lines.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       ${e.hasReceipt ? `<div id="salphoto"><p class="muted">${t('receiptLoading')}</p></div>` : ''}
-      <div class="stack">${!admin() && !off && !e.receivedAt ? `<button class="btn primary" id="got">${t('received')}</button>` : ''}
+      <div class="stack">${!off && P.statementReady(cfg()) ? `<button class="btn" type="button" id="slip"><i class="em">📄</i>${t('salSlip')}</button>` : ''}${!admin() && !off && !e.receivedAt ? `<button class="btn primary" id="got">${t('received')}</button>` : ''}
       ${admin() && !off ? `<button class="btn danger" type="button" id="cancel">${t('cancelEntry')}</button>` : ''}</div>`);
     if (e.hasReceipt) {
       const show = (html) => { const b = $('#salphoto', s); if (b) b.innerHTML = html; };
       app.getDoc('salaryReceipts', e.id).then((r) => show(r && String(r.img).startsWith('data:image/') ? `<img class="receipt" src="${esc(r.img)}" alt="${t('receipt')}">` : `<p class="muted">${t('receiptMissing')}</p>`))
         .catch(() => show(`<p class="muted">${t('receiptMissing')}</p>`));
     }
+    if ($('#slip', s)) $('#slip', s).onclick = () => share(slip(e));
     if ($('#got', s)) $('#got', s).onclick = () => { app.salaryGot(e.id); closeSheet(); };
     if ($('#cancel', s)) $('#cancel', s).onclick = (ev) => { if (armed(ev.currentTarget)) { app.act(app.actions().cancelSalary(e)); closeSheet(); } };
+  }
+
+  function slip(e) {
+    const bytes = statementPDF({ cfg: cfg(), rows: [e], from: e.date, to: e.date, number: P.statementNo(), issued: app.S.today });
+    return new File([bytes], `salary-${e.month}.pdf`, { type: 'application/pdf' });
+  }
+
+  // one tap for the usual month: a summary, the loan repayment open to change, then it goes to her
+  function quickSheet(month) {
+    const to = who(), today = app.S.today, last = P.validSalaries(list())[0];
+    const name = app.S.members.find((m) => m.id === to)?.name || '';
+    const val = (sen) => (sen ? (sen / 100).toFixed(2) : '');
+    const money = (n, label, sen) => `<label>${label}<input name="${n}" inputmode="decimal" placeholder="0.00" autocomplete="off" value="${val(sen)}"></label>`;
+    const s = openSheet(t('salFor', { month: monthName(month) }), `<form class="stack" novalidate>
+      <dl id="summary"></dl>
+      ${money('deduct', t('salLoan'), last?.deductSen)}
+      <dl id="topay" aria-live="polite"></dl>
+      <details class="salmore" ${last ? '' : 'open'}><summary>${t('salChange')}</summary><div class="stack">
+        ${money('basic', t('salBasic'), last?.basicSen)}
+        ${money('extra', t('salExtra'), last?.extraSen)}
+        <label>${t('salPaidOn')}<input name="date" type="date" value="${today}" max="${today}"></label></div></details>
+      <p class="error" role="alert"></p>
+      <button class="btn primary">${esc(t('salSend', { name }))}</button></form>`);
+    const f = $('form', s);
+    const read = (input) => (input.value.trim() ? L.parseRM(input.value) : 0);
+    const amounts = () => ({ basicSen: read(f.basic), extraSen: read(f.extra), deductSen: read(f.deduct) });
+    const sum = () => {
+      const a = amounts(), bad = Object.values(a).includes(null);
+      const line = (label, v) => `<dt>${esc(label.replace(' (RM)', ''))}</dt><dd>${esc(v)}</dd>`;
+      $('#summary', s).innerHTML = bad ? '' : line(t('salBasic'), L.fmtRM(a.basicSen)) + line(t('salExtra'), L.fmtRM(a.extraSen));
+      $('#topay', s).innerHTML = bad ? '' : line(t('salTotal'), L.fmtRM(P.salaryMoney(a)));
+    };
+    f.addEventListener('input', sum);
+    sum();
+    let saving = false;
+    onSubmit(s, () => {
+      const a = amounts();
+      if (Object.values(a).includes(null) || !a.basicSen || P.salaryMoney(a) <= 0) { $('.error', s).textContent = t('badAmount'); return; }
+      const id = P.freeId(list(), 's_' + month + '_' + to);
+      if (!id) { $('.error', s).textContent = t('salAdded'); return; }
+      if (saving) return;
+      saving = true;
+      const e = { id, to, month, date: f.date.value || today, ...a, method: last?.method || 'wise' };
+      app.act(app.actions().addSalary(e));
+      tellHer(to, month);
+      sentSheet({ ...e, sen: P.salaryMoney(a) }, name);
+    });
+  }
+
+  function sentSheet(e, name) {
+    const ready = P.statementReady(cfg());
+    const s = openSheet(t('salFor', { month: monthName(e.month) }), `<div class="stack"><p>✓ ${esc(t('salSent', { name }))}</p>
+      ${ready ? `<button class="btn primary" type="button" id="sendpdf"><i class="em">📄</i>${t('salSharePDF')}</button>` : `<button class="btn primary" type="button" id="setup">${t('salDetails')}</button><p class="muted small">${t('salNeed')}</p>`}
+      <button class="btn" type="button" id="done">${t('salDone')}</button></div>`);
+    if (ready) $('#sendpdf', s).onclick = () => share(slip(e));
+    else $('#setup', s).onclick = cfgSheet;
+    $('#done', s).onclick = closeSheet;
   }
 
   function addSheet() {
@@ -164,7 +228,7 @@ export function salaryView(app) {
 
   function picks(s, to, found) {
     const have = P.validSalaries(app.S.salaries.filter((e) => e.to === to));
-    const known = (x) => have.some((e) => e.ref === x.ref);
+    const known = (x) => have.some((e) => e.ref === x.ref || P.sameByHand(e, x));
     const names = [...new Set(found.map((x) => x.recipient).filter(Boolean))];
     const box = $('#picks', s);
     box.innerHTML = `<p>${t('salPick')}</p>${found.some((x) => x.estimated) ? `<p class="card small">${t('salEstimate')}</p>` : ''}

@@ -180,7 +180,7 @@ The Worker must be running the latest `notifications-worker.js`. **Or email them
 
 ## Salary record
 
-**Money → Salary**, for admins and the helper only. Admins record each payment or import the Wise transaction history (CSV), and the helper confirms what she received and makes a PDF statement in Bahasa Indonesia and English for any period.
+**Money → Salary**, for admins and the helper only. Each month an admin taps **{Month} Salary Paid**, changes the loan repayment if needed, and confirms. Under **Other Options**: Admins record each payment or import the Wise transaction history (CSV), and the helper confirms what she received and makes a PDF statement in Bahasa Indonesia and English for any period.
 
 - Publish the new `firestore.rules` first, or the screen stays locked.
 - Fill in **Salary → Statement Details** once. These details are kept in your database, never in these files.

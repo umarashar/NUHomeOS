@@ -10,7 +10,7 @@ function seed() {
   const e = (kind, sen, by, cat, note, ago, extra = {}) => ({ kind, sen, own: false, cat, note, by, date: today, at: now - ago, ref: null, receivedAt: null, receivedBy: null, hasReceipt: false, ...extra });
   const pay = (ago, to) => {
     const date = addDays(today.slice(0, 8) + '01', ago === 1 ? -3 : -33);
-    return { kind: 'salary', to, date, month: date.slice(0, 7), sen: 150000, basicSen: 150000, extraSen: 0, deductSen: 0, feeSen: 1200,
+    return { kind: 'salary', to, date, month: date.slice(0, 7), sen: 100000, basicSen: 100000, extraSen: 10000, deductSen: 10000, feeSen: 1200,
       idr: 5700000, rate: 3800, method: 'wise', ref: 'SAMPLE' + ago, note: '', source: 'app', by: 'dad@demo', at: now - ago * 1000,
       receivedAt: ago === 1 ? null : now, receivedBy: ago === 1 ? null : to, hasReceipt: false };
   };

@@ -57,6 +57,16 @@ test('a payment shown against the usual pay', () => {
   assert.deepEqual(P.splitPay(90000, 0, 0), { basicSen: 90000, extraSen: 0, deductSen: 0 });
 });
 
+test('the month the one-tap button records', () => {
+  const v = [{ month: '2026-12' }];
+  assert.equal(P.dueMonth('2026-12-29', v), '2026-12');
+  assert.equal(P.dueMonth('2027-01-03', v), '2027-01');
+  assert.equal(P.dueMonth('2027-02-03', v), '2027-01');
+  assert.equal(P.dueMonth('2027-02-26', v), '2027-02');
+  assert.ok(P.sameByHand({ ref: '', date: '2027-01-27', sen: 100000 }, { date: '2027-01-26', sen: 99900 }));
+  assert.ok(!P.sameByHand({ ref: '', date: '2027-01-27', sen: 100000 }, { date: '2027-01-26', sen: 800000 }));
+});
+
 test('periods', () => {
   assert.equal(P.monthsBack('2026-12-28', 3), '2026-09-29');
   assert.equal(P.monthsBack('2026-12-31', 10), '2026-03-01');
