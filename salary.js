@@ -54,6 +54,15 @@ export function monthRange(from, to) {
   for (let m = from; m <= to && out.length < 36; m = addDays(m + '-28', 4).slice(0, 7)) out.push(m);
   return out;
 }
+// The last `n` salary months that end at the newest record (every month when n is 0): what a statement covers.
+export function lastMonths(list, n) {
+  if (!list.length) return { rows: [], first: '', last: '' };
+  const last = list.reduce((a, e) => (e.month > a ? e.month : a), '');
+  const [y, m] = last.split('-').map(Number);
+  const start = n ? new Date(Date.UTC(y, m - n, 1)).toISOString().slice(0, 7) : '';
+  const rows = list.filter((e) => e.month >= start);
+  return { rows, first: rows.reduce((a, e) => (e.month < a ? e.month : a), last), last };
+}
 export const monthBefore = (day) => addDays(day.slice(0, 8) + '01', -1).slice(0, 7);
 
 // The month the one-tap button records: early in a month, an unrecorded last month comes first.

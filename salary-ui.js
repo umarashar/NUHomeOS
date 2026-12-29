@@ -106,7 +106,7 @@ export function salaryView(app) {
     const doc = statementDoc(o);
     return { pages: doc.pages, file: new File([doc.bytes], name, { type: 'application/pdf' }) };
   };
-  const slip = (e) => made({ cfg: cfg(), rows: [e], from: e.date, to: e.date, number: P.statementNo(), issued: app.S.today }, `salary-${e.month}.pdf`);
+  const slip = (e) => made({ cfg: cfg(), rows: [e], months: [e.month, e.month], number: P.statementNo(), issued: app.S.today }, `salary-${e.month}.pdf`);
 
   // one tap for the usual month: a summary, the loan repayment open to change, then it goes to her
   function quickSheet(month) {
@@ -315,24 +315,24 @@ export function salaryView(app) {
       <p class="muted" id="howmany" aria-live="polite"></p>
       <button class="btn primary" id="make">${t('salMake')}</button></form>`);
     const f = $('form', s);
-    const range = () => {
+    // ready-made periods follow the records, so a month not yet entered never looks unpaid
+    const chosen = () => {
       const p = f.period.value;
-      if (p === 'custom') return [f.from.value, f.to.value];
-      if (p === 'all') return [valid.length ? valid[valid.length - 1].date : today, today];
-      return [P.monthsBack(today, Number(p)), today];
+      if (p === 'custom') return { rows: P.inPeriod(valid, f.from.value, f.to.value), from: f.from.value, to: f.to.value, name: `${f.from.value}-to-${f.to.value}` };
+      const { rows, first, last } = P.lastMonths(valid, p === 'all' ? 0 : Number(p));
+      return { rows, months: [first, last], name: `${first}-to-${last}` };
     };
-    const rows = () => P.inPeriod(valid, ...range());
     const update = () => {
       $('#dates', s).hidden = f.period.value !== 'custom';
-      const n = rows().length;
+      const n = chosen().rows.length;
       $('#howmany', s).textContent = t('salCount', { n });
       $('#make', s).disabled = !n;
     };
     f.addEventListener('change', update);
     update();
     onSubmit(s, () => {
-      const [from, until] = range(), number = P.statementNo();
-      view(made({ cfg: c, rows: rows(), from, to: until, number, issued: today }, `salary-statement-${from}-to-${until}.pdf`));
+      const { name, ...period } = chosen(), number = P.statementNo();
+      view(made({ cfg: c, ...period, number, issued: today }, `salary-statement-${name}.pdf`));
     });
   }
 
