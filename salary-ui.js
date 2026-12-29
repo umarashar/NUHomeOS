@@ -217,7 +217,7 @@ export function salaryView(app) {
     const month = (n, label, value) => `<label>${label}<input name="${n}" type="month" value="${value}" max="${today.slice(0, 7)}"></label>`;
     const s = openSheet(t('salPast'), `<form class="stack" novalidate>
       ${month('first', t('salFirst'), today.slice(0, 4) + '-01')}
-      ${month('until', t('salUntil'), P.monthBefore(today))}
+      ${month('until', t('salUntil'), today.slice(0, 7))}
       ${money('basic', t('salBasic'), last?.basicSen)}
       ${money('extra', t('salExtra'), last?.extraSen)}
       ${money('deduct', t('salLoan'), last?.deductSen)}
