@@ -19,6 +19,18 @@ export function splitPay(paid, basic, extra) {
   const short = basic + extra - paid;
   return short >= 0 ? { basicSen: basic, extraSen: extra, deductSen: short } : { basicSen: basic, extraSen: extra - short, deductSen: 0 };
 }
+// Who the money was sent to. Kept in the record's note field; blank means the helper herself.
+export const paidTo = (e, holder) => (e.note || '').trim() || holder;
+export function byReceiver(list, holder) {
+  const out = new Map();
+  for (const e of list) {
+    const name = paidTo(e, holder), key = name.toLowerCase();
+    const row = out.get(key) || { name, n: 0, sen: 0, idr: 0 };
+    row.n++; row.sen += e.sen; row.idr += e.idr || 0;
+    out.set(key, row);
+  }
+  return [...out.values()];
+}
 // payments that still stand, newest first
 export function validSalaries(list) {
   const off = cancelledIds(list);

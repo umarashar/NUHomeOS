@@ -20,10 +20,13 @@ export function salaryView(app) {
   const sayMonth = (ym) => (lang) => new Intl.DateTimeFormat(lang === 'id' ? 'id-ID' : lang === 'ms' ? 'ms-MY' : 'en-MY', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(ym + '-01T00:00:00Z'));
   const tellHer = (to, month) => app.tell([app.S.members.find((m) => m.id === to)], '💼', 'n_salary', (lang) => ({ month: sayMonth(month)(lang) }));
 
+  const payeeField = (attrs) => `<label>${t('salTo')}<input ${attrs} maxlength="100" autocomplete="off" autocapitalize="words" list="payees" placeholder="${esc(cfg()?.holder || '')}"></label>`;
+  const payeeList = () => `<datalist id="payees">${[...new Set([cfg()?.holder, ...list().map((e) => e.note)].filter(Boolean))].map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>`;
+
   function row(e, off) {
     const state = off ? t('cancelled') : '';
     return `<button type="button" class="row salrow ${off ? 'off' : ''}" data-entry="${esc(e.id)}">
-      <span class="main"><span class="title">${say(t('salFor', { month: monthName(e.month) }))}</span><span class="sub">${facts([app.fmtDate(e.date, { day: 'numeric', month: 'short' }), methodName(e.method), state])}</span></span>
+      <span class="main"><span class="title">${say(t('salFor', { month: monthName(e.month) }))}</span><span class="sub">${facts([app.fmtDate(e.date, { day: 'numeric', month: 'short' }), methodName(e.method), e.note, state])}</span></span>
       <span class="amt">${L.fmtRM(e.sen)}${e.idr ? `<small>${P.fmtIDR(e.idr)}</small>` : ''}</span></button>`;
   }
 
@@ -76,7 +79,7 @@ export function salaryView(app) {
       admin() && e.feeSen ? [t('salFee'), L.fmtRM(e.feeSen)] : null,
       [t('salMethod'), methodName(e.method)],
       e.ref ? [t('salRef'), e.ref] : null,
-      e.note ? [t('note'), e.note] : null,
+      P.paidTo(e, cfg()?.holder) ? [t('salTo'), P.paidTo(e, cfg()?.holder)] : null,
       off ? [t('status'), t('cancelled')] : null,
     ].filter(Boolean);
     const s = openSheet(t('salFor', { month: monthName(e.month) }), `<dl>${lines.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
@@ -111,6 +114,7 @@ export function salaryView(app) {
         ${money('basic', t('salBasic'), last?.basicSen)}
         ${money('extra', t('salExtra'), last?.extraSen)}
         <label>${t('salPaidOn')}<input name="date" type="date" value="${today}" max="${today}"></label></div></details>
+      ${payeeField('name="note"')}${payeeList()}
       <p class="error" role="alert"></p>
       <button class="btn primary">${t('save')}</button></form>`);
     const f = $('form', s);
@@ -132,7 +136,7 @@ export function salaryView(app) {
       if (!id) { $('.error', s).textContent = t('salAdded'); return; }
       if (saving) return;
       saving = true;
-      const e = { id, to, month, date: f.date.value || today, ...a, method: last?.method || 'wise' };
+      const e = { id, to, month, date: f.date.value || today, ...a, method: last?.method || 'wise', note: f.note.value.trim() };
       app.act(app.actions().addSalary(e));
       tellHer(to, month);
       sentSheet({ ...e, sen: P.salaryMoney(a) }, name);
@@ -164,7 +168,7 @@ export function salaryView(app) {
       <label>${t('salIDR')}<input name="idr" inputmode="numeric" autocomplete="off"></label>
       ${money('fee', t('salFee'))}
       <label>${t('salRef')}<input name="ref" maxlength="100" autocomplete="off"></label>
-      <label>${t('note')}<input name="note" maxlength="200"></label>
+      ${payeeField('name="note"')}${payeeList()}
       <label class="btn filebtn"><input type="file" accept="image/*" name="photo"><span><i class="em">📷</i>${t('receiptAdd')}</span></label><img class="preview" alt="${t('receipt')}" hidden>
       <p class="muted small">${t('salCheckReceipt')}</p>
       <p class="error" role="alert"></p>
@@ -219,7 +223,7 @@ export function salaryView(app) {
       ${money('deduct', t('salLoan'), last?.deductSen)}
       ${month('loan', t('salLoanFrom'), '')}
       <p class="muted small">${t('salPastHelp')}</p>
-      <div id="months" class="stack"></div>
+      ${payeeList()}<div id="months" class="stack"></div>
       <p class="error" role="alert"></p>
       <button class="btn primary" id="addpast"></button></form>`);
     const f = $('form', s), box = $('#months', s);
@@ -240,7 +244,8 @@ export function salaryView(app) {
         return `<div class="card stack" data-month="${m}"><label class="pickrow"><input type="checkbox" data-pick checked><span class="main"><span class="title">${esc(monthName(m))}</span></span></label>
           <label>${t('salPaidOn')}<input type="date" data-date value="${end > today ? today : end}" max="${today}"></label>
           <label>RM<input data-rm inputmode="decimal" autocomplete="off" value="${val(paid)}"></label>
-          <label>${t('salIDR')}<input data-idr inputmode="numeric" autocomplete="off"></label></div>`;
+          <label>${t('salIDR')}<input data-idr inputmode="numeric" autocomplete="off"></label>
+          ${payeeField('data-to')}</div>`;
       }).join('') || `<p class="muted">${t('salNoMonths')}</p>`;
       count();
     };
@@ -252,7 +257,7 @@ export function salaryView(app) {
       const [basic, extra] = usual();
       const rows = [...box.querySelectorAll('[data-month]')].filter((c) => $('[data-pick]', c).checked).map((c) => {
         const idr = $('[data-idr]', c).value.trim();
-        return { month: c.dataset.month, date: $('[data-date]', c).value, paid: L.parseRM($('[data-rm]', c).value), idr: idr ? P.parseIDR(idr) : 0 };
+        return { month: c.dataset.month, date: $('[data-date]', c).value, paid: L.parseRM($('[data-rm]', c).value), note: $('[data-to]', c).value.trim(), idr: idr ? P.parseIDR(idr) : 0 };
       });
       const bad = rows.some((r) => r.idr === null) ? 'salBadIDR' : rows.some((r) => !r.paid || !r.date) ? 'badAmount' : '';
       if (bad) { $('.error', s).textContent = t(bad); return; }
@@ -263,7 +268,7 @@ export function salaryView(app) {
         const id = P.freeId(taken, 's_' + r.month + '_' + to);
         if (!id) continue;
         taken.push({ id });
-        app.act(app.actions().addSalary({ id, to, month: r.month, date: r.date, ...P.splitPay(r.paid, basic, extra), idr: r.idr, rate: r.idr ? r.idr / (r.paid / 100) : 0, method: 'wise' }));
+        app.act(app.actions().addSalary({ id, to, month: r.month, date: r.date, ...P.splitPay(r.paid, basic, extra), idr: r.idr, rate: r.idr ? r.idr / (r.paid / 100) : 0, method: 'wise', note: r.note }));
       }
       closeSheet();
       toast(t('saved'));
