@@ -8,6 +8,12 @@ function seed() {
   const task = (title, who, repeat, extra = {}) => ({ title, who, repeat, day: null, date: null, doneAt: null, doneBy: null, live: true, createdBy: 'dad@demo', createdAt: now, ...extra });
   const item = (name, qty, cat, staple) => ({ name, qty, cat, status: 'need', staple, gone: false, live: true, addedBy: 'mum@demo', boughtBy: null, at: now });
   const e = (kind, sen, by, cat, note, ago, extra = {}) => ({ kind, sen, own: false, cat, note, by, date: today, at: now - ago, ref: null, receivedAt: null, receivedBy: null, hasReceipt: false, ...extra });
+  const pay = (ago, to) => {
+    const date = addDays(today.slice(0, 8) + '01', ago === 1 ? -3 : -33);
+    return { kind: 'salary', to, date, month: date.slice(0, 7), sen: 100000, basicSen: 100000, extraSen: 10000, deductSen: 10000, feeSen: 1200,
+      idr: 5700000, rate: 3800, method: 'wise', ref: 'SAMPLE' + ago, note: '', source: 'app', by: 'dad@demo', at: now - ago * 1000,
+      receivedAt: ago === 1 ? null : now, receivedBy: ago === 1 ? null : to, hasReceipt: false };
+  };
   return {
     members: {
       'dad@demo': { name: 'Dad', role: 'admin', lang: 'en', money: true, active: true },
@@ -38,7 +44,13 @@ function seed() {
       c1: e('topup', 30000, 'dad@demo', '', 'Weekly cash', 7200000),
       c2: e('expense', -4250, 'helper@demo', 'groceries', 'Vegetables and fish', 3600000),
     },
-    receipts: {}, cashCounts: {}, thanks: {}, stars: {}, kidStats: {}, redemptions: {}, settings: {}, recipes: {}, meals: {}, photos: {}, photoFiles: {}, faces: {}, log: {}, owners: { 'dad@demo': { log: true } },
+    receipts: {}, cashCounts: {},
+    salaries: {
+      p1: pay(2, 'helper@demo'),
+      p2: pay(1, 'helper@demo'),
+    },
+    salaryCfg: { 'helper@demo': { holder: 'Sample Helper', bank: 'Sample Bank', last4: '0000', employer: 'Sample Employer', payer: 'Dad' } },
+    salaryReceipts: {}, thanks: {}, stars: {}, kidStats: {}, redemptions: {}, settings: {}, recipes: {}, meals: {}, photos: {}, photoFiles: {}, faces: {}, log: {}, owners: { 'dad@demo': { log: true } },
   };
 }
 

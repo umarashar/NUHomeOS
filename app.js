@@ -4,6 +4,8 @@ import * as L from './logic.js';
 import { createActions, SHOP_CATS, SPEND_CATS } from './actions.js';
 
 import { $, esc, say, facts, remember, recall, openSheet, closeSheet, onSubmit, choice, toast, armed, confetti, closeOverlay, paintOverlay, syncChips } from './ui.js';
+import { salaryView } from './salary-ui.js';
+import { validSalaries, newest } from './salary.js';
 import { itemPic, taskPic, guessCat, SPEND_PIC, AISLES, aisleShade, byAisle } from './pictures.js';
 import { initial, shade } from './people.js';
 import { createPush } from './push.js';
@@ -34,7 +36,8 @@ const S = {
 };
 const EMPTY = () => ({ members: [], tasks: [], done: [], shopping: [], notes: [], box: null, entries: [], counts: [], meta: {},
   home: null, dinner: null, kidsCfg: null, pushCfg: null, colourCfg: null, houseCfg: null, tonightCfg: null, kidStats: [], stars: [], thanksIn: [], thanksOut: [],
-  recipes: [], meals: [], photos: [], faces: [], events: [], inbox: [], inboxLimit: 60 });
+  recipes: [], meals: [], photos: [], faces: [], events: [], inbox: [], inboxLimit: 60,
+  salaries: [], salaryCfg: [], salaryDenied: false, moneyView: 'petty' });
 let store, actions, fb, auth;
 let unsubs = [], meUnsub = null, dataKey = '', queued = false, refreshed = false, restored = false, openInbox = location.hash === '#inbox';
 const inboxCol = () => 'inbox/' + S.user + '/items';
@@ -315,6 +318,8 @@ function startData() {
   listen('stars', { col: 'stars', where: ['date', S.today] });
   listen('thanksIn', { col: 'thanks', where: [['to', S.user], ['seen', false]] });
   listen('thanksOut', { col: 'thanks', where: [['by', S.user], ['date', S.today]] });
+  if (isAdmin() || S.me.role === 'helper') listenSalary(listen);
+  else Object.assign(S, { salaries: [], salaryCfg: [] });
   if (canMoney()) {
     listen('box', { col: 'cash', id: 'box' }, (box, meta) => {
       if (!box && !meta.fromCache && isAdmin()) act(actions.startBox());
@@ -324,8 +329,17 @@ function startData() {
     listen('counts', { col: 'cashCounts', order: 'at', limit: 5 });
   } else {
     Object.assign(S, { box: null, entries: [], counts: [] });
-    if (S.tab === 'money') S.tab = 'today';
+    if (S.tab === 'money' && S.me.role !== 'helper') S.tab = 'today';
   }
+}
+
+// Admins see the salary record; the helper sees only her own.
+function listenSalary(listen) {
+  const own = S.me.role === 'helper';
+  const denied = (err) => { console.error('salary', err); if (err.code === 'permission-denied') { S.salaryDenied = true; schedule(); } };
+  S.salaryDenied = false;
+  unsubs.push(store.watch(own ? { col: 'salaries', where: ['to', S.user] } : { col: 'salaries' }, (list, meta) => { S.salaries = list; S.meta.salaries = meta; schedule(); }, denied));
+  unsubs.push(store.watch(own ? { col: 'salaryCfg', id: S.user } : { col: 'salaryCfg' }, (data) => { S.salaryCfg = [].concat(data || []); schedule(); }, denied));
 }
 
 // Phones only fetch the photo list once someone opens the photo page.
@@ -490,6 +504,8 @@ function buildShell() {
       <section id="scr-meals"></section>
       <section id="scr-inbox"></section>
       <section id="scr-money">
+        <div class="seg moneyseg" id="moneyseg" hidden></div>
+        <div id="salary" hidden></div>
         <div id="balance"></div>
         <div class="tiles row" id="moneyactions"></div>
         <div id="moneyalerts"></div>
@@ -531,7 +547,7 @@ function render() {
   $('#avatar').textContent = photo ? '' : S.me.name.slice(0, 1).toUpperCase();
   $('#avatar').style.backgroundImage = photo ? `url(${face})` : '';
   status();
-  const tabs = ['today', 'shopping', 'calendar', 'meals', ...(canMoney() ? ['money'] : [])];
+  const tabs = ['today', 'shopping', 'calendar', 'meals', ...(canMoney() || S.me.role === 'helper' ? ['money'] : [])];
   const unread = S.tab === 'inbox' ? 0 : S.inbox.filter((x) => !x.seen).length;
   $('#tabs').innerHTML = tabs.map((k) => `<button data-act="tab" data-id="${k}" class="${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''}>${svg(k)}<span>${t(k)}</span></button>`).join('');
   $('#bell').innerHTML = svg('bell') + (unread ? `<b class="count" aria-label="${unread}">${unread > 9 ? '9+' : unread}</b>` : '');
@@ -598,14 +614,29 @@ function countAlert() {
 }
 const topupAlerts = () => openTopups().map((e) => alertCard(t('gave', { name: nameOf(e.by), amount: L.fmtRM(e.sen) }), 'confirmTopup', e.id, t('received'))).join('');
 
+function salaryAlert() {
+  const waiting = validSalaries(S.salaries.filter((e) => e.to === S.user)).filter((e) => !e.receivedAt).sort(newest);
+  if (!waiting.length) return '';
+  if (waiting.length > 1) return alertCard(t('salWaiting', { n: waiting.length }), 'salaryOpen', '', t('salView'));
+  const e = waiting[0];
+  return alertCard(t('salPaid', { month: fmtDate(e.month + '-01', { month: 'long', year: 'numeric' }), amount: L.fmtRM(e.sen) }), 'salaryGot', e.id, t('received'));
+}
+function salaryGot(id) {
+  const e = S.salaries.find((x) => x.id === id);
+  if (!e || e.receivedAt) return;
+  act(actions.confirmSalary(e));
+  tell(S.members.filter((m) => m.role === 'admin'), '💼', 'n_salary_received', (lang) => ({ name: S.me.name, month: new Intl.DateTimeFormat(localeOf(lang), { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(e.month + '-01T00:00:00Z')) }));
+  toast(t('saved'));
+}
+
 function renderToday() {
   let alerts = thanksCards();
-  if (S.me.role === 'helper' && canMoney()) alerts += topupAlerts();
+  if (S.me.role === 'helper') alerts += salaryAlert() + (canMoney() ? topupAlerts() : '');
   if (isAdmin()) {
     const owed = L.owedEntries(S.entries, S.members);
     for (const who of new Set(owed.map((e) => e.by))) {
       const sum = -owed.filter((e) => e.by === who).reduce((a, e) => a + e.sen, 0);
-      alerts += alertCard(t('owe', { name: nameOf(who), amount: L.fmtRM(sum) }), 'tab', 'money', t('repay'));
+      alerts += alertCard(t('owe', { name: nameOf(who), amount: L.fmtRM(sum) }), 'pettyOpen', '', t('repay'));
     }
     alerts += countAlert();
   }
@@ -776,7 +807,19 @@ function entryRow(e, flags) {
       ${initial(ctx, e.by)}<span class="amt ${e.sen > 0 ? 'plus' : ''}">${e.sen > 0 ? '+' : ''}${L.fmtRM(e.sen)}</span></button></li>`;
 }
 
+// Petty cash and salary share the Money tab, each with its own space.
+let salaryPaint = null;
 function renderMoney() {
+  const petty = canMoney();
+  const salary = S.me.role === 'helper' || (isAdmin() && S.members.some((m) => m.role === 'helper'));
+  const view = salary && (!petty || S.moneyView === 'salary') ? 'salary' : 'petty';
+  const seg = $('#moneyseg');
+  seg.hidden = !(petty && salary);
+  seg.innerHTML = [['petty', t('salPetty')], ['salary', t('salTitle')]].map(([k, label]) =>
+    `<button data-act="moneyView" data-id="${k}" class="${view === k ? 'on' : ''}" aria-pressed="${view === k}">${label}</button>`).join('');
+  for (const id of ['#balance', '#moneyactions', '#moneyalerts', '#history']) $(id).hidden = view !== 'petty';
+  $('#salary').hidden = view !== 'salary';
+  if (view === 'salary') return (salaryPaint ||= salaryView(ctx))($('#salary'));
   const synced = Number(recall('homeos-synced'));
   const flags = L.entryFlags(S.entries);
   const month = S.today.slice(0, 7);
@@ -1407,6 +1450,10 @@ const handlers = {
     toast(t('saved'));
   },
   log: () => logSheet(),
+  salaryGot: (id) => salaryGot(id),
+  salaryOpen: () => { S.tab = 'money'; S.moneyView = 'salary'; schedule(); },
+  pettyOpen: () => { S.tab = 'money'; S.moneyView = 'petty'; schedule(); },
+  moneyView: (id) => { S.moneyView = id; schedule(); },
   repayAsk: (id) => repaySheet(byId(S.entries, id)),
   entry: (id) => entrySheet(byId(S.entries, id)),
   export: () => exportSheet(),
@@ -1462,7 +1509,7 @@ const ctx = {
   spend: () => spendSheet(),
   note: (text) => postNote(text),
   canTell: () => push.ready(),
-  demo, byWhom, isAdmin, isScreen, isPeek, onlyLooking, kids, house, tonight, shrink, thumb, tellSender, addEvents,
+  tell, salaryGot, demo, byWhom, isAdmin, isScreen, isPeek, onlyLooking, kids, house, tonight, shrink, thumb, tellSender, addEvents,
   face: (id) => S.faces.find((x) => x.id === id)?.img || '',
   dayOf: L.dayOf,
   newId: (col) => store.newId(col),

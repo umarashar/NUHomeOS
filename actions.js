@@ -149,6 +149,24 @@ export function createActions(store, ctx) {
     reverse: (e) => cash(['cancel', label(e), -e.sen], 'rev_' + e.id, entry('reversal', -e.sen, { own: e.own, cat: e.cat, ref: e.id })),
     repay: (e, fromBox) => cash(['repay', label(e), e.sen], 'pay_' + e.id, entry('repay', e.sen, { own: !fromBox, cat: e.cat, ref: e.id })),
     addReceipt: (e, img) => logged(['receipt_add', label(e), e.sen], set('receipts', e.id, { img, by: me() }), upd('cashEntries', e.id, { hasReceipt: true })),
+    // ---------- the helper's salary record: never edited, a mistake is cancelled ----------
+    addSalary: (s) => {
+      const e = {
+        kind: 'salary', to: s.to, date: s.date, month: s.month,
+        sen: s.basicSen + (s.extraSen || 0) - (s.deductSen || 0), basicSen: s.basicSen, extraSen: s.extraSen || 0, deductSen: s.deductSen || 0,
+        feeSen: s.feeSen || 0, idr: s.idr || 0, rate: s.rate || 0, method: s.method, ref: s.ref || '', note: s.note || '', source: s.source || 'app',
+        by: me(), at: store.now(), receivedAt: null, receivedBy: null, hasReceipt: !!s.img,
+      };
+      return logged(['salary_add', s.month, e.sen], set('salaries', s.id, e), ...(s.img ? [set('salaryReceipts', s.id, { img: s.img, by: me(), to: s.to })] : []));
+    },
+    cancelSalary: (e) => logged(['salary_cancel', e.month, e.sen], set('salaries', 'rev_' + e.id, {
+      kind: 'reversal', to: e.to, date: ctx().today, month: e.month, sen: e.sen, basicSen: 0, extraSen: 0, deductSen: 0,
+      feeSen: 0, idr: 0, rate: 0, method: e.method, ref: e.id, note: '', source: 'app',
+      by: me(), at: store.now(), receivedAt: null, receivedBy: null, hasReceipt: false,
+    })),
+    confirmSalary: (e) => logged(['salary_received', e.month, e.sen], upd('salaries', e.id, { receivedAt: store.now(), receivedBy: me() })),
+    saveSalaryCfg: (to, c) => logged(['salary_setup', ''], set('salaryCfg', to, { holder: c.holder, bank: c.bank, last4: c.last4, employer: c.employer, payer: c.payer })),
+
     recordCount: ({ countedSen, systemSen, note }) =>
       logged(['count', note, countedSen], set('cashCounts', store.newId('cashCounts'), { countedSen, systemSen, diffSen: countedSen - systemSen, note, by: me(), at: store.now() })),
     adjust: (count) => cash(['adjust', count.note, count.diffSen], 'adj_' + count.id, entry('adjust', count.diffSen, { note: count.note, ref: count.id })),

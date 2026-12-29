@@ -414,3 +414,43 @@ test('profile photos: your own, or a parent for anyone', async () => {
   await assertFails(s.a.setFace(SCREEN, img));
   await assertSucceeds(h.a.setFace(HELPER, ''));
 });
+
+test('salary: admins record it, only the helper herself can see it and confirm it', async () => {
+  const d = as(DAD), h = as(HELPER), k = as(KID), s = as(SCREEN), x = as('stranger@example.com');
+  const pay = { id: 'wise_TRANSFER-1', to: HELPER, date: TODAY, month: '2026-12', basicSen: 150000, extraSen: 5000, deductSen: 1000, feeSen: 1240, idr: 5852000, rate: 3800, method: 'wise', ref: 'TRANSFER-1', img: 'data:image/jpeg;base64,AA' };
+  await assertFails(h.a.addSalary(pay));
+  await assertFails(k.a.addSalary(pay));
+  await assertFails(d.a.addSalary({ ...pay, to: MUM }));
+  await assertFails(d.a.addSalary({ ...pay, month: 'December' }));
+  await assertSucceeds(d.a.addSalary(pay));
+  await assertFails(d.a.addSalary(pay)); // the same transfer twice
+  const own = firestore.query(firestore.collection(h.db, 'salaries'), firestore.where('to', '==', HELPER));
+  assert.equal((await assertSucceeds(firestore.getDocs(own))).docs.length, 1);
+  await assertSucceeds(read(h, 'salaryReceipts/' + pay.id));
+  for (const who of [k, s, x]) {
+    await assertFails(read(who, 'salaries/' + pay.id));
+    await assertFails(read(who, 'salaryReceipts/' + pay.id));
+    await assertFails(who.store.all('salaries'));
+  }
+  const [e] = await d.store.all('salaries');
+  assert.equal(e.sen, 154000);
+  await assertFails(d.a.confirmSalary(e)); // only she can say it arrived
+  await assertSucceeds(h.a.confirmSalary(e));
+  await assertFails(h.a.confirmSalary(e));
+  await assertFails(firestore.updateDoc(firestore.doc(d.db, 'salaries/' + e.id), { sen: 1 }));
+  await assertFails(firestore.deleteDoc(firestore.doc(d.db, 'salaries/' + e.id)));
+  await assertFails(h.a.cancelSalary(e));
+  await assertSucceeds(d.a.cancelSalary(e));
+  await assertFails(d.a.cancelSalary(e));
+});
+
+test('statement details: admins write, only admins and that helper read', async () => {
+  const d = as(DAD), h = as(HELPER), k = as(KID), s = as(SCREEN);
+  const cfg = { holder: 'Sample Helper', bank: 'Sample Bank', last4: '1234', employer: 'Sample Employer', payer: 'Sample Payer' };
+  await assertFails(h.a.saveSalaryCfg(HELPER, cfg));
+  await assertFails(d.a.saveSalaryCfg(HELPER, { ...cfg, last4: '1234567890' }));
+  await assertSucceeds(d.a.saveSalaryCfg(HELPER, cfg));
+  await assertSucceeds(read(h, 'salaryCfg/' + HELPER));
+  await assertFails(read(k, 'salaryCfg/' + HELPER));
+  await assertFails(read(s, 'salaryCfg/' + HELPER));
+});
