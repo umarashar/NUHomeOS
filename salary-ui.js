@@ -3,7 +3,7 @@ import { t } from './i18n.js';
 import * as L from './logic.js';
 import { $, esc, say, facts, openSheet, closeSheet, onSubmit, choice, toast, armed } from './ui.js';
 import * as P from './salary.js';
-import { statementPDF } from './statement.js';
+import { statementDoc } from './statement.js';
 
 // The Salary half of the Money tab. Returns what paints it into a box.
 export function salaryView(app) {
@@ -49,7 +49,7 @@ export function salaryView(app) {
       ${admin() && helpers().length > 1 ? `<div class="chips">${helpers().map((h) => `<button type="button" class="chip ${h.id === who() ? 'on' : ''}" data-helper="${esc(h.id)}">${esc(h.name)}</button>`).join('')}</div>` : ''}
       ${app.S.salaryDenied ? `<p class="card alert">${t('salLocked')}</p>` : ''}
       <div class="card balance"><p class="muted small">${t('salYear')}</p><h2>${L.fmtRM(year.sen)}</h2>
-        <p class="small">${facts([year.idr ? P.fmtIDR(year.idr) : '', c?.holder, c?.last4 ? [c.bank, '•••• ' + c.last4].filter(Boolean).join(' ') : ''])}</p></div>
+        <p class="small">${facts([year.idr ? P.fmtIDR(year.idr) : '', c?.holder])}</p></div>
       ${quick}
       <button class="btn ${admin() ? '' : 'primary '}wide" id="salpdf"><i class="em">📄</i>${t('salStatement')}</button>
       ${admin() ? `<details class="salmore"><summary>${t('salMore')}</summary><div class="stack">
@@ -92,7 +92,7 @@ export function salaryView(app) {
       app.getDoc('salaryReceipts', e.id).then((r) => show(r && String(r.img).startsWith('data:image/') ? `<img class="receipt" src="${esc(r.img)}" alt="${t('receipt')}">` : `<p class="muted">${t('receiptMissing')}</p>`))
         .catch(() => show(`<p class="muted">${t('receiptMissing')}</p>`));
     }
-    if ($('#slip', s)) $('#slip', s).onclick = () => share(slip(e));
+    if ($('#slip', s)) $('#slip', s).onclick = () => view(slip(e));
     if ($('#payee', s)) $('#payee', s).onsubmit = (ev) => {
       ev.preventDefault();
       app.act(app.actions().setSalaryPayee(e, ev.target.note.value.trim()));
@@ -102,10 +102,11 @@ export function salaryView(app) {
     if ($('#cancel', s)) $('#cancel', s).onclick = (ev) => { if (armed(ev.currentTarget)) { app.act(app.actions().cancelSalary(e)); closeSheet(); } };
   }
 
-  function slip(e) {
-    const bytes = statementPDF({ cfg: cfg(), rows: [e], from: e.date, to: e.date, number: P.statementNo(), issued: app.S.today });
-    return new File([bytes], `salary-${e.month}.pdf`, { type: 'application/pdf' });
-  }
+  const made = (o, name) => {
+    const doc = statementDoc(o);
+    return { pages: doc.pages, file: new File([doc.bytes], name, { type: 'application/pdf' }) };
+  };
+  const slip = (e) => made({ cfg: cfg(), rows: [e], from: e.date, to: e.date, number: P.statementNo(), issued: app.S.today }, `salary-${e.month}.pdf`);
 
   // one tap for the usual month: a summary, the loan repayment open to change, then it goes to her
   function quickSheet(month) {
@@ -155,7 +156,7 @@ export function salaryView(app) {
     const s = openSheet(t('salFor', { month: monthName(e.month) }), `<div class="stack"><p>✓ ${esc(t('salSent', { name }))}</p>
       ${ready ? `<button class="btn primary" type="button" id="sendpdf"><i class="em">📄</i>${t('salSharePDF')}</button>` : `<button class="btn primary" type="button" id="setup">${t('salDetails')}</button><p class="muted small">${t('salNeed')}</p>`}
       <button class="btn" type="button" id="done">${t('salDone')}</button></div>`);
-    if (ready) $('#sendpdf', s).onclick = () => share(slip(e));
+    if (ready) $('#sendpdf', s).onclick = () => view(slip(e));
     else $('#setup', s).onclick = cfgSheet;
     $('#done', s).onclick = closeSheet;
   }
@@ -287,14 +288,12 @@ export function salaryView(app) {
     const field = (name, label, max, extra = '') => `<label>${label}<input name="${name}" maxlength="${max}" autocomplete="off" value="${esc(c[name] || '')}" ${extra}></label>`;
     const s = openSheet(t('salDetails'), `<form class="stack" novalidate>
       ${field('holder', t('salHolder'), 80, 'autocapitalize="words"')}
-      ${field('bank', t('salBankName'), 60)}
-      ${field('last4', t('salLast4'), 4, 'inputmode="numeric"')}
       ${field('employer', t('salEmployer'), 80, 'autocapitalize="words"')}
       ${field('payer', t('salPayer'), 80, 'autocapitalize="words"')}
       <p class="error" role="alert"></p>
       <button class="btn primary">${t('save')}</button></form>`);
     onSubmit(s, (f) => {
-      const v = { holder: f.holder.value.trim(), bank: f.bank.value.trim(), last4: P.last4(f.last4.value), employer: f.employer.value.trim(), payer: f.payer.value.trim() };
+      const v = { holder: f.holder.value.trim(), bank: '', last4: '', employer: f.employer.value.trim(), payer: f.payer.value.trim() };
       if (!P.statementReady(v)) { $('.error', s).textContent = t('salNeed'); return; }
       app.act(app.actions().saveSalaryCfg(to, v));
       closeSheet();
@@ -333,14 +332,16 @@ export function salaryView(app) {
     update();
     onSubmit(s, () => {
       const [from, until] = range(), number = P.statementNo();
-      const bytes = statementPDF({ cfg: c, rows: rows(), from, to: until, number, issued: today });
-      share(new File([bytes], `salary-statement-${from}-to-${until}.pdf`, { type: 'application/pdf' }));
+      view(made({ cfg: c, rows: rows(), from, to: until, number, issued: today }, `salary-statement-${from}-to-${until}.pdf`));
     });
   }
 
-  // a second tap, so the phone lets the app open its share sheet
-  function share(file) {
-    const s = openSheet(t('salStatement'), `<p>${esc(file.name)}</p><button class="btn primary wide" id="savefile">${t('saveFile')}</button>`);
+  // shows the pages; saving is a second tap, so the phone lets the app open its share sheet
+  function view({ pages, file }) {
+    const s = openSheet(t('salStatement'), `<button class="btn primary wide" type="button" id="savefile">${t('salSavePDF')}</button>
+      <p class="muted small">${t('salZoom')}</p><div class="pdfview">${pages.join('')}</div>`);
+    const shown = $('.pdfview', s);
+    shown.onclick = () => shown.classList.toggle('big');
     $('#savefile', s).onclick = () => {
       if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
       else {
