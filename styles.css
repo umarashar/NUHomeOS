@@ -1241,7 +1241,7 @@ html .pickpage input.picksearch[type="search"] { box-sizing: border-box; width: 
 .pickcats button[aria-pressed="true"], .pickunits button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .pickscroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 16px; }
 .pickgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px; }
-.picktile { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; padding: 25px 4px; border: 2px solid transparent; border-radius: 22px; background: var(--card); color: var(--ink); font: inherit; font-size: 0.78rem; font-weight: 700; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.picktile { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; padding: 25px 1px; border: 2px solid transparent; border-radius: 22px; background: var(--card); color: var(--ink); font: inherit; font-size: 0.72rem; font-weight: 700; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 .picktile .li { width: 30px; height: 30px; }
 .picktile small { font-size: 0.72rem; color: var(--accent); }
 .picktile.on { background: var(--accent-soft); }
