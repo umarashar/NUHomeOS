@@ -1,4 +1,6 @@
 // Pictures for things, so lists can be read at a glance in any language.
+import { ART, PICKS } from './icons.js';
+
 export const CAT_PIC = { groceries: '🛒', cleaning: '🧽', toiletries: '🧴', baby: '🍼', household: '🏠' };
 export const SPEND_PIC = { groceries: '🛒', household: '🏠', transport: '🚗', baby: '🍼', medical: '💊', other: '🧾' };
 
@@ -71,14 +73,46 @@ const ITEMS = [
 ].map(([words, pic, cat]) => ({ re: new RegExp(`(^|[^a-z])(${words})($|[^a-z])`, 'i'), pic, cat }));
 
 const find = (name) => ITEMS.find((x) => x.re.test(String(name)));
-export const guessCat = (name) => find(name)?.cat || 'groceries';
+
+// The thing in the category list that a typed name means, if any. All of its names in every language count.
+const EXACT = new Map(), INSIDE = [];
+for (const [i, g, a, c, names, alt] of PICKS) {
+  const p = { i, g, a, c };
+  for (const n of [...names, ...(alt ? alt.split('|') : [])]) {
+    const word = n.toLowerCase();
+    if (!EXACT.has(word)) EXACT.set(word, p);
+    INSIDE.push([new RegExp(`(^|[^a-z])${word.replace(/[^a-z ]/g, '.')}($|[^a-z])`), word, p]);
+  }
+}
+INSIDE.sort((a, b) => b[1].length - a[1].length);
+export function pickOf(name) {
+  const said = String(name).trim().toLowerCase();
+  if (EXACT.has(said)) return EXACT.get(said);
+  const within = (two) => INSIDE.find(([re, word]) => word.includes(' ') === two && re.test(said))?.[2];
+  return within(true) || (find(said) ? null : within(false)) || null;
+}
+export const guessCat = (name) => pickOf(name)?.c || find(name)?.cat || 'groceries';
 export const itemPic = (name, cat) => find(name)?.pic || CAT_PIC[cat] || '🛒';
 
 // Where to look for it in the shop. Food is split up so the list can be walked aisle by aisle.
 const FRESH = new Set([...'🧄🧅🥔🍅🥕🥬🥦🍄🫚🍌🍊🍋🍎🥥', '🌶️']), MEAT = new Set([...'🍗🥩🐟🦐']);
 export const AISLES = { fresh: ['🥬', 'p-green'], meat: ['🍗', 'p-rose'], groceries: ['🛒', 'p-sand'], cleaning: ['🧽', 'p-blue'], toiletries: ['🧴', 'p-lavender'], baby: ['🍼', 'p-teal'], household: ['🏠', 'p-peach'] };
-export const aisleOf = (i) => { const pic = i.cat === 'groceries' && itemPic(i.name, i.cat); return FRESH.has(pic) ? 'fresh' : MEAT.has(pic) ? 'meat' : AISLES[i.cat] ? i.cat : 'groceries'; };
+export const aisleOf = (i) => { const p = pickOf(i.name); if (p && p.c === i.cat) return p.a; const pic = i.cat === 'groceries' && itemPic(i.name, i.cat); return FRESH.has(pic) ? 'fresh' : MEAT.has(pic) ? 'meat' : AISLES[i.cat] ? i.cat : 'groceries'; };
 export const aisleShade = (i) => AISLES[aisleOf(i)][1];
+// Line icons for the shopping list. A name we do not know gets the picture of what it is like, or of its aisle.
+const LIKE = { '🍼': 'Formula tin', '🧻': 'Tissues', '🧷': 'Diapers', '🥣': 'Cereal', '🍽️': 'Dish soap', '🧺': 'Laundry detergent', '🌸': 'Air freshener', '🗑️': 'Bin bags', '🧽': 'Sponge', '🪥': 'Toothbrush', '🧴': 'Shampoo',
+  '🪒': 'Razor', '🧼': 'Bar soap', '🔋': 'Battery', '💡': 'Light bulb', '🕯️': 'Candle', '🦟': 'Insect repellent', '💊': 'Medicine', '🔥': 'Gas cylinder', '🥡': 'Containers', '🍨': 'Ice cream', '🥥': 'Coconut', '🥛': 'Milk', '🥚': 'Eggs', '🍚': 'Rice bag',
+  '🍞': 'Bread', '🍗': 'Chicken', '🥩': 'Beef', '🐟': 'Fish', '🦐': 'Prawn', '🧄': 'Garlic', '🧅': 'Onion', '🌶️': 'Chilli', '🥔': 'Potato', '🍅': 'Tomato', '🥕': 'Carrot', '🥬': 'Leafy greens', '🥦': 'Broccoli', '🍄': 'Mushroom', '🫚': 'Ginger',
+  '🍛': 'Spices', '🍌': 'Banana', '🍊': 'Orange', '🍋': 'Lemon', '🍎': 'Apple', '🍝': 'Pasta', '🍜': 'Instant noodles', '🛢️': 'Cooking oil', '🍬': 'Sugar', '🧂': 'Salt', '🌾': 'Flour', '🥫': 'Canned food', '☕': 'Coffee', '🍵': 'Tea',
+  '🧃': 'Juice box', '💧': 'Water', '🧀': 'Cheese', '🧈': 'Butter', '🍪': 'Cookies' };
+const AISLE_ICON = { fresh: 'Leafy greens', meat: 'Fish', groceries: 'Groceries', cleaning: 'Spray cleaner', toiletries: 'Shampoo', baby: 'Baby bottle', household: 'Home' };
+export function lineIcon(key) {
+  const [d, x, y] = ART[key] || ART.Groceries;
+  return `<svg class="li" viewBox="${x} ${y} 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+}
+export const itemIcon = (name, cat) => lineIcon(pickOf(name)?.i || LIKE[find(name)?.pic] || AISLE_ICON[cat] || 'Groceries');
+export const aisleIcon = (aisle) => lineIcon(AISLE_ICON[aisle]);
+
 // The list as [aisle, items], in the order a shop is walked, leaving out empty ones.
 export const byAisle = (items) => Object.keys(AISLES).map((a) => [a, items.filter((i) => aisleOf(i) === a)]).filter(([, list]) => list.length);
 

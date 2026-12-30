@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import * as L from './logic.js';
 import { createActions } from './actions.js';
 import { demoStore } from './store-demo.js';
-import { guessCat, itemPic } from './pictures.js';
+import { guessCat, itemPic, pickOf, aisleOf, itemIcon } from './pictures.js';
+import { ART, PICKS } from './icons.js';
 import * as M from './mealplan.js';
 import { calculated, timesFor, nextPrayer } from './solat.js';
 
@@ -373,4 +374,15 @@ test('bedtime: on time, later, skipped, for guests, and gone by morning', () => 
   assert.equal(L.tonightNow(doc, '2026-12-27', at(5, 59)).mute, true);
   assert.equal(L.tonightNow(doc, '2026-12-27', at(6, 0)).mute, false);
   assert.ok(L.isNight(cfg, at(23, 0)) && L.isNight(cfg, at(3, 0)) && !L.isNight(cfg, at(6, 0)) && !L.isNight(cfg, at(21, 0)));
+});
+
+test('line icons and categories for typed and picked things', () => {
+  for (const [name, icon, cat] of [['Susu segar', 'Glass of milk', 'groceries'], ['Fresh milk 2L', 'Glass of milk', 'groceries'], ['Fish sauce', 'Fish sauce', 'groceries'], ['Sabun cuci piring', 'Dish soap', 'cleaning'], ['Baby wipes', 'Wet wipes', 'baby']]) {
+    assert.equal(pickOf(name)?.i, icon, name);
+    assert.equal(guessCat(name), cat, name);
+  }
+  assert.equal(aisleOf({ name: 'Tembikai', cat: 'groceries' }), 'fresh');
+  assert.equal(aisleOf({ name: 'Ikan bilis', cat: 'groceries' }), 'meat');
+  for (const [icon, , , , names] of PICKS) for (const n of names) assert.ok(ART[pickOf(n).i], icon + ': ' + n);
+  for (const n of ['Panadol', 'Something odd']) assert.match(itemIcon(n, 'groceries'), /^<svg /);
 });
