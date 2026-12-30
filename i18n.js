@@ -134,6 +134,7 @@ const S = {
   pEvent: ['An Event', 'Acara', 'Acara'],
   addEvent: ['Add Event', 'Tambah Acara', 'Tambah Acara'],
   editEvent: ['Edit Event', 'Ubah Acara', 'Ubah Acara'],
+  event: ['Event', 'Acara', 'Acara'],
   eventWhat: ['What’s Happening?', 'Apa Acaranya?', 'Ada Acara Apa?'],
   eventTime: ['Time', 'Masa', 'Waktu'],
   allDay: ['All Day', 'Sepanjang Hari', 'Sepanjang Hari'],

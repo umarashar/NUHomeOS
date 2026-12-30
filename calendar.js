@@ -44,8 +44,23 @@ export const holidayRows = (day) => holidaysOn(day, getLang()).map((h) => `<div 
 export function openEvent(app, id, day) {
   const e = app.S.events.find((x) => x.id === id);
   if (!e) return;
-  if (mayChange(app, e)) eventSheet(app, e, day);
-  else toast([e.title, fmtHours(e), forWhom(app, e)].join(' · '));
+  eventCard(app, e, day || e.day);
+}
+
+// A tap only shows the event. Changing it is a second, deliberate tap.
+function eventCard(app, e, day) {
+  const { from, to } = L.eventSpan(e, day);
+  const full = (d) => app.fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' });
+  const line = (icon, text) => (text ? `<p><i class="em">${icon}</i><span>${esc(text)}</span></p>` : '');
+  const s = openSheet(t('event'), `<div class="evcard ${shadeOf(app, e.who)}">
+    <span class="pic">${eventPic(e.title)}</span><h3>${say(e.title)}</h3>
+    ${line('📅', to > from ? full(from) + ' – ' + full(to) : full(from))}
+    ${line('🕒', fmtHours(e))}
+    ${line('🔁', repeats(e))}
+    ${line('👥', forWhom(app, e))}</div>
+    ${mayChange(app, e) ? `<button class="btn primary wide" type="button" id="edit">${t('editEvent')}</button>` : ''}`);
+  const edit = $('#edit', s);
+  if (edit) edit.onclick = () => eventSheet(app, e, day);
 }
 
 /* ---------- day and five days: one timeline ---------- */
