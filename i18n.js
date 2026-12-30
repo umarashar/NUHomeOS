@@ -471,6 +471,7 @@ const S = {
   addStarters: ['Add Starter Recipes', 'Tambah Resipi Permulaan', 'Tambah Resep Awal'],
   and: ['and', 'dan', 'dan'],
   atHome: ['Already at home', 'Sudah ada di rumah', 'Sudah ada di rumah'],
+  azanFail: ['Recording did not play ({why}). Tap to stop.', 'Rakaman tidak dimainkan ({why}). Tekan untuk berhenti.', 'Rekaman tidak diputar ({why}). Ketuk untuk berhenti.'],
   azanHint: ['It plays on the big screen only. Phones get an alert with their usual sound.', 'Ia berkumandang di skrin besar sahaja. Telefon menerima makluman dengan bunyi biasa.', 'Hanya berkumandang di layar besar. Ponsel menerima pemberitahuan dengan suara biasa.'],
   azanSettings: ['Choose When the Azan Plays', 'Pilih Bila Azan Berkumandang', 'Pilih Kapan Azan Berkumandang'],
   azanWhich: ['Azan on the Big Screen', 'Azan di Skrin Besar', 'Azan di Layar Besar'],
