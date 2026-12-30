@@ -80,21 +80,25 @@ async function start(i, at) {
   bar.innerHTML = `<span class="pic">🕌</span><span class="words"><b>${NAMES[i]}, ${esc(clock(at, true))}</b><small>${t('tapStop')}</small></span>`;
   bar.onclick = stopAzan;
   document.body.append(bar);
-  const src = (i === 0 && await load('azan-subuh.mp3')) || await load('azan.mp3');
+  const subuh = i === 0 && await load('azan-subuh.mp3');
+  const name = subuh ? 'azan-subuh.mp3' : 'azan.mp3', copy = subuh || await load(name);
   if (mine !== round) return; // stopped while it was loading
   const quiet = (why) => { $('small', bar).textContent = t('azanFail', { why }); chime([523, 659, 784, 659, 523]); setTimeout(() => { if (playing) stopAzan(); }, 60000); };
-  if (!src) return quiet(missed);
+  if (!copy) return quiet(missed);
+  const file = './' + name;
   player = player || new Audio();
-  player.src = src;
   player.onended = stopAzan;
-  try { await player.play(); } catch (err) {
-    console.error('azan', err);
+  // The file itself first: some screens cannot play a copy held in memory. The copy still serves with no internet.
+  let why = '';
+  for (const src of [file, copy]) {
+    player.src = src;
+    try { await player.play(); return; } catch (err) { console.error('azan', err); why = err.name; }
     if (mine !== round) return;
-    try {
-      const stop = await playRecording(src, stopAzan);
-      if (mine !== round) stop(); else hush = stop;
-    } catch (again) { console.error('azan', again); if (mine === round) quiet(`${err.name}, ${again.name}: ${again.message || ''}`.slice(0, 90)); }
   }
+  try {
+    const stop = await playRecording(file, stopAzan);
+    if (mine !== round) stop(); else hush = stop;
+  } catch (err) { console.error('azan', err); if (mine === round) quiet(`${why}, ${err.name}: ${err.message || ''}`.slice(0, 90)); }
 }
 export const testAzan = (app) => { stopAzan(); const n = next(app); start(n.i, n.at); };
 // Looked at every few seconds. It only ever starts within two minutes of the time, so a screen that was asleep stays quiet.
