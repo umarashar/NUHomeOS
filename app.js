@@ -21,7 +21,7 @@ import { openPhotos, mayAdd } from './photos.js';
 import { openMagic, readRecipe } from './magic.js';
 import { applyDaylight } from './daylight.js';
 import { createOutbox } from './outbox.js';
-import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, fmtClock, calTitle } from './calendar.js';
+import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, openHoliday, fmtClock, calTitle } from './calendar.js';
 
 const demo = !firebaseConfig;
 // Log lines are only sent once the published rules are known to accept them.
@@ -166,7 +166,7 @@ addEventListener('pagehide', () => outbox.flush());
 function saveEvent(item, v) {
   const id = item?.id || store.newId('events');
   act(item ? actions.editEvent(item, v) : actions.addEvent({ ...v, id }));
-  if (item && item.title === v.title && item.day === v.day && (item.end || '') === v.end && item.time === v.time && (item.until || '') === v.until) return toast(t('saved'));
+  if (item && item.title === v.title && item.day === v.day && (item.end || '') === v.end && item.time === v.time && (item.until || '') === v.until && (item.place || '') === (v.place || '')) return toast(t('saved'));
   const unsent = outbox.find(id);
   tellFamily(item && unsent?.kind !== 'event' ? 'eventChange' : 'event', id, v);
   toast(t('saved'));
@@ -1349,6 +1349,7 @@ const handlers = {
     s.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { say(b.dataset.go); closeSheet(); }; });
   },
   page: (id) => setPage(ctx, id),
+  holiday: (both) => { const [day, i] = both.split('|'); openHoliday(ctx, day, Number(i)); },
   event: (both) => { const [id, day] = both.split('|'); openEvent(ctx, id, day); },
   wallNotes: () => openSheet(t('notes'), `${[...S.notes].sort((a, b) => b.at - a.at).map((n) => `<div class="card">${esc(n.text)}<p class="muted small">${esc(nameOf(n.by))} · ${fmtDate(L.dayOf(n.at))}</p></div>`).join('')}<button class="btn primary wide" data-act="addNote"><i class="em">＋</i>${t('addNote')}</button>`),
   reply: (both) => reply(ctx, both),

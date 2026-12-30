@@ -135,6 +135,8 @@ const S = {
   addEvent: ['Add Event', 'Tambah Acara', 'Tambah Acara'],
   editEvent: ['Edit Event', 'Ubah Acara', 'Ubah Acara'],
   event: ['Event', 'Acara', 'Acara'],
+  where: ['Location', 'Lokasi', 'Lokasi'],
+  details: ['Notes', 'Nota', 'Catatan'],
   eventWhat: ['What’s Happening?', 'Apa Acaranya?', 'Ada Acara Apa?'],
   eventTime: ['Time', 'Masa', 'Waktu'],
   allDay: ['All Day', 'Sepanjang Hari', 'Sepanjang Hari'],
