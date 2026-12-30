@@ -350,7 +350,7 @@ html.tv .ini.huge { width: 7.2rem; height: 7.2rem; font-size: 3.4rem; }
 
 /* home */
 .walltop { flex: none; display: flex; align-items: center; gap: 1.2rem; }
-.clock { font-size: 3.7rem !important; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.clock { font-size: 3.7rem !important; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
 .date { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
 .pillbox { display: inline-block; margin-top: 0.25rem; padding: 0.15rem 0.7rem; border-radius: 1rem; background: var(--hol-soft); font-size: 0.85rem; font-weight: 700; }
 .nexts { flex: none; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 0.8rem; height: 9.7rem; }
@@ -673,13 +673,13 @@ button.pillrow { width: 100%; border: 0; text-align: left; }
 #prayers { margin-bottom: 4px; }
 .prayers > span { flex: 1 1 0; min-width: 0; padding: 8px 0; border-radius: 20px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .prayers small { font-size: 0.78rem; font-weight: 500; line-height: 1.3; }
-.prayers b { font-size: 1.05rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.prayers b { font-size: 1.05rem; line-height: 1.2; }
 .prayers .on { background: var(--accent); color: #fff; }
 .nextpray { display: flex; align-items: center; gap: 14px; background: var(--pc); }
 .nextpray .pic { font-size: 2.4rem; line-height: 1; }
 .nextpray b { font-size: 1.35rem; line-height: 1.25; }
 .praytime { min-height: 48px; padding: 0 8px 0 4px; }
-.praytime b { font-variant-numeric: tabular-nums; }
+.praytime b { }
 #azan { position: fixed; z-index: 36; left: 0; right: 0; bottom: 1.6rem; width: max-content; margin: 0 auto; border: 0; border-radius: 2.2rem; padding: 0.7rem 2rem 0.7rem 1.3rem; background: #2c5069; color: #fff; display: flex; align-items: center; gap: 1rem; text-align: left; box-shadow: 0 0.4rem 1.6rem rgb(0 0 0 / 0.35); white-space: nowrap; }
 #azan .pic { font-size: 2.6rem; line-height: 1; }
 #azan b { font-size: 1.5rem; line-height: 1.2; }
@@ -912,7 +912,7 @@ html.bedtime #page { background: #17161f; color: #f3ecdf; padding: 1.7rem; }
 .bed header .pic { font-size: 4.4rem; line-height: 1; }
 html.tv .bed h1 { font-size: 2.6rem; }
 .bed header p { margin-top: 0.2rem; font-size: 1.15rem; }
-.bedclock { font-size: 3.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.bedclock { font-size: 3.4rem; line-height: 1; }
 .bedbtns { flex: none; display: flex; flex-direction: column; gap: 0.5rem; }
 .bedbtns .btn { min-width: 13rem; background: #34313f; color: #f3ecdf; }
 html.tv .sosbtn { background: #8f2b27; color: #fff; }
@@ -957,7 +957,7 @@ html.tv .goodnight h1 { font-size: 3.6rem; max-width: 22em; }
 .info { position: absolute; inset: 0; }
 .shade { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: linear-gradient(transparent, rgb(0 0 0 / 0.62)); }
 .over { position: absolute; left: 2.4rem; right: 2.4rem; bottom: 2rem; display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; text-shadow: 0 0.05rem 0.6rem rgb(0 0 0 / 0.55); }
-.photoclock { display: block; font-size: 6rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.photoclock { display: block; font-size: 6rem; line-height: 1; letter-spacing: -0.03em; }
 .photodate { margin-top: 0.3rem; font-size: 1.35rem; font-weight: 700; }
 .lines { min-width: 0; text-align: right; font-size: 1.25rem; font-weight: 700; line-height: 1.6; }
 .onphoto { width: auto; flex: none; background: none; color: #fff; text-shadow: inherit; }
@@ -966,7 +966,7 @@ html.tv .goodnight h1 { font-size: 3.6rem; max-width: 22em; }
 .onphoto b { font-size: 1.4rem; }
 .onphoto .on { background: rgb(255 255 255 / 0.26); }
 .nightclock { position: absolute; left: 2.4rem; bottom: 2rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.9rem; color: #7d786f; }
-.nightclock b { font-size: 6rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.nightclock b { font-size: 6rem; line-height: 1; letter-spacing: -0.03em; }
 .nightclock span { font-size: 1.4rem; font-weight: 600; }
 /* at night the photos stay, turned well down so the screen does not light up the room */
 #saver.night .shot { filter: brightness(0.25); }
@@ -1304,3 +1304,5 @@ html.tv .wallhead .headbtns { flex-wrap: wrap; justify-content: flex-end; }
 html.tv .headbtns .btn > .li { width: 1.25em; height: 1.25em; margin-right: 8px; vertical-align: -0.25em; }
 
 .ampm { margin-left: 0.14em; font-size: 0.32em; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
+.prayers b { white-space: nowrap; }
+.prayers .ampm { font-size: 0.68em; margin-left: 0.12em; }
