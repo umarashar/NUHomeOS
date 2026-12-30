@@ -1,5 +1,5 @@
 // Keeps the app opening with no signal. Newest files when online, saved copy otherwise.
-const CACHE = 'homeos-v44';
+const CACHE = 'homeos-v45';
 const FILES = ['./', './index.html', './styles.css', './app.js', './i18n.js', './logic.js', './actions.js',
   './store-firebase.js', './store-demo.js', './config.js', './firebase.js', './manifest.webmanifest',
   './ui.js', './salary.js', './salary-ui.js', './statement.js', './pdf.js', './pictures.js', './icons.js', './emoji-icons.js', './picker.js', './push.js', './fun.js', './shop.js', './kids.js', './bigscreen.js', './calendar.js', './daylight.js', './outbox.js', './holidays.js', './people.js', './ping.js', './solat.js', './prayers.js', './mealplan.js', './meals.js', './starters.js', './tonight.js', './saver.js', './film.js', './photos.js', './magic.js', './nunito.woff2', './emoji.woff2',
@@ -15,7 +15,8 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // a player asking for part of a file goes straight to the server: a saved whole copy would be refused
+  if (e.request.method !== 'GET' || url.origin !== location.origin || e.request.headers.has('range')) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const saved = await cache.match(e.request, { ignoreSearch: true });
