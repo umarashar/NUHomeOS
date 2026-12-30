@@ -53,13 +53,15 @@ export function prayersSheet(app) {
 // azan.mp3 sits beside the app. If there is also an azan-subuh.mp3, it is used at Subuh. Without a file, a soft chime plays.
 let player = null, playing = '', hush = null, round = 0;
 const files = {};
+let missed = '';
 async function load(name) {
   if (files[name] !== undefined) return files[name];
   try {
     const res = await fetch('./' + name);
     const type = res.headers.get('content-type') || '';
-    files[name] = res.ok && !type.includes('html') ? URL.createObjectURL(await res.blob()) : '';
-  } catch { return ''; } // offline: look again next time
+    if (!res.ok || type.includes('html')) { missed = `${name}: ${res.status}`; return ''; }
+    files[name] = URL.createObjectURL(await res.blob());
+  } catch (err) { missed = `${name}: ${err.name}`; return ''; } // offline: look again next time
   return files[name];
 }
 export const azanOn = () => !!playing;
@@ -80,8 +82,8 @@ async function start(i, at) {
   document.body.append(bar);
   const src = (i === 0 && await load('azan-subuh.mp3')) || await load('azan.mp3');
   if (mine !== round) return; // stopped while it was loading
-  const quiet = () => { chime([523, 659, 784, 659, 523]); setTimeout(() => { if (playing) stopAzan(); }, 60000); };
-  if (!src) return quiet();
+  const quiet = (why) => { $('small', bar).textContent = t('azanFail', { why }); chime([523, 659, 784, 659, 523]); setTimeout(() => { if (playing) stopAzan(); }, 60000); };
+  if (!src) return quiet(missed);
   player = player || new Audio();
   player.src = src;
   player.onended = stopAzan;
@@ -91,7 +93,7 @@ async function start(i, at) {
     try {
       const stop = await playRecording(src, stopAzan);
       if (mine !== round) stop(); else hush = stop;
-    } catch (again) { console.error('azan', again); if (mine === round) quiet(); }
+    } catch (again) { console.error('azan', again); if (mine === round) quiet(`${err.name}, ${again.name}: ${again.message || ''}`.slice(0, 90)); }
   }
 }
 export const testAzan = (app) => { stopAzan(); const n = next(app); start(n.i, n.at); };
