@@ -4,6 +4,7 @@
 <style>
 body{margin:0;background:#1d1d1d;color:#eee;font:24px system-ui,sans-serif;padding:32px;text-align:center}
 button{font:inherit;padding:20px 28px;margin:8px;border-radius:16px;border:0;background:#d8c3a0;color:#222}
+video.fill{position:fixed;inset:0;width:100vw;height:100vh;max-height:none;margin:0;object-fit:cover;z-index:9}
 video{display:block;width:100%;max-height:60vh;margin:24px auto;background:#000}
 p{max-width:720px;margin:12px auto}
 </style></head><body>
@@ -11,6 +12,7 @@ p{max-width:720px;margin:12px auto}
 <p>Tap one, leave the screen alone for 15 minutes, and see whether LG's screensaver appears.</p>
 <button id="a">Test 1: video file</button>
 <button id="b">Test 2: live photo-style video</button>
+<button id="t">Test 3: fills the window, no full screen</button>
 <p id="s">Not started.</p>
 <video id="v" muted playsinline loop></video>
 <canvas id="c" width="1280" height="720" hidden></canvas>
@@ -25,6 +27,7 @@ function draw(){
   x.fillText(Math.floor(t/60)+' min '+Math.floor(t%60)+' s',640,320);
 }
 function run(name){
+  v.classList.remove('fill');
   var full=v.requestFullscreen||v.webkitRequestFullscreen||v.webkitEnterFullscreen;
   if(full){try{var f=full.call(v);if(f&&f.catch)f.catch(function(){s.textContent+=' Full screen was refused.'})}catch(e){s.textContent+=' Full screen was refused.'}}
   else s.textContent+=' Full screen not supported.';
@@ -40,4 +43,13 @@ document.getElementById('b').onclick=function(){
   clearInterval(timer);start=Date.now();draw();timer=setInterval(draw,200);
   v.removeAttribute('src');v.srcObject=c.captureStream(5);run('Test 2');
 };
+document.getElementById('t').onclick=function(){
+  if(!c.captureStream){s.textContent='Test 3 is not supported on this screen.';return}
+  var out=document.fullscreenElement&&document.exitFullscreen();
+  clearInterval(timer);start=Date.now();draw();timer=setInterval(draw,200);
+  v.removeAttribute('src');v.srcObject=c.captureStream(5);v.classList.add('fill');
+  var p=v.play();s.textContent='Test 3 started at '+new Date().toLocaleTimeString()+'.';
+  if(p&&p.catch)p.catch(function(e){v.classList.remove('fill');s.textContent='Could not play: '+e.message});
+};
+v.onclick=function(){v.classList.remove('fill')};
 </script></body></html>
