@@ -88,16 +88,19 @@ async function change(app) {
   timer = setTimeout(() => change(app), app.S.photos.length > 1 ? wait : 60000);
 }
 const clockNow = () => new Intl.DateTimeFormat(locale(), { timeZone: L.TZ, hour: 'numeric', minute: '2-digit' }).format(new Date()).replace(/\s?[ap]\.?m\.?|\s?(PG|TGH|PTG|MLM)/i, '');
+// Each digit has its own blank strip on the left. Pull the clock back by it, so its edge lines up with the words below.
+const BEARING = { 1: 0.075, 2: 0.03, 3: 0.015, 4: 0.015, 5: 0.045, 6: 0.03, 7: 0.03, 8: 0.015, 9: 0.015 };
+const edge = (time) => `style="margin-left:-${BEARING[time[0]] || 0}em"`;
 function words(app) {
   const S = app.S, date = esc(app.fmtDate(S.today, { weekday: 'long', day: 'numeric', month: 'long' }));
   if (showing === 'night') {
-    return `<div class="nightclock"><b>${esc(clockNow())}</b><span>${esc(subuhLine(app))}</span></div>`;
+    return `<div class="nightclock"><b ${edge(clockNow())}>${esc(clockNow())}</b><span>${esc(subuhLine(app))}</span></div>`;
   }
   const soon = showing === 'guest' ? null : L.upcoming(S.events, S.today, L.minuteOfDay(new Date()), { days: 1, most: 1 })[0];
   const right = showing === 'guest' ? strip(app, 'onphoto')
     : `<div class="lines">${soon ? `<p><i class="em">${eventPic(soon.e.title)}</i>${say((soon.day === S.today ? '' : t('tomorrow') + ': ') + soon.e.title)}${soon.hours ? ', ' + esc(fmtHours(soon.e).split(' – ')[0].replace(/ /g, '\u00a0')) : ''}</p>` : ''}<p><i class="em">🕌</i>${esc(nextLine(app))}</p></div>`;
   if (showing === 'day' && !app.house().frameInfo) return '';
-  return `<div class="shade"></div><div class="over"><div><b class="photoclock">${esc(clockNow())}</b><p class="photodate">${date}</p></div>${right}</div>`;
+  return `<div class="shade"></div><div class="over"><div><b class="photoclock" ${edge(clockNow())}>${esc(clockNow())}</b><p class="photodate">${date}</p></div>${right}</div>`;
 }
 function guestPanel(app) {
   return Date.now() - tapped < 12000 ? `<div class="guestpanel"><p><b>${t('guestOn')}</b></p><button class="btn holdbtn" id="gend">${t('holdGuestEnd')}</button><button class="btn holdbtn sosbtn" id="ghelp"><i class="em">🆘</i>${t('helpHold')}</button></div>` : '';

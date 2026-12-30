@@ -963,7 +963,7 @@ html.tv .goodnight h1 { font-size: 3.6rem; max-width: 22em; }
 .onphoto b { font-size: 1.4rem; }
 .onphoto .on { background: rgb(255 255 255 / 0.26); }
 .nightclock { position: absolute; left: 2.4rem; bottom: 2rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.9rem; color: #7d786f; }
-.nightclock b { font-size: 11rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.nightclock b { font-size: 6rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .nightclock span { font-size: 1.4rem; font-weight: 600; }
 /* at night the photos stay, turned well down so the screen does not light up the room */
 #saver.night .shot { filter: brightness(0.25); }
