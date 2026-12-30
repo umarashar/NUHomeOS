@@ -1,8 +1,5 @@
 // NUHomeOS connection to Firebase. These values are public by design:
 // your data is protected by sign-in and firestore.rules.
-// Google Places key for location suggestions; see README. Empty = suggestions off.
-export const placesKey = '';
-
 export const firebaseConfig = {
   apiKey: "AIzaSyCcf40CEIViEJ8BxOnsi3hG4Fs0GcPP5qo",
   authDomain: "nuhome-os.firebaseapp.com",

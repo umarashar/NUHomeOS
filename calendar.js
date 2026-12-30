@@ -5,7 +5,6 @@ import { $, esc, say, facts, openSheet, closeSheet, onSubmit, choice, toast, syn
 import * as L from './logic.js';
 import { eventPic, taskPic } from './pictures.js';
 import { holidaysOn, holidayAbout } from './holidays.js';
-import * as config from './config.js';
 import { initial, initials, shade, shadeOf } from './people.js';
 
 let view = '', picked = '', only = '';
@@ -251,35 +250,6 @@ const TIMES = ['', '12:00', '18:00', '19:00', '20:00', '21:00'];
 const LENGTHS = [0, 30, 60, 90, 120, 180, 240];
 const lengthName = (min) => (!min ? t('notSure') : min < 60 ? t('minutes', { n: min }) : t('hours', { n: String(min / 60).replace('.5', '½').replace(/^0½/, '½') }));
 
-// Google's suggestions under the location box. Off until config.js has a placesKey.
-function suggestPlaces(input, box) {
-  const key = config.placesKey;
-  if (!key) return;
-  const session = crypto.randomUUID();
-  let timer, latest = 0;
-  const hide = () => { box.hidden = true; box.textContent = ''; };
-  input.addEventListener('input', () => {
-    clearTimeout(timer);
-    const asked = input.value.trim(), turn = ++latest;
-    if (asked.length < 3) return hide();
-    timer = setTimeout(async () => {
-      try {
-        const res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key },
-          body: JSON.stringify({ input: asked, sessionToken: session, languageCode: getLang(), locationBias: { circle: { center: { latitude: 3.139, longitude: 101.687 }, radius: 50000 } } }),
-        });
-        if (!res.ok) throw new Error('places ' + res.status);
-        const found = ((await res.json()).suggestions || []).map((x) => x.placePrediction?.text?.text).filter(Boolean).slice(0, 5);
-        if (turn !== latest) return;
-        box.innerHTML = found.map((name) => `<button type="button">${esc(name)}</button>`).join('') + (found.length ? '<small translate="no">Google Maps</small>' : '');
-        box.hidden = !found.length;
-        box.querySelectorAll('button').forEach((b) => { b.onclick = () => { input.value = b.textContent.slice(0, 120); latest++; hide(); }; });
-      } catch (err) { console.error(err.message); hide(); }
-    }, 350);
-  });
-}
-
 // `use` receives the details instead of saving them, for events that are not on the calendar yet.
 export function eventSheet(app, item, day, at = '', use = null) {
   const time = item ? item.time : at;
@@ -291,7 +261,6 @@ export function eventSheet(app, item, day, at = '', use = null) {
     <div class="chips">${PRESETS.map((k) => `<button type="button" class="chip add" data-preset="${esc(t(k))}"><i class="em">${eventPic(t(k))}</i>${t(k)}</button>`).join('')}</div>
     <label>${t('eventWhat')}<input name="title" autocapitalize="words" maxlength="80" value="${esc(item?.title || '')}" required></label>
     <label>${t('where')}<input name="place" maxlength="120" autocomplete="off" value="${esc(item?.place || '')}"></label>
-    <div class="places" hidden></div>
     <label>${t('details')}<textarea name="note" rows="2" maxlength="300">${esc(item?.note || '')}</textarea></label>
     <label>${t('startDate')}<input name="date" type="date" value="${esc(item ? item.day : day)}" required></label>
     <label>${t('endDate')}<input name="end" type="date" value="${esc(item ? (item.end > item.day ? item.end : item.day) : day)}"></label>
@@ -317,7 +286,6 @@ export function eventSheet(app, item, day, at = '', use = null) {
   form.addEventListener('change', showLength);
   form.elements.clock.addEventListener('input', showLength);
   showLength();
-  suggestPlaces(form.elements.place, $('.places', s));
   s.querySelectorAll('[data-preset]').forEach((b) => { b.onclick = () => { form.elements.title.value = b.dataset.preset; }; });
   onSubmit(s, (f) => {
     const title = L.cap(f.title.value);

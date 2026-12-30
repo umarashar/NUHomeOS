@@ -265,10 +265,6 @@ button.holrow { border: 0; width: 100%; text-align: left; color: inherit; font: 
 button.bar.p-hol { border: 0; color: inherit; font: inherit; }
 .golinks { display: flex; gap: 10px; margin-bottom: 10px; }
 .golinks .btn { flex: 1; display: flex; align-items: center; justify-content: center; color: inherit; text-decoration: none; }
-.places { display: flex; flex-direction: column; gap: 4px; margin-top: -6px; }
-.places[hidden] { display: none; }
-.places button { text-align: left; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--card); color: inherit; font: inherit; font-size: 0.9rem; }
-.places small { color: var(--muted); align-self: flex-end; }
 .gowho { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
 .gowho .tile { min-height: 130px; background: var(--pc); font-size: 1.05rem; gap: 8px; }
 .replies { margin: 8px 0 6px; }
