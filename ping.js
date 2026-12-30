@@ -21,6 +21,17 @@ globalThis.document?.addEventListener('pointerdown', () => { // sound is only al
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch { /* no sound here */ }
 }, true);
 export const soundReady = () => !!audio;
+// A recording played the same way as the beeps, for screens that refuse the ordinary player.
+export async function playRecording(url, ended) {
+  if (!audio) throw new Error('not touched yet');
+  await audio.resume?.();
+  const data = await (await fetch(url)).arrayBuffer();
+  const buffer = await new Promise((ok, no) => audio.decodeAudioData(data, ok, no));
+  const source = audio.createBufferSource();
+  source.buffer = buffer; source.connect(audio.destination); source.onended = ended;
+  source.start();
+  return () => { source.onended = null; source.stop(); };
+}
 export function chime(notes = [660, 880]) {
   if (!audio) return;
   try {

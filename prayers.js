@@ -3,7 +3,7 @@ import { t, locale } from './i18n.js';
 import { $, esc, remember, recall, openSheet, bigClock } from './ui.js';
 import * as L from './logic.js';
 import { FIVE, NAMES, timesFor, nextPrayer } from './solat.js';
-import { chime, soundReady } from './ping.js';
+import { chime, soundReady, playRecording } from './ping.js';
 
 let saved = null;
 try { saved = JSON.parse(recall('homeos-solat')); } catch { /* worked out here instead */ }
@@ -51,7 +51,7 @@ export function prayersSheet(app) {
 
 /* ---------- the azan, on the family screen only ---------- */
 // azan.mp3 sits beside the app. If there is also an azan-subuh.mp3, it is used at Subuh. Without a file, a soft chime plays.
-let player = null, playing = '';
+let player = null, playing = '', hush = null, round = 0;
 const files = {};
 async function load(name) {
   if (files[name] !== undefined) return files[name];
@@ -65,25 +65,34 @@ async function load(name) {
 export const azanOn = () => !!playing;
 export function stopAzan() {
   if (player) { player.pause(); player.onended = null; }
+  hush?.(); hush = null; round++;
   playing = '';
   $('#azan')?.remove();
 }
 async function start(i, at) {
   if (playing) return;
   playing = NAMES[i];
+  const mine = ++round;
   const bar = document.createElement('button');
   bar.id = 'azan';
   bar.innerHTML = `<span class="pic">🕌</span><span class="words"><b>${NAMES[i]}, ${esc(clock(at, true))}</b><small>${t('tapStop')}</small></span>`;
   bar.onclick = stopAzan;
   document.body.append(bar);
   const src = (i === 0 && await load('azan-subuh.mp3')) || await load('azan.mp3');
-  if (!playing) return; // stopped while it was loading
+  if (mine !== round) return; // stopped while it was loading
   const quiet = () => { chime([523, 659, 784, 659, 523]); setTimeout(() => { if (playing) stopAzan(); }, 60000); };
   if (!src) return quiet();
   player = player || new Audio();
   player.src = src;
   player.onended = stopAzan;
-  try { await player.play(); } catch (err) { console.error('azan', err); quiet(); }
+  try { await player.play(); } catch (err) {
+    console.error('azan', err);
+    if (mine !== round) return;
+    try {
+      const stop = await playRecording(src, stopAzan);
+      if (mine !== round) stop(); else hush = stop;
+    } catch (again) { console.error('azan', again); if (mine === round) quiet(); }
+  }
 }
 export const testAzan = (app) => { stopAzan(); const n = next(app); start(n.i, n.at); };
 // Looked at every few seconds. It only ever starts within two minutes of the time, so a screen that was asleep stays quiet.
