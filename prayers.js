@@ -1,6 +1,6 @@
 // Prayer times on every screen, and the azan on the family screen.
 import { t, locale } from './i18n.js';
-import { $, esc, remember, recall, openSheet } from './ui.js';
+import { $, esc, remember, recall, openSheet, bigClock } from './ui.js';
 import * as L from './logic.js';
 import { FIVE, NAMES, timesFor, nextPrayer } from './solat.js';
 import { chime, soundReady } from './ping.js';
@@ -37,7 +37,7 @@ export async function refreshTimes(app) {
 // The five, side by side, with the next one marked.
 export function strip(app, cls = '') {
   const { times } = timesFor(saved, app.S.today), n = next(app);
-  return `<button class="prayers ${cls}" data-act="prayers" aria-label="${t('prayerTimes')}">${FIVE.map((i) => `<span class="${!n.tomorrow && n.i === i ? 'on' : ''}"><small>${NAMES[i]}</small><b>${esc(clock(times[i]))}</b></span>`).join('')}</button>`;
+  return `<button class="prayers ${cls}" data-act="prayers" aria-label="${t('prayerTimes')}">${FIVE.map((i) => `<span class="${!n.tomorrow && n.i === i ? 'on' : ''}"><small>${NAMES[i]}</small><b>${bigClock(clock(times[i], true))}</b></span>`).join('')}</button>`;
 }
 export function prayersSheet(app) {
   const day = timesFor(saved, app.S.today), n = next(app);

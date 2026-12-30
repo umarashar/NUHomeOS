@@ -1,7 +1,7 @@
 // The family screen (LG Swing): pages readable across the room, with big touch targets and a menu that never moves.
 // Money never appears here, because anyone in the house can see and touch it.
 import { t, locale, getLang } from './i18n.js';
-import { $, esc, say, remember, recall } from './ui.js';
+import { $, esc, say, remember, recall, bigClock } from './ui.js';
 import * as L from './logic.js';
 import { itemIcon, taskPic, eventPic, byAisle, aisleShade, AISLES, GRID } from './pictures.js';
 import { paintCalendar, resetCalendar, fmtHours, fmtClock } from './calendar.js';
@@ -96,7 +96,7 @@ function nextCard(app, x, big, minute) {
 
 function home(app) {
   const S = app.S, now = new Date(), minute = L.minuteOfDay(now);
-  const clock = new Intl.DateTimeFormat(locale(), { timeZone: L.TZ, hour: 'numeric', minute: '2-digit' }).format(now).replace(/\s?[ap]\.?m\.?|\s?(PG|TGH|PTG|MLM)/i, '');
+  const clock = new Intl.DateTimeFormat(locale(), { timeZone: L.TZ, hour: 'numeric', minute: '2-digit' }).format(now);
   // What is on today leads. Once the day is clear, tonight's dinner takes the big card and tomorrow the small one.
   const ahead = L.upcoming(S.events, S.today, minute, { most: 3 }), still = ahead.filter((x) => x.day === S.today);
   const cooking = minute < 21 * 60 + 30, dinner = cooking && mealOn(app, S.today, 'dinner');
@@ -118,7 +118,7 @@ function home(app) {
   const loose = due.some((r) => !known.has(r.task.who));
   if (loose) for (const r of due) if (!known.has(r.task.who)) r.task = { ...r.task, who: '' };
   const notes = [...S.notes].sort((a, b) => b.at - a.at);
-  return `<header class="walltop"><h1 class="clock">${esc(clock)}</h1><div><p class="date">${esc(app.fmtDate(S.today, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
+  return `<header class="walltop"><h1 class="clock">${bigClock(clock)}</h1><div><p class="date">${esc(app.fmtDate(S.today, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
       ${holiday || tomorrow ? `<span class="pillbox"><i class="em">🌴</i>${esc((holiday ? '' : t('tomorrow') + ': ') + (holiday || tomorrow).name)}</span>` : ''}${needsTouch() ? `<span class="pillbox plain"><i class="em">🔈</i>${t('touchSound')}</span>` : ''}</div>${strip(app, 'wallprayers')}</header>
     <div class="nexts">${cards[0] || `<button class="next big p-none" data-act="newEvent"><span class="pic">🌴</span><span class="words"><b>${t('nothingPlanned')}</b><span class="when">${t('tapToAdd')}</span></span></button>`}
       ${cards[1] || `<button class="next p-none" data-act="page" data-id="shopping"><span class="pic">🛒</span><span class="words"><small>${t('shopping')}</small><b>${esc(need ? t('toBuyCount', { n: need }) : t('listEmpty'))}</b></span></button>`}</div>
