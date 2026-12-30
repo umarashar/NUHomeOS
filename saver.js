@@ -7,6 +7,7 @@ import { strip, nextLine, subuhLine } from './prayers.js';
 import { hold, startHelp } from './ping.js';
 import { fmtHours } from './calendar.js';
 import { eventPic } from './pictures.js';
+import { startFilm, stopFilm } from './film.js';
 
 const STORE = 'family-photos';
 const place = (id) => new URL('./family-photo/' + encodeURIComponent(id), location.href).href;
@@ -106,6 +107,7 @@ function guestPanel(app) {
 function close() {
   clearTimeout(timer); turn++;
   showing = '';
+  stopFilm();
   $('#saver')?.remove();
   document.documentElement.classList.remove('saving');
 }
@@ -132,6 +134,8 @@ export function saverTick(app, busy) {
     document.documentElement.classList.add('saving');
     side = 0;
     change(app);
+    // guest mode keeps its buttons as they are
+    if (app.isScreen() && want !== 'guest') startFilm(box); else stopFilm();
   }
   const info = $('.info', box), html = words(app) + (want === 'guest' ? guestPanel(app) : '');
   if (info.lastHtml !== html) {

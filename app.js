@@ -53,6 +53,10 @@ try {
 const isPeek = () => peeking && !!isParent();
 const atWall = () => S.me?.role === 'screen'; // truly signed in as the big screen
 const isScreen = () => atWall() || isPeek();
+// The browser's bar is hidden on the big screen. A browser only allows that after a tap, so the next tap does it.
+addEventListener('click', () => {
+  if (atWall() && !document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch(() => {});
+}, true);
 let peekSaid = 0;
 function onlyLooking() { clearTimeout(peekSaid); peekSaid = setTimeout(() => toast(t('peekOnly')), 80); return Promise.resolve(); }
 // The big screen's pages need a big screen's room, so a phone shows them whole and small.
