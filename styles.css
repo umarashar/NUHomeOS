@@ -1293,3 +1293,12 @@ html .pickpage .pickqty input[inputmode] { flex: 1; width: auto; min-width: 0; m
 
 .replyask { margin: 8px 0 4px; }
 .replyask .chip { background: var(--field); border-color: var(--line); }
+
+/* Picking by category on the big screen: use the width, with tiles big enough to tap from standing. */
+html.tv .pickpage { max-width: 1100px; }
+html.tv .pickgrid { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 12px; }
+html.tv .picktile .li { width: 40px; height: 40px; }
+html.tv .pickcats { flex-wrap: wrap; overflow: visible; }
+html.tv .pickamount, html.tv .pickfoot { max-width: 620px; width: 100%; margin-inline: auto; box-sizing: border-box; }
+html.tv .wallhead .headbtns { flex-wrap: wrap; justify-content: flex-end; }
+html.tv .headbtns .btn > .li { width: 1.25em; height: 1.25em; margin-right: 8px; vertical-align: -0.25em; }

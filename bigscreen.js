@@ -3,7 +3,7 @@
 import { t, locale, getLang } from './i18n.js';
 import { $, esc, say, remember, recall } from './ui.js';
 import * as L from './logic.js';
-import { itemIcon, taskPic, eventPic, byAisle, aisleShade, AISLES } from './pictures.js';
+import { itemIcon, taskPic, eventPic, byAisle, aisleShade, AISLES, GRID } from './pictures.js';
 import { paintCalendar, resetCalendar, fmtHours, fmtClock } from './calendar.js';
 import { holidaysOn } from './holidays.js';
 import { initial, initials, shade, shadeOf } from './people.js';
@@ -150,7 +150,7 @@ function shopping(app) {
   // the longest aisle gets the most room; the others share what is left, so nothing hides below a gap
   const [first, ...rest] = [...cols].sort((a, b) => b[1].length - a[1].length);
   const part = ([c, list]) => `<section><h2><i class="em">${AISLES[c][0]}</i>${t(c)}</h2><div class="buys">${list.map(card).join('')}</div></section>`;
-  return `<div class="wallhead"><h1>${t('shopping')} <small>${need ? esc(t('things', { n: need })) : ''}</small></h1><div class="headbtns">${items.length > need ? `<button class="btn" data-act="clearBought">${t('clearBought')}</button>` : ''}<button class="btn" data-act="pBuy"><i class="em">＋</i>${t('pBuy')}</button><button class="btn primary" data-act="goShopping"><i class="em">🛍️</i>${t('goShopping')}</button></div></div>
+  return `<div class="wallhead"><h1>${t('shopping')} <small>${need ? esc(t('things', { n: need })) : ''}</small></h1><div class="headbtns">${items.length > need ? `<button class="btn" data-act="clearBought">${t('clearBought')}</button>` : ''}<button class="btn" data-act="browseItems">${GRID}${t('pickOpen')}</button><button class="btn" data-act="pBuy"><i class="em">＋</i>${t('pBuy')}</button><button class="btn primary" data-act="goShopping"><i class="em">🛍️</i>${t('goShopping')}</button></div></div>
     <div class="aisles" data-keep>${cols.length ? `<div class="aislecols ${first[1].length > 3 ? 'wide' : ''} ${rest.length ? '' : 'only'}">${part(first)}${rest.length ? `<div class="others">${rest.map(part).join('')}</div>` : ''}</div>` : `<p class="card calm"><i class="em">🎉</i>${t('listEmpty')}</p>`}</div>
     <section class="runout"><h2>${t('runningOut')}</h2>${app.usuals()}</section>`;
 }
