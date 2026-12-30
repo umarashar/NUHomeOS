@@ -1,5 +1,5 @@
 // Keeps the app opening with no signal. Newest files when online, saved copy otherwise.
-const CACHE = 'homeos-v31';
+const CACHE = 'homeos-v32';
 const FILES = ['./', './index.html', './styles.css', './app.js', './i18n.js', './logic.js', './actions.js',
   './store-firebase.js', './store-demo.js', './config.js', './firebase.js', './manifest.webmanifest',
   './ui.js', './salary.js', './salary-ui.js', './statement.js', './pdf.js', './pictures.js', './push.js', './fun.js', './shop.js', './kids.js', './bigscreen.js', './calendar.js', './daylight.js', './outbox.js', './holidays.js', './people.js', './ping.js', './solat.js', './prayers.js', './mealplan.js', './meals.js', './starters.js', './tonight.js', './saver.js', './photos.js', './magic.js', './nunito.woff2', './emoji.woff2',
@@ -30,12 +30,15 @@ self.addEventListener('fetch', (e) => {
   })());
 });
 
+// no full stop at the end of a notification (an ellipsis stays)
+const noStop = (text) => String(text || '').trim().replace(/(?<!\.)\.$/, '');
+
 // Notifications. An iPhone withdraws permission if a push arrives and nothing is shown.
 self.addEventListener('push', (e) => {
   let data = {};
   try { data = e.data.json(); } catch { /* show the plain title */ }
   e.waitUntil(Promise.all([
-    self.registration.showNotification(data.title || 'NUHomeOS', { body: data.body || '', icon: './icon-192.png', data: { open: data.open || 'inbox' }, ...(data.tag ? { tag: data.tag } : {}) }),
+    self.registration.showNotification(data.title || 'NUHomeOS', { body: noStop(data.body), icon: './icon-192.png', data: { open: data.open || 'inbox' }, ...(data.tag ? { tag: data.tag } : {}) }),
     self.navigator.setAppBadge?.().catch(() => {}),
   ]));
 });
