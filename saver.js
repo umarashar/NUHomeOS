@@ -1,4 +1,4 @@
-// The family screen when nobody is using it: family photos by day, a dim clock by night, and Guest Mode.
+// The family screen when nobody is using it: family photos by day, the same photos dimmed behind the clock at night, and Guest Mode.
 // Each photo is fetched once and kept on the screen itself, so it works offline and uses very little of the free allowance.
 import { t, locale } from './i18n.js';
 import { $, esc, say } from './ui.js';
@@ -62,7 +62,9 @@ function pick(photos) {
 }
 async function change(app) {
   clearTimeout(timer);
-  if (showing !== 'day' && showing !== 'guest') return;
+  if (!showing) return;
+  // with the photo frame set to Never, the night screen stays a plain clock unless Photos was tapped
+  if (showing === 'night' && !app.house().frameAfter && touched) return;
   const mine = ++turn, wait = Math.max(5, app.house().frameEvery) * 1000;
   const photo = app.S.photos.length ? pick(app.S.photos) : null;
   if (photo) {
