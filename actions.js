@@ -122,9 +122,9 @@ export function createActions(store, ctx) {
       merge('kidStats', kid.id, { spent: store.inc(reward.cost) })),
 
     addEvent: (e) => logged(['event_add', e.title], set('events', e.id || store.newId('events'), {
-      title: e.title, day: e.day, end: e.end || '', time: e.time || '', ...(e.until ? { until: e.until } : {}), who: e.who || [], repeat: e.repeat || 'none', live: true, addedBy: me(), at: store.now(),
+      title: e.title, day: e.day, end: e.end || '', time: e.time || '', ...(e.until ? { until: e.until } : {}), who: e.who || [], repeat: e.repeat || 'none', ...(e.place ? { place: e.place } : {}), ...(e.note ? { note: e.note } : {}), live: true, addedBy: me(), at: store.now(),
     })),
-    editEvent: (ev, v) => logged(['event_edit', v.title], upd('events', ev.id, { title: v.title, day: v.day, end: v.end || '', time: v.time, ...(v.until || ev.until ? { until: v.until || '' } : {}), who: v.who, repeat: v.repeat })),
+    editEvent: (ev, v) => logged(['event_edit', v.title], upd('events', ev.id, { title: v.title, day: v.day, end: v.end || '', time: v.time, ...(v.until || ev.until ? { until: v.until || '' } : {}), who: v.who, repeat: v.repeat, ...(v.place || ev.place ? { place: v.place || '' } : {}), ...(v.note || ev.note ? { note: v.note || '' } : {}) })),
     removeEvent: (ev) => logged(['event_remove', ev.title], upd('events', ev.id, { live: false })),
     restoreEvent: (ev) => logged(['event_add', ev.title], upd('events', ev.id, { live: true })),
 

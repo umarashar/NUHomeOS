@@ -66,9 +66,11 @@ service cloud.firestore {
     // the family calendar: anyone in the house can add, including at the family screen
     function goodEvent(d) {
       // 'end' is the last day of something longer than a day; events saved before it existed have none
-      return d.keys().hasOnly(['title', 'day', 'end', 'time', 'until', 'who', 'repeat', 'live', 'addedBy', 'at'])
+      return d.keys().hasOnly(['title', 'day', 'end', 'time', 'until', 'who', 'repeat', 'live', 'addedBy', 'at', 'place', 'note'])
         && d.keys().hasAll(['title', 'day', 'time', 'who', 'repeat', 'live', 'addedBy', 'at'])
         && filled(d.title, 80) && isDay(d.day)
+        // where it is, and anything worth remembering; both optional
+        && text(d.get('place', ''), 120) && text(d.get('note', ''), 300)
         && (d.get('end', '') == '' || isDay(d.get('end', '')))
         && d.time is string && (d.time == '' || d.time.matches('^[0-2][0-9]:[0-5][0-9]$'))
         // when it finishes; events saved before this existed have none
@@ -86,7 +88,7 @@ service cloud.firestore {
       // parents, or whoever added it
       allow update: if isMember() && (isParent() || resource.data.addedBy == me())
         && goodEvent(request.resource.data)
-        && changed().hasOnly(['title', 'day', 'end', 'time', 'until', 'who', 'repeat', 'live']);
+        && changed().hasOnly(['title', 'day', 'end', 'time', 'until', 'who', 'repeat', 'live', 'place', 'note']);
     }
 
     // Each person's own list of notifications. Others can only drop a message in; only the reader sees it.

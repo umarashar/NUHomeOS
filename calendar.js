@@ -4,7 +4,8 @@ import { t, locale, getLang } from './i18n.js';
 import { $, esc, say, facts, openSheet, closeSheet, onSubmit, choice, toast, syncChips, remember, recall } from './ui.js';
 import * as L from './logic.js';
 import { eventPic, taskPic } from './pictures.js';
-import { holidaysOn } from './holidays.js';
+import { holidaysOn, holidayAbout } from './holidays.js';
+import * as config from './config.js';
 import { initial, initials, shade, shadeOf } from './people.js';
 
 let view = '', picked = '', only = '';
@@ -39,13 +40,39 @@ export function eventRow(app, e, day) {
   return `<button type="button" class="shoprow evrow ${shadeOf(app, e.who)}" data-ev="${esc(e.id)}" data-on="${day}" aria-label="${esc([e.title, ...when, forWhom(app, e)].filter(Boolean).join(', '))}">
   <span class="pic">${eventPic(e.title)}</span><span class="title">${say(e.title)}<span class="sub">${facts(when)}</span></span>${initials(app, e.who)}</button>`;
 }
-export const holidayRows = (day) => holidaysOn(day, getLang()).map((h) => `<div class="shoprow holrow"><span class="pic">${PALM}</span><span class="title">${say(h.name)}<span class="sub">${esc(L.flow(holidayNote(h)))}</span></span></div>`).join('');
+export const holidayRows = (day) => holidaysOn(day, getLang()).map((h, i) => `<button type="button" class="shoprow holrow" data-act="holiday" data-id="${day}|${i}"><span class="pic">${PALM}</span><span class="title">${say(h.name)}<span class="sub">${esc(L.flow(holidayNote(h)))}</span></span></button>`).join('');
+
+export function openHoliday(app, day, i) {
+  const h = holidaysOn(day, getLang())[i];
+  if (!h) return;
+  openSheet(t('holiday'), `<div class="evcard p-hol"><span class="pic">${PALM}</span><h3>${say(h.name)}</h3>
+    <p><i class="em">📅</i><span>${esc(app.fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' }))}</span></p>
+    <p class="about">${esc(holidayAbout(h, getLang()))}</p></div>`);
+}
 
 export function openEvent(app, id, day) {
   const e = app.S.events.find((x) => x.id === id);
   if (!e) return;
-  if (mayChange(app, e)) eventSheet(app, e, day);
-  else toast([e.title, fmtHours(e), forWhom(app, e)].join(' · '));
+  eventCard(app, e, day || e.day);
+}
+
+// A tap only shows the event. Changing it is a second, deliberate tap.
+function eventCard(app, e, day) {
+  const { from, to } = L.eventSpan(e, day);
+  const full = (d) => app.fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' });
+  const line = (icon, text) => (text ? `<p><i class="em">${icon}</i><span>${esc(text)}</span></p>` : '');
+  const s = openSheet(t('event'), `<div class="evcard ${shadeOf(app, e.who)}">
+    <span class="pic">${eventPic(e.title)}</span><h3>${say(e.title)}</h3>
+    ${line('📅', to > from ? full(from) + ' – ' + full(to) : full(from))}
+    ${line('🕒', fmtHours(e))}
+    ${line('🔁', repeats(e))}
+    ${line('👥', forWhom(app, e))}
+    ${line('📍', e.place)}
+    ${line('📝', e.note)}</div>
+    ${e.place ? `<div class="golinks"><a class="btn" href="https://waze.com/ul?q=${encodeURIComponent(e.place)}&navigate=yes" target="_blank" rel="noopener">Waze</a><a class="btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.place)}" target="_blank" rel="noopener">Google Maps</a></div>` : ''}
+    ${mayChange(app, e) ? `<button class="btn primary wide" type="button" id="edit">${t('editEvent')}</button>` : ''}`);
+  const edit = $('#edit', s);
+  if (edit) edit.onclick = () => eventSheet(app, e, day);
 }
 
 /* ---------- day and five days: one timeline ---------- */
@@ -57,7 +84,7 @@ function timeline(app, start, count) {
   const bars = [];
   const at = (i, span = 1) => (count > 1 ? `style="grid-column:${i + 1} / span ${span}"` : '');
   days.forEach((day, i) => {
-    for (const h of holidaysOn(day, getLang())) bars.push(`<span class="bar p-hol" ${at(i)}><i class="em">${PALM}</i>${esc(h.name)}</span>`);
+    holidaysOn(day, getLang()).forEach((h, n) => bars.push(`<button type="button" class="bar p-hol" ${at(i)} data-act="holiday" data-id="${day}|${n}"><i class="em">${PALM}</i>${esc(h.name)}</button>`));
   });
   const seen = new Set();
   days.forEach((day, i) => {
@@ -224,6 +251,35 @@ const TIMES = ['', '12:00', '18:00', '19:00', '20:00', '21:00'];
 const LENGTHS = [0, 30, 60, 90, 120, 180, 240];
 const lengthName = (min) => (!min ? t('notSure') : min < 60 ? t('minutes', { n: min }) : t('hours', { n: String(min / 60).replace('.5', '½').replace(/^0½/, '½') }));
 
+// Google's suggestions under the location box. Off until config.js has a placesKey.
+function suggestPlaces(input, box) {
+  const key = config.placesKey;
+  if (!key) return;
+  const session = crypto.randomUUID();
+  let timer, latest = 0;
+  const hide = () => { box.hidden = true; box.textContent = ''; };
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const asked = input.value.trim(), turn = ++latest;
+    if (asked.length < 3) return hide();
+    timer = setTimeout(async () => {
+      try {
+        const res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key },
+          body: JSON.stringify({ input: asked, sessionToken: session, languageCode: getLang(), locationBias: { circle: { center: { latitude: 3.139, longitude: 101.687 }, radius: 50000 } } }),
+        });
+        if (!res.ok) throw new Error('places ' + res.status);
+        const found = ((await res.json()).suggestions || []).map((x) => x.placePrediction?.text?.text).filter(Boolean).slice(0, 5);
+        if (turn !== latest) return;
+        box.innerHTML = found.map((name) => `<button type="button">${esc(name)}</button>`).join('') + (found.length ? '<small translate="no">Google Maps</small>' : '');
+        box.hidden = !found.length;
+        box.querySelectorAll('button').forEach((b) => { b.onclick = () => { input.value = b.textContent.slice(0, 120); latest++; hide(); }; });
+      } catch (err) { console.error(err.message); hide(); }
+    }, 350);
+  });
+}
+
 // `use` receives the details instead of saving them, for events that are not on the calendar yet.
 export function eventSheet(app, item, day, at = '', use = null) {
   const time = item ? item.time : at;
@@ -234,6 +290,9 @@ export function eventSheet(app, item, day, at = '', use = null) {
   const s = openSheet(t(item ? 'editEvent' : 'addEvent'), `<form class="stack">
     <div class="chips">${PRESETS.map((k) => `<button type="button" class="chip add" data-preset="${esc(t(k))}"><i class="em">${eventPic(t(k))}</i>${t(k)}</button>`).join('')}</div>
     <label>${t('eventWhat')}<input name="title" autocapitalize="words" maxlength="80" value="${esc(item?.title || '')}" required></label>
+    <label>${t('where')}<input name="place" maxlength="120" autocomplete="off" value="${esc(item?.place || '')}"></label>
+    <div class="places" hidden></div>
+    <label>${t('details')}<textarea name="note" rows="2" maxlength="300">${esc(item?.note || '')}</textarea></label>
     <label>${t('startDate')}<input name="date" type="date" value="${esc(item ? item.day : day)}" required></label>
     <label>${t('endDate')}<input name="end" type="date" value="${esc(item ? (item.end > item.day ? item.end : item.day) : day)}"></label>
     <p class="muted small">${t('endHint')}</p>
@@ -258,6 +317,7 @@ export function eventSheet(app, item, day, at = '', use = null) {
   form.addEventListener('change', showLength);
   form.elements.clock.addEventListener('input', showLength);
   showLength();
+  suggestPlaces(form.elements.place, $('.places', s));
   s.querySelectorAll('[data-preset]').forEach((b) => { b.onclick = () => { form.elements.title.value = b.dataset.preset; }; });
   onSubmit(s, (f) => {
     const title = L.cap(f.title.value);
@@ -271,7 +331,7 @@ export function eventSheet(app, item, day, at = '', use = null) {
       title, day: date, end: end > date ? end : '',
       time: starts, until: starts && long ? L.toHM(L.toMin(starts) + long) : '',
       who: [...f.querySelectorAll('input[name=who]:checked')].map((x) => x.value),
-      repeat: f.repeat.value,
+      repeat: f.repeat.value, place: f.place.value.trim(), note: f.note.value.trim(),
     };
     if (use) { closeSheet(); return use(v); }
     app.saveEvent(item, v);
