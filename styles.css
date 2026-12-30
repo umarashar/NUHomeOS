@@ -1234,7 +1234,7 @@ h3.aisle .li { width: 20px; height: 20px; margin-right: 8px; vertical-align: -4p
 .pickpage { max-width: 560px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; padding-top: calc(env(safe-area-inset-top) + 12px); }
 .pickhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 16px 10px; }
 .pickhead h1 { margin: 0; font-size: 1.6rem; }
-html .pickpage input.picksearch { box-sizing: border-box; width: calc(100% - 32px); flex: none; margin: 0 16px; min-height: 48px; border-radius: 24px; padding: 10px 18px; }
+html .pickpage input.picksearch[type="search"] { box-sizing: border-box; width: calc(100% - 32px); flex: none; margin: 0 16px; min-height: 48px; border-radius: 24px; padding: 10px 18px; }
 .pickcats { display: flex; flex: none; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 12px 16px; }
 .pickcats::-webkit-scrollbar { display: none; }
 .pickcats button { flex: none; height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--card); color: var(--ink); font: inherit; font-size: 0.9rem; font-weight: 700; }
@@ -1253,7 +1253,7 @@ html .pickpage input.picksearch { box-sizing: border-box; width: calc(100% - 32p
 .pickname { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; }
 .pickqty { display: flex; gap: 8px; }
 .pickqty button { flex: none; width: 52px; height: 48px; border: 0; border-radius: 24px; background: var(--bg); color: var(--ink); font: inherit; font-size: 1.5rem; }
-.pickpage .pickqty input { flex: 1; width: auto; min-width: 0; min-height: 48px; margin: 0; border-radius: 24px; text-align: center; font-size: 1.3rem; font-weight: 800; }
+html .pickpage .pickqty input[inputmode] { flex: 1; width: auto; min-width: 0; min-height: 48px; margin: 0; border-radius: 24px; text-align: center; font-size: 1.3rem; font-weight: 800; }
 .pickunits { display: flex; gap: 6px; }
 .pickunits button { flex: 1; min-width: 0; height: 44px; padding: 0 2px; border: 0; border-radius: 22px; background: var(--bg); color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 700; }
 .pickfoot { flex: none; padding: 10px 16px calc(env(safe-area-inset-bottom) + 14px); background: var(--card); }
