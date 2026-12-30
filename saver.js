@@ -91,9 +91,7 @@ const clockNow = () => new Intl.DateTimeFormat(locale(), { timeZone: L.TZ, hour:
 function words(app) {
   const S = app.S, date = esc(app.fmtDate(S.today, { weekday: 'long', day: 'numeric', month: 'long' }));
   if (showing === 'night') {
-    // drifts a little, so the same dots are not lit all night
-    const m = L.minuteOfDay(new Date());
-    return `<div class="nightclock" style="transform:translate(${((m * 7) % 9) - 4}rem,${((m * 5) % 7) - 3}rem)"><b>${esc(clockNow())}</b><span>${esc(subuhLine(app))}</span></div>`;
+    return `<div class="nightclock"><b>${esc(clockNow())}</b><span>${esc(subuhLine(app))}</span></div>`;
   }
   const soon = showing === 'guest' ? null : L.upcoming(S.events, S.today, L.minuteOfDay(new Date()), { days: 1, most: 1 })[0];
   const right = showing === 'guest' ? strip(app, 'onphoto')

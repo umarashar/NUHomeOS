@@ -962,13 +962,15 @@ html.tv .goodnight h1 { font-size: 3.6rem; max-width: 22em; }
 .onphoto small { font-size: 0.95rem; }
 .onphoto b { font-size: 1.4rem; }
 .onphoto .on { background: rgb(255 255 255 / 0.26); }
-.nightclock { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.9rem; color: #7d786f; }
+.nightclock { position: absolute; left: 2.4rem; bottom: 2rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.9rem; color: #7d786f; }
 .nightclock b { font-size: 11rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .nightclock span { font-size: 1.4rem; font-weight: 600; }
 /* at night the photos stay, turned well down so the screen does not light up the room */
 #saver.night .shot { filter: brightness(0.25); }
 #saver .film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; opacity: 0; pointer-events: none; }
 #saver .film.on { opacity: 1; }
+/* once the video is up, the page underneath need not be drawn as well */
+#saver.filmed .shot, #saver.filmed .info { visibility: hidden; transition: none; }
 #saver.night .shot.in ~ .info .nightclock { color: #cfc9bf; text-shadow: 0 0 1.2rem rgb(0 0 0 / 0.8); }
 .guestpanel { position: absolute; left: 0; right: 0; top: 1.6rem; width: max-content; max-width: 94%; margin: 0 auto; padding: 0.9rem 1rem 0.9rem 1.6rem; border-radius: 2.3rem; background: rgb(28 27 34 / 0.92); display: flex; align-items: center; gap: 0.9rem; white-space: nowrap; }
 .guestpanel p { font-size: 1.1rem; }

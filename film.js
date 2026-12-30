@@ -14,7 +14,7 @@ function picture(url) {
 
 function paintPhoto(g, el, box) {
   const url = /url\(["']?(.*?)["']?\)/.exec(el.style.backgroundImage)?.[1], img = url && picture(url);
-  if (!img) return;
+  if (!img) return false;
   const r = el.getBoundingClientRect(), css = getComputedStyle(el);
   const fit = css.backgroundSize === 'contain' ? Math.min : Math.max;
   const s = fit(r.width / img.naturalWidth, r.height / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
@@ -23,6 +23,7 @@ function paintPhoto(g, el, box) {
   if (css.filter !== 'none') g.filter = css.filter;
   g.drawImage(img, r.left - box.left + (r.width - w) / 2, r.top - box.top + (r.height - h) / 2, w, h);
   g.restore();
+  return true;
 }
 
 // the words are read off the page word by word, so they land where the page put them
@@ -45,29 +46,68 @@ function paintWords(g, root, box) {
   g.shadowColor = 'transparent';
 }
 
-function paint(g, room) {
-  const box = room.getBoundingClientRect();
-  g.fillStyle = '#000'; g.fillRect(0, 0, box.width, box.height);
-  const night = room.classList.contains('night');
-  for (const shot of room.querySelectorAll('.shot')) {
-    g.globalAlpha = Number(getComputedStyle(shot).opacity);
-    if (g.globalAlpha) for (const el of shot.children) paintPhoto(g, el, box);
+// The Swing is slow at drawing, so each photo (blur and all) and the words are drawn once and kept.
+// A fade then only has to lay the finished pictures over each other.
+const FADE = 1800;
+let kept = new WeakMap(); // element -> { key, canvas }
+function layer(el, size, draw, also = '') {
+  const key = also + el.innerHTML + size.width + 'x' + size.height;
+  const have = kept.get(el);
+  if (have?.key === key) return have.canvas;
+  const canvas = have?.canvas || document.createElement('canvas');
+  canvas.width = size.width; canvas.height = size.height;
+  const g = canvas.getContext('2d');
+  g.scale(size.k, size.k);
+  if (draw(g) !== false) kept.set(el, { key, canvas });
+  else kept.set(el, { key: '', canvas });
+  return canvas;
+}
+
+function paint(g, room, size, shown) {
+  const box = room.getBoundingClientRect(), now = performance.now();
+  let fading = false;
+  g.globalAlpha = 1;
+  g.fillStyle = '#000'; g.fillRect(0, 0, size.width, size.height);
+  const shots = [...room.querySelectorAll('.shot')].sort((a) => (a.classList.contains('in') ? 1 : -1));
+  for (const shot of shots) {
+    if (!shot.children.length) continue;
+    const on = shot.classList.contains('in');
+    let state = shown.get(shot);
+    if (!state || state.on !== on) shown.set(shot, state = { on, since: now });
+    const part = Math.min(1, (now - state.since) / FADE);
+    if (part < 1) fading = true;
+    // the new photo fades in over the old one, which stays solid underneath until it is covered
+    if (!on && part >= 1) continue;
+    let ready = true;
+    const picture = layer(shot, size, (c) => { for (const el of shot.children) ready = paintPhoto(c, el, box) && ready; return ready; });
+    if (!ready) { shown.delete(shot); fading = true; continue; }
+    g.globalAlpha = on ? part : 1;
+    g.drawImage(picture, 0, 0);
   }
   g.globalAlpha = 1;
-  if (night) { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(0, 0, box.width, box.height); }
-  const shade = room.querySelector('.shade');
-  if (shade) {
-    const r = shade.getBoundingClientRect(), fade = g.createLinearGradient(0, r.top - box.top, 0, r.bottom - box.top);
-    fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,.62)');
-    g.fillStyle = fade; g.fillRect(0, r.top - box.top, box.width, r.height);
-  }
-  g.textBaseline = 'alphabetic';
   const info = room.querySelector('.info');
-  if (info) paintWords(g, info, box);
+  if (info) {
+    g.drawImage(layer(info, size, (c) => {
+      if (room.classList.contains('night')) { c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(0, 0, box.width, box.height); }
+      const shade = info.querySelector('.shade');
+      if (shade) {
+        const r = shade.getBoundingClientRect(), fade = c.createLinearGradient(0, r.top - box.top, 0, r.bottom - box.top);
+        fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,.62)');
+        c.fillStyle = fade; c.fillRect(0, r.top - box.top, box.width, r.height);
+      }
+      c.textBaseline = 'alphabetic';
+      paintWords(c, info, box);
+      return document.fonts.status === 'loaded';
+      // the clock is brighter once a photo is behind it, so that redraws the words too
+    }, room.querySelector('.shot.in') ? 'photo' : ''), 0, 0);
+  }
+  return fading;
 }
 
 export function stopFilm() {
   clearTimeout(timer); timer = 0;
+  video?.parentElement?.classList.remove('filmed');
+  kept = new WeakMap();
   video?.srcObject?.getTracks().forEach((track) => track.stop());
   video?.remove(); video = null;
 }
@@ -76,7 +116,15 @@ export function startFilm(room) {
   const canvas = document.createElement('canvas');
   const g = canvas.getContext('2d');
   if (!g || !canvas.captureStream) return;
-  canvas.width = room.offsetWidth; canvas.height = room.offsetHeight;
+  // drawn no wider than 1280, and stretched to fill: much less work, and hard to tell apart on a photo
+  const size = {};
+  const fit = () => {
+    size.k = Math.min(1, 1280 / room.offsetWidth);
+    size.width = Math.round(room.offsetWidth * size.k); size.height = Math.round(room.offsetHeight * size.k);
+    if (canvas.width !== size.width || canvas.height !== size.height) { canvas.width = size.width; canvas.height = size.height; }
+  };
+  const states = new WeakMap();
+  fit();
   video = document.createElement('video');
   video.className = 'film';
   video.muted = true; video.playsInline = true;
@@ -84,13 +132,13 @@ export function startFilm(room) {
   const frame = () => {
     if (video !== shown) return;
     if (!room.isConnected) return stopFilm();
-    if (canvas.width !== room.offsetWidth || canvas.height !== room.offsetHeight) { canvas.width = room.offsetWidth; canvas.height = room.offsetHeight; }
-    try { paint(g, room); } catch (err) { console.error('film', err); return stopFilm(); }
+    fit();
+    let fading = false;
+    try { fading = paint(g, room, size, states); } catch (err) { console.error('film', err); return stopFilm(); }
     // quicker while one photo is fading into the next
-    const fading = [...room.querySelectorAll('.shot')].some((s) => { const o = Number(getComputedStyle(s).opacity); return o > 0 && o < 1; });
-    timer = setTimeout(frame, fading ? 80 : 250);
+    timer = setTimeout(frame, fading ? 40 : 250);
   };
-  video.addEventListener('playing', () => shown.classList.add('on'), { once: true });
+  video.addEventListener('playing', () => { shown.classList.add('on'); room.classList.add('filmed'); }, { once: true });
   room.append(video);
   frame();
   if (video !== shown) return;
