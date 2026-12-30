@@ -86,3 +86,10 @@ export function confetti(marks = ['🎉', '✨', '⭐']) {
   document.body.append(layer);
   setTimeout(() => layer.remove(), 3200);
 }
+
+// A big clock: large digits with a small am or pm after them.
+export function bigClock(text) {
+  const mark = text.match(/\s?([ap]\.?m\.?|PG|TGH|PTG|MLM)/i);
+  if (!mark) return esc(text);
+  return `${esc(text.replace(mark[0], '').trim())}<small class="ampm">${esc(mark[1].toLowerCase())}</small>`;
+}

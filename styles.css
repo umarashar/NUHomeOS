@@ -1302,3 +1302,5 @@ html.tv .pickcats { flex-wrap: wrap; overflow: visible; }
 html.tv .pickamount, html.tv .pickfoot { max-width: 620px; width: 100%; margin-inline: auto; box-sizing: border-box; }
 html.tv .wallhead .headbtns { flex-wrap: wrap; justify-content: flex-end; }
 html.tv .headbtns .btn > .li { width: 1.25em; height: 1.25em; margin-right: 8px; vertical-align: -0.25em; }
+
+.ampm { margin-left: 0.14em; font-size: 0.32em; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
