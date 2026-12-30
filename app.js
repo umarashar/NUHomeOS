@@ -5,7 +5,8 @@ import { createActions, SHOP_CATS, SPEND_CATS } from './actions.js';
 
 import { $, esc, say, facts, remember, recall, openSheet, closeSheet, onSubmit, choice, toast, armed, confetti, closeOverlay, paintOverlay, syncChips } from './ui.js';
 import { salaryView } from './salary-ui.js';
-import { itemPic, taskPic, guessCat, SPEND_PIC, AISLES, aisleShade, byAisle } from './pictures.js';
+import { itemPic, taskPic, guessCat, SPEND_PIC, aisleShade, byAisle, itemIcon, aisleIcon, lineIcon } from './pictures.js';
+import { openPicker } from './picker.js';
 import { initial, shade } from './people.js';
 import { createPush } from './push.js';
 import { houseCard } from './fun.js';
@@ -459,6 +460,7 @@ const ICONS = {
   meals: '<path d="M4 11h16a8 8 0 0 1-5 7.500V20H9v-1.500A8 8 0 0 1 4 11zM9 8c-1.200-1.500 1.200-2.500 0-4M14 8c-1.200-1.500 1.200-2.500 0-4"/>',
   bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/>',
 };
+const GRID = '<svg class="li" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></svg>';
 const svg = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
 function buildShell() {
@@ -499,6 +501,7 @@ function buildShell() {
           </div>
           <p class="muted small" id="goes" aria-live="polite"></p>
         </form>
+        <button type="button" class="btn wide" data-act="browseItems">${GRID}${t('pickOpen')}</button>
         <div id="staples"></div>
         <div id="need"></div>
         <div id="boughtlist"></div>
@@ -520,7 +523,7 @@ function buildShell() {
   $('#additem').addEventListener('submit', submitItem);
   $('#additem input[name=item]').addEventListener('input', (e) => {
     const name = e.target.value.trim();
-    $('#goes').textContent = name.length > 1 ? itemPic(name, guessCat(name)) + ' ' + t('goesTo', { cat: t(guessCat(name)) }) : '';
+    $('#goes').innerHTML = name.length > 1 ? itemIcon(name, guessCat(name)) + ' ' + esc(t('goesTo', { cat: t(guessCat(name)) })) : '';
   });
   schedule();
 }
@@ -698,7 +701,7 @@ function offerAsk(name, tries = 15) {
 }
 function itemRow(i) {
   const bought = i.status === 'bought';
-  return `<li class="pillrow ${aisleShade(i)} ${bought ? 'done' : ''}"><span class="pic">${itemPic(i.name, i.cat)}</span>
+  return `<li class="pillrow lined ${aisleShade(i)} ${bought ? 'done' : ''}"><span class="pic">${itemIcon(i.name, i.cat)}</span>
     <button class="check" data-act="toggleItem" data-id="${esc(i.id)}" aria-pressed="${bought}" aria-label="${esc(i.name)}"></button>
     <button class="main" data-act="editItem" data-id="${esc(i.id)}"><span class="title">${say(i.name + (i.qty ? ', ' + i.qty : ''))}</span>
       <span class="sub">${facts([bought ? byWhom('boughtBy', i.boughtBy) : i.who ? (i.who === S.user ? t('meToBuy') : t('toBuy', { name: L.shortName(nameOf(i.who)) })) : why(ctx, i)], i.urgent && !bought ? t('needToday') : '')}</span></button>
@@ -709,8 +712,8 @@ function renderShopping() {
   const items = [...S.shopping].sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent) || a.name.localeCompare(b.name));
   $('#staples').innerHTML = S.shopping.some((i) => i.staple) ? `<div role="group" aria-label="${t('usuals')}">${usualTiles(false)}</div>` : `<h3>${t('usuals')}</h3>${usualTiles()}`;
   const need = items.filter((i) => !i.gone && i.status === 'need');
-  $('#shopgo').innerHTML = need.length ? `<button class="btn primary wide" data-act="goShopping"><i class="em">🛍️</i>${t('goShopping')}</button>` : '';
-  $('#need').innerHTML = need.length ? byAisle(need).map(([c, group]) => `<h3><i class="em">${AISLES[c][0]}</i>${t(c)}</h3><ul class="pills">${group.map(itemRow).join('')}</ul>`).join('') : `<p class="card muted">${t('listEmpty')}</p>`;
+  $('#shopgo').innerHTML = need.length ? `<button class="btn primary wide" data-act="goShopping">${lineIcon('Groceries')}${t('goShopping')}</button>` : '';
+  $('#need').innerHTML = need.length ? byAisle(need).map(([c, group]) => `<h3 class="aisle">${aisleIcon(c)}${t(c)}</h3><ul class="pills">${group.map(itemRow).join('')}</ul>`).join('') : `<p class="card muted">${t('listEmpty')}</p>`;
   const got = items.filter((i) => !i.gone && i.status === 'bought');
   $('#boughtlist').innerHTML = got.length ? `<div class="sectionhead"><h3>${t('bought')}</h3><button class="link" data-act="clearBought">${t('clearBought')}</button></div><ul class="pills">${got.map(itemRow).join('')}</ul>` : '';
 }
@@ -719,18 +722,18 @@ function renderShopping() {
 function usualTiles(hint = true) {
   const usual = S.shopping.filter((i) => i.staple).sort((a, b) => a.name.localeCompare(b.name));
   const tile = (name, cat, on, action, id) => `<button type="button" class="tile ${on ? 'on' : ''}" data-act="${action}" data-id="${esc(id)}" aria-pressed="${on}">
-    <span class="pic">${itemPic(name, cat)}</span><span>${esc(name)}</span></button>`;
+    <span class="pic">${itemIcon(name, cat)}</span><span>${esc(name)}</span></button>`;
   const have = new Set(usual.map((i) => itemPic(i.name, i.cat)));
   const starters = Array.from({ length: 9 }, (_, i) => t('sug_' + (i + 1)))
     .filter((n) => !have.has(itemPic(n, guessCat(n)))).slice(0, Math.max(0, 9 - Math.max(usual.length, 3)));
   return `${hint ? `<p class="muted small">${t(usual.length ? 'usualsHint' : 'usualsStart')}</p>` : ''}
     <div class="tiles">${usual.map((i) => tile(i.name, i.cat, !i.gone && i.status === 'need', 'usual', i.id)).join('')}
     ${starters.map((n) => tile(n, guessCat(n), false, 'newUsual', n)).join('')}
-    <button type="button" class="tile add" data-act="addUsual"><span class="pic">＋</span><span>${t('addUsual')}</span></button></div>`;
+    <button type="button" class="tile add" data-act="addUsual"><span class="pic"><svg class="li" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>${t('addUsual')}</span></button></div>`;
 }
 
 // Adds by name, reusing an earlier item of the same name. Returns false if it is already on the list.
-function addByName(typed, qty = '', staple = false) {
+function addByName(typed, qty = '', staple = false, cat = null) {
   const name = L.cap(typed);
   const same = S.shopping.find((i) => i.name.toLowerCase() === name.toLowerCase());
   if (same && !same.gone && same.status === 'need') {
@@ -742,7 +745,7 @@ function addByName(typed, qty = '', staple = false) {
     act(actions.addAgain(same, qty, null, staple));
   } else {
     const id = store.newId('shopping');
-    act(actions.addItem({ id, name, qty, cat: guessCat(name), staple }));
+    act(actions.addItem({ id, name, qty, cat: cat || guessCat(name), staple }));
   }
   return true;
 }
@@ -753,6 +756,7 @@ function quickBuy() {
     <button class="btn primary">${t('add')}</button></form><p class="muted small" id="added" aria-live="polite"></p><div id="quick">${usualTiles()}</div>`);
   s.dataset.quick = '1';
   const said = (name) => { const p = $('#added', s); if (p) p.textContent = t('addedItem', { name }); };
+  if (!isScreen()) $('#quick', s).insertAdjacentHTML('beforebegin', `<button type="button" class="btn wide" data-act="browseItems">${GRID}${t('pickOpen')}</button>`);
   onSubmit(s, (f) => {
     const name = f.item.value.trim();
     if (name && addByName(name)) said(name);
@@ -921,7 +925,7 @@ function itemSheet(item) {
       <button type="button" class="switchrow p-peach" role="switch" id="urgent"><span class="words"><b>${t('needToday')}</b><small>${say(t('alerts', { names: others }))}</small></span><span class="knob"><i></i></span></button>
       <button type="button" class="btn primary" id="ok"></button>
       <button type="button" class="link center" id="edit">${t('editItem')}</button></div>`,
-    `<span class="pic">${itemPic(item.name, item.cat)}</span><div><h2>${say(item.name + (item.qty ? ', ' + item.qty : ''))}</h2><p>${say(why(ctx, item))}</p></div>`);
+    `<span class="pic">${itemIcon(item.name, item.cat)}</span><div><h2>${say(item.name + (item.qty ? ', ' + item.qty : ''))}</h2><p>${say(why(ctx, item))}</p></div>`);
   const paint = () => {
     const m = member(who), name = m && L.shortName(m.name);
     s.querySelectorAll('[data-ask]').forEach((b) => { b.classList.toggle('on', b.dataset.ask === who); b.setAttribute('aria-pressed', b.dataset.ask === who); });
@@ -1327,6 +1331,10 @@ const handlers = {
       ${isParent() ? tile('addTask', '✅', t('pTask')) : ''}${tile('addNote', '📝', t('pNote'))}${tile('newEvent', '📅', t('pEvent'))}${mayAdd(ctx) ? tile('photos', '🖼️', t('photoFrame')) : ''}${tile('magic', '✨', t('magic'))}</div>`);
   },
   pBuy: () => quickBuy(),
+  browseItems: () => {
+    closeSheet();
+    openPicker({ add: (name, qty, cat) => addByName(name, qty, false, cat), onList: (name) => !!onList(name) });
+  },
   usual: (id) => {
     const i = byId(S.shopping, id);
     if (!i.gone && i.status === 'need') { outbox.drop(i.id); act(actions.unlist(i)); }
