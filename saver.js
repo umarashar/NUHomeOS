@@ -97,11 +97,8 @@ async function change(app) {
       const layers = document.querySelectorAll('#saver .shot');
       const next = layers[side = 1 - side], prev = layers[1 - side];
       if (two) {
-        next.innerHTML = [one, two].map((p, i) => {
-          const cut = p.img.naturalWidth / p.img.naturalHeight / (wall / 2) || 1;
-          // a very tall one is shown whole, so that nobody loses their head
-          return `<i class="shown ${i ? 'right' : 'left'} ${Math.min(cut, 1 / cut) < 0.74 ? 'whole' : ''}" style="background-image:url(${esc(p.url)})"></i>`;
-        }).join('');
+        // each fills its half, however tall it is
+        next.innerHTML = [one, two].map((p, i) => `<i class="shown ${i ? 'right' : 'left'}" style="background-image:url(${esc(p.url)})"></i>`).join('');
       } else {
         // filling the screen is nicer, unless it would cut off more than about a quarter
         const whole = Math.min(wall / shape, shape / wall) < 0.74;
