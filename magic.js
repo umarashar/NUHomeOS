@@ -19,7 +19,8 @@ export function cleanEvents(list, people, today) {
     const end = isDay(e.end) && e.end > day && L.daysBetween(day, e.end) <= L.MAX_SPAN ? e.end : '';
     const time = isTime(e.time) ? e.time : '';
     const names = (Array.isArray(e.who) ? e.who : []).map((n) => String(n).trim().toLowerCase());
-    return { title, day, end, time, until: time && isTime(e.until) && e.until > time ? e.until : '', who: people.filter((p) => names.includes(p.name.toLowerCase())).map((p) => p.id), repeat: ['week', 'year'].includes(e.repeat) ? e.repeat : 'none', pick: true };
+    const place = String(e?.place || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    return { title, day, end, time, ...(place ? { place } : {}), until: time && isTime(e.until) && e.until > time ? e.until : '', who: people.filter((p) => names.includes(p.name.toLowerCase())).map((p) => p.id), repeat: ['week', 'year'].includes(e.repeat) ? e.repeat : 'none', pick: true };
   }).filter(Boolean);
 }
 
@@ -57,7 +58,7 @@ function found(app) {
   const when = (e) => [app.fmtDate(e.day, { weekday: 'short', day: 'numeric', month: 'short' }) + (e.end ? ' – ' + app.fmtDate(e.end, { day: 'numeric', month: 'short' }) : ''), e.time ? fmtHours(e) : ''].filter(Boolean).map((x, i, all) => `<span class="nb">${esc(x)}${i < all.length - 1 ? ',' : ''}</span>`).join(' ');
   return `<div class="fullin"><div class="fullhead"><button class="btn round" id="mback" aria-label="${t('back')}">‹</button><h1 class="grow">${t(state.events.length === 1 ? 'mgFoundOne' : 'mgFound', { n: state.events.length })}</h1></div>
     ${state.photo ? `<img class="letter" alt="" src="${esc(state.photo)}">` : ''}<p class="muted lead">${t('mgCheck')}</p>
-    ${state.events.map((e, i) => `<div class="foundev ${shadeOf(app, e.who)} ${e.pick ? '' : 'off'}"><div class="line"><button class="main" data-change="${i}"><span class="pic">${eventPic(e.title)}</span><span class="words"><b>${say(e.title)}</b><small>${when(e)}</small></span>${initials(app, e.who)}</button><button class="check" data-pick="${i}" aria-pressed="${e.pick}" aria-label="${esc(e.title)}"></button></div>
+    ${state.events.map((e, i) => `<div class="foundev ${shadeOf(app, e.who)} ${e.pick ? '' : 'off'}"><div class="line"><button class="main" data-change="${i}"><span class="pic">${eventPic(e.title)}</span><span class="words"><b>${say(e.title)}</b><small>${when(e)}${e.place ? ' 📍 <span>' + esc(e.place) + '</span>' : ''}</small></span>${initials(app, e.who)}</button><button class="check" data-pick="${i}" aria-pressed="${e.pick}" aria-label="${esc(e.title)}"></button></div>
       ${e.time || !e.pick ? '' : `<div class="notime"><span>${t('mgNoTime')}</span><button class="btn small primary" data-change="${i}">${t('mgSetTime')}</button></div>`}</div>`).join('')}
     ${n ? `<div class="stickyfoot"><button class="btn primary wide" id="madd">${t(n === 1 ? 'mgAddOne' : 'mgAdd', { n })}</button></div>` : ''}</div>`;
 }
