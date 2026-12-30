@@ -193,3 +193,5 @@ const DISHES = [
   ['cookies?|biscuits?|biskut|biskuit', '🍪'], ['fruits?|buah|apples?|epal|apel', '🍎'], ['yogh?urt', '🥣'], ['rice|bento', '🍱'],
 ].map(([words, pic]) => ({ re: new RegExp(`(^|[^a-z])(${words})($|[^a-z])`, 'i'), pic }));
 export const dishPic = (name) => DISHES.find((x) => x.re.test(String(name)))?.pic || '🍽️';
+
+export const GRID = '<svg class="li" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></svg>';

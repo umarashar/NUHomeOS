@@ -5,7 +5,7 @@ import { createActions, SHOP_CATS, SPEND_CATS } from './actions.js';
 
 import { $, esc, say, facts, remember, recall, openSheet, closeSheet, onSubmit, choice, toast, armed, confetti, closeOverlay, paintOverlay, syncChips } from './ui.js';
 import { salaryView } from './salary-ui.js';
-import { itemPic, taskPic, guessCat, SPEND_PIC, aisleShade, byAisle, itemIcon, aisleIcon, lineIcon } from './pictures.js';
+import { itemPic, taskPic, guessCat, SPEND_PIC, aisleShade, byAisle, itemIcon, aisleIcon, lineIcon, GRID } from './pictures.js';
 import { openPicker } from './picker.js';
 import { watchIcons, iconFor } from './emoji-icons.js';
 import { initial, shade } from './people.js';
@@ -463,7 +463,6 @@ const ICONS = {
   meals: '<path d="M4 11h16a8 8 0 0 1-5 7.500V20H9v-1.500A8 8 0 0 1 4 11zM9 8c-1.200-1.500 1.200-2.500 0-4M14 8c-1.200-1.500 1.200-2.500 0-4"/>',
   bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/>',
 };
-const GRID = '<svg class="li" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></svg>';
 const svg = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
 function buildShell() {
