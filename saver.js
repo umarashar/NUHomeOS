@@ -61,6 +61,23 @@ function pick(photos) {
   last = bag.shift();
   return photos.find((p) => p.id === last);
 }
+// A second upright photo to stand beside the first: one still waiting its turn if there is one.
+function partner(photos, first) {
+  const upright = photos.filter((p) => p.wide === false && p.id !== first.id);
+  const waiting = bag.find((id) => upright.some((p) => p.id === id));
+  if (!waiting) return upright[Math.floor(Math.random() * upright.length)];
+  bag.splice(bag.indexOf(waiting), 1);
+  return upright.find((p) => p.id === waiting);
+}
+// the photo, loaded and ready to draw
+async function ready(app, photo) {
+  const url = await photoUrl(app, photo.id).catch((err) => { console.error('photo', err); return ''; });
+  if (!url) return null;
+  const img = new Image();
+  img.src = url;
+  await (img.decode ? img.decode() : new Promise((ok) => { img.onload = ok; })).catch(() => {});
+  return { url, img };
+}
 async function change(app) {
   clearTimeout(timer);
   if (!showing) return;
@@ -69,19 +86,27 @@ async function change(app) {
   const mine = ++turn, wait = Math.max(5, app.house().frameEvery) * 1000;
   const photo = app.S.photos.length ? pick(app.S.photos) : null;
   if (photo) {
-    const url = await photoUrl(app, photo.id).catch((err) => { console.error('photo', err); return ''; });
+    const one = await ready(app, photo);
     if (mine !== turn || !$('#saver')) return;
-    if (url) {
-      const img = new Image();
-      img.src = url;
-      await (img.decode ? img.decode() : new Promise((ok) => { img.onload = ok; })).catch(() => {});
+    if (one) {
+      const room = $('#saver'), wall = room.offsetWidth / room.offsetHeight, shape = one.img.naturalWidth / one.img.naturalHeight || wall;
+      // two upright photos share a wide screen
+      const other = photo.wide === false && wall > 1.3 ? partner(app.S.photos, photo) : null;
+      const two = other ? await ready(app, other) : null;
       if (mine !== turn || !$('#saver')) return;
       const layers = document.querySelectorAll('#saver .shot');
       const next = layers[side = 1 - side], prev = layers[1 - side];
-      const room = $('#saver'), wall = room.offsetWidth / room.offsetHeight, shape = img.naturalWidth / img.naturalHeight || wall;
-      // filling the screen is nicer, unless it would cut off more than about a quarter
-      const whole = Math.min(wall / shape, shape / wall) < 0.74;
-      next.innerHTML = `${whole ? `<i class="blurred" style="background-image:url(${esc(String(photo.thumb || '').startsWith('data:image/') ? photo.thumb : url)})"></i>` : ''}<i class="shown ${whole ? 'whole' : ''}" style="background-image:url(${esc(url)})"></i>`;
+      if (two) {
+        next.innerHTML = [one, two].map((p, i) => {
+          const cut = p.img.naturalWidth / p.img.naturalHeight / (wall / 2) || 1;
+          // a very tall one is shown whole, so that nobody loses their head
+          return `<i class="shown ${i ? 'right' : 'left'} ${Math.min(cut, 1 / cut) < 0.74 ? 'whole' : ''}" style="background-image:url(${esc(p.url)})"></i>`;
+        }).join('');
+      } else {
+        // filling the screen is nicer, unless it would cut off more than about a quarter
+        const whole = Math.min(wall / shape, shape / wall) < 0.74;
+        next.innerHTML = `${whole ? `<i class="blurred" style="background-image:url(${esc(String(photo.thumb || '').startsWith('data:image/') ? photo.thumb : one.url)})"></i>` : ''}<i class="shown ${whole ? 'whole' : ''}" style="background-image:url(${esc(one.url)})"></i>`;
+      }
       next.classList.add('in'); prev.classList.remove('in');
     }
   }

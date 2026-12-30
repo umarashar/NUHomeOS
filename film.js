@@ -21,7 +21,8 @@ function paintPhoto(g, el, box) {
   g.save();
   g.beginPath(); g.rect(r.left - box.left, r.top - box.top, r.width, r.height); g.clip();
   if (css.filter !== 'none') g.filter = css.filter;
-  g.drawImage(img, r.left - box.left + (r.width - w) / 2, r.top - box.top + (r.height - h) / 2, w, h);
+  const down = parseFloat(css.backgroundPositionY) / 100;
+  g.drawImage(img, r.left - box.left + (r.width - w) / 2, r.top - box.top + (r.height - h) * (Number.isFinite(down) ? down : 0.5), w, h);
   g.restore();
   return true;
 }

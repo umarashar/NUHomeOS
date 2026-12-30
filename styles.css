@@ -950,6 +950,9 @@ html.tv .goodnight h1 { font-size: 3.6rem; max-width: 22em; }
 .shot.in { opacity: 1; }
 .shot i { position: absolute; inset: 0; background-position: center; background-repeat: no-repeat; background-size: cover; }
 .shot .whole { background-size: contain; }
+/* two upright photos side by side; faces are usually near the top, so more is trimmed from the bottom */
+.shot .left { right: calc(50% + 2px); background-position: center 30%; }
+.shot .right { left: calc(50% + 2px); background-position: center 30%; }
 .shot .blurred { inset: -4rem; filter: blur(2.2rem) brightness(0.7); }
 .info { position: absolute; inset: 0; }
 .shade { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: linear-gradient(transparent, rgb(0 0 0 / 0.62)); }
