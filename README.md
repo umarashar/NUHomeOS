@@ -141,14 +141,9 @@ The family screen brings its own font and colour icons (`nunito.woff2`, `emoji.w
 - The big screen starts the photos after 5 minutes untouched, a new one every 30 seconds, each shown once before any repeats. From 9:30 pm to 6 am it shows a dim clock instead. All of this can be changed there.
 - Admins can take out any photo, Adults their own. A helper can add photos only if you tick **Can add family photos** on her page under People.
 
-## Location suggestions (optional)
+## Event locations
 
-Events have a location with **Waze** and **Google Maps** buttons; these are free and need no setup. Google's suggestions while typing need a key:
-
-1. In the Google Cloud console, open your Firebase project, link a billing account (Google requires a card), and enable **Places API (New)**.
-2. **Credentials → Create API key**. Restrict it to **Websites** `https://<your-name>.github.io/*` and to **Places API (New)** only.
-3. Set a small daily **quota** on autocomplete requests, and a budget alert, so a misused key cannot run up a bill.
-4. Put the key in `config.js` as `placesKey`.
+Events have a location with **Waze** and **Google Maps** buttons. Suggestions while typing come from OpenStreetMap, through the free [Photon](https://github.com/komoot/photon) service: no account or card. What is typed in the location box is sent to that service. It is shared and not guaranteed, so typing a place by hand always works.
 
 After updating, **publish `firestore.rules` again**, or saving a location or note is refused.
 

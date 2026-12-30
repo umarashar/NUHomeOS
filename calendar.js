@@ -5,7 +5,6 @@ import { $, esc, say, facts, openSheet, closeSheet, onSubmit, choice, toast, syn
 import * as L from './logic.js';
 import { eventPic, taskPic } from './pictures.js';
 import { holidaysOn, holidayAbout } from './holidays.js';
-import * as config from './config.js';
 import { initial, initials, shade, shadeOf } from './people.js';
 
 let view = '', picked = '', only = '';
@@ -251,32 +250,27 @@ const TIMES = ['', '12:00', '18:00', '19:00', '20:00', '21:00'];
 const LENGTHS = [0, 30, 60, 90, 120, 180, 240];
 const lengthName = (min) => (!min ? t('notSure') : min < 60 ? t('minutes', { n: min }) : t('hours', { n: String(min / 60).replace('.5', '½').replace(/^0½/, '½') }));
 
-// Google's suggestions under the location box. Off until config.js has a placesKey.
+// Suggestions under the location box, from OpenStreetMap through the free Photon search. No key or account.
+const placeName = (p) => [...new Set([p.name || [p.housenumber, p.street].filter(Boolean).join(' '), p.street, p.district || p.city, p.state, p.countrycode === 'MY' ? '' : p.country].filter(Boolean))].join(', ').slice(0, 120);
 function suggestPlaces(input, box) {
-  const key = config.placesKey;
-  if (!key) return;
-  const session = crypto.randomUUID();
   let timer, latest = 0;
   const hide = () => { box.hidden = true; box.textContent = ''; };
   input.addEventListener('input', () => {
     clearTimeout(timer);
     const asked = input.value.trim(), turn = ++latest;
     if (asked.length < 3) return hide();
+    // a shared public service: wait for a pause in typing before asking
     timer = setTimeout(async () => {
       try {
-        const res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key },
-          body: JSON.stringify({ input: asked, sessionToken: session, languageCode: getLang(), locationBias: { circle: { center: { latitude: 3.139, longitude: 101.687 }, radius: 50000 } } }),
-        });
+        const res = await fetch('https://photon.komoot.io/api/?' + new URLSearchParams({ q: asked, limit: 5, lang: 'en', lat: 3.139, lon: 101.687 }));
         if (!res.ok) throw new Error('places ' + res.status);
-        const found = ((await res.json()).suggestions || []).map((x) => x.placePrediction?.text?.text).filter(Boolean).slice(0, 5);
+        const found = [...new Set(((await res.json()).features || []).map((f) => placeName(f.properties || {})).filter(Boolean))];
         if (turn !== latest) return;
-        box.innerHTML = found.map((name) => `<button type="button">${esc(name)}</button>`).join('') + (found.length ? '<small translate="no">Google Maps</small>' : '');
+        box.innerHTML = found.map((name) => `<button type="button">${esc(name)}</button>`).join('') + (found.length ? '<small translate="no">© OpenStreetMap</small>' : '');
         box.hidden = !found.length;
-        box.querySelectorAll('button').forEach((b) => { b.onclick = () => { input.value = b.textContent.slice(0, 120); latest++; hide(); }; });
+        box.querySelectorAll('button').forEach((b) => { b.onclick = () => { input.value = b.textContent; latest++; hide(); }; });
       } catch (err) { console.error(err.message); hide(); }
-    }, 350);
+    }, 500);
   });
 }
 
