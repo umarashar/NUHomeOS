@@ -3,7 +3,7 @@
 import { t, locale, getLang } from './i18n.js';
 import { $, esc, say, remember, recall } from './ui.js';
 import * as L from './logic.js';
-import { itemPic, taskPic, eventPic, byAisle, aisleShade, AISLES } from './pictures.js';
+import { itemIcon, taskPic, eventPic, byAisle, aisleShade, AISLES } from './pictures.js';
 import { paintCalendar, resetCalendar, fmtHours, fmtClock } from './calendar.js';
 import { holidaysOn } from './holidays.js';
 import { initial, initials, shade, shadeOf } from './people.js';
@@ -122,7 +122,7 @@ function home(app) {
       ${holiday || tomorrow ? `<span class="pillbox"><i class="em">🌴</i>${esc((holiday ? '' : t('tomorrow') + ': ') + (holiday || tomorrow).name)}</span>` : ''}${needsTouch() ? `<span class="pillbox plain"><i class="em">🔈</i>${t('touchSound')}</span>` : ''}</div>${strip(app, 'wallprayers')}</header>
     <div class="nexts">${cards[0] || `<button class="next big p-none" data-act="newEvent"><span class="pic">🌴</span><span class="words"><b>${t('nothingPlanned')}</b><span class="when">${t('tapToAdd')}</span></span></button>`}
       ${cards[1] || `<button class="next p-none" data-act="page" data-id="shopping"><span class="pic">🛒</span><span class="words"><small>${t('shopping')}</small><b>${esc(need ? t('toBuyCount', { n: need }) : t('listEmpty'))}</b></span></button>`}</div>
-    <div class="persons ${Math.max(0, ...[...known, ''].map((id) => due.filter((r) => r.task.who === id).length)) <= 2 ? 'few' : ''} ${people.length + Number(loose) > 6 ? 'many' : ''}" style="--n:${people.length + Number(loose)}">${people.map((p) => column(p.id, p.name, initial(app, p.id, 'mid'))).join('')}${loose ? column('', t('anyone'), '<span class="ini p-none mid">✨</span>') : ''}</div>
+    <div class="persons ${Math.max(0, ...[...known, ''].map((id) => due.filter((r) => r.task.who === id).length)) <= 2 ? 'few' : ''} ${people.length + Number(loose) > 6 ? 'many' : ''}" style="--n:${people.length + Number(loose)}">${people.map((p) => column(p.id, p.name, initial(app, p.id, 'mid'))).join('')}${loose ? column('', t('anyone'), '<span class="ini p-none mid">👥</span>') : ''}</div>
     <footer class="wallfoot"><button class="notecard p-sand" data-act="${notes.length ? 'wallNotes' : 'addNote'}"><span class="pic">📌</span><span class="words"><small>${t('notes')}${notes.length > 1 ? ` (${notes.length})` : ''}</small><b>${say(notes[0]?.text || t('noNotes'))}</b></span></button>
       <button class="footbtn" data-act="addNote"><span class="pic">📝</span>${t('addNote')}</button><button class="footbtn" data-act="addTask"><span class="pic">✅</span>${t('addTask')}</button><button class="footbtn" data-act="newEvent"><span class="pic">📅</span>${t('addEvent')}</button></footer>`;
 }
@@ -143,7 +143,7 @@ function shopping(app) {
   const need = items.filter((i) => i.status === 'need').length;
   const card = (i) => {
     const got = i.status === 'bought';
-    return `<div class="buy ${aisleShade(i)} ${got ? 'got' : ''}"><button class="buymain" data-act="editItem" data-id="${esc(i.id)}"><span class="pic">${itemPic(i.name, i.cat)}</span><span class="title">${say(i.name + (i.qty ? ', ' + i.qty : ''))}${got ? '' : `<small>${i.urgent ? `<b class="urgent">${t('needToday')}</b> ` : say(why(app, i, true))}</small>`}</span>${i.who ? initial(app, i.who) : ''}</button>
+    return `<div class="buy ${aisleShade(i)} ${got ? 'got' : ''}"><button class="buymain" data-act="editItem" data-id="${esc(i.id)}"><span class="pic">${itemIcon(i.name, i.cat)}</span><span class="title">${say(i.name + (i.qty ? ', ' + i.qty : ''))}${got ? '' : `<small>${i.urgent ? `<b class="urgent">${t('needToday')}</b> ` : say(why(app, i, true))}</small>`}</span>${i.who ? initial(app, i.who) : ''}</button>
       <button class="tick" data-act="toggleItem" data-id="${esc(i.id)}" aria-pressed="${got}" aria-label="${esc(i.name)}">${got ? '✓' : ''}</button></div>`;
   };
   const cols = byAisle(items);

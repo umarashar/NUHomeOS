@@ -67,7 +67,7 @@ function panel(app, cfg, kid, more = '') {
   return `<section class="kidpanel ${shade(app, id)}" aria-label="${esc(kid.name)}">
     <header>${initial(app, id, 'big')}<div><h1>${esc(shortName(kid.name))}</h1><div class="kidbar"><span class="prog"><i style="width:${cfg.missions.length ? (count / cfg.missions.length) * 100 : 0}%"></i><b>${t('doneOf', { done: count, total: cfg.missions.length })}</b></span><span class="starpill"><i class="em">⭐</i>${p.balance}</span></div></div></header>
     <div class="parts">${PERIODS.map(ring).join('')}</div>
-    <div class="missions ${cards.length > 3 || cfg.kids.length > 2 ? 'compact' : ''}" style="--m:${cfg.kids.length > 2 ? 1 : cards.length === 3 || cards.length > 6 ? 3 : cards.length === 1 ? 1 : 2}" data-keep>${cards.map((m) => `<button class="mission ${got(m) ? 'on' : ''}" ${attrs(m)}><span class="pic">${esc(m.pic || taskPic(m.name))}</span><span class="mfoot"><span class="title">${esc(m.name)}<small>⭐ 1${m.time ? `<i class="dotsep">·</i>${esc(fmtClock(m.time).replace(/ /g, '\u00a0'))}` : ''}</small></span><span class="tick">${got(m) ? '✓' : ''}</span></span></button>`).join('')}</div>
+    <div class="missions ${cards.length > 3 || cfg.kids.length > 2 ? 'compact' : ''}" style="--m:${cfg.kids.length > 2 ? 1 : cards.length === 3 || cards.length > 6 ? 3 : cards.length === 1 ? 1 : 2}" data-keep>${cards.map((m) => `<button class="mission ${got(m) ? 'on' : ''}" ${attrs(m)}><span class="pic">${esc(m.pic || taskPic(m.name))}</span><span class="mfoot"><span class="title">${esc(m.name)}<small><i class="em">⭐</i>1${m.time ? `<i class="dotsep">·</i>${esc(fmtClock(m.time).replace(/ /g, '\u00a0'))}` : ''}</small></span><span class="tick">${got(m) ? '✓' : ''}</span></span></button>`).join('')}</div>
     ${chores.length ? `<div class="chores ${cfg.kids.length > 2 ? 'one' : ''}"><h2>${t('pd_chores')}</h2><div class="chorelist" data-keep>${chores.map((m) => `<button class="chore ${got(m) ? 'on' : ''}" ${attrs(m)}><span class="pic">${esc(m.pic || taskPic(m.name))}</span><span class="title">${esc(m.name)}${m.time ? `<small>${esc(fmtClock(m.time).replace(/ /g, '\u00a0'))}</small>` : ''}</span><span class="tick">${got(m) ? '✓' : ''}</span></button>`).join('')}</div></div>` : ''}
     <div class="goals">${ready ? `<p><i class="em">🎁</i>${esc(t('starsReady', { reward: ready.name }))}</p>` : ''}${next && !(ready && chores.length) ? `<p><i class="em">🎯</i>${esc(t('starsReward', { reward: next.name, cost: next.cost, n: next.cost - p.balance }))}</p>` : ''}</div>${more}</section>`;
 }
@@ -127,7 +127,7 @@ export function openKids(app) {
       <div class="badges">${BADGES.map(([k]) => `<span class="${p.badges.includes(k) ? 'got' : ''}"><i class="em">🏅</i>${t(k)}</span>`).join('')}</div>`)}
       <h3>${t('rewards')}</h3>
       <ul class="card list">${cfg.rewards.map((r) => `<li class="row"><div class="main"><span class="title"><i class="em">🎁</i>${esc(r.name)}</span>
-        <span class="sub">${p.balance >= r.cost ? t('canGet') : t('moreStars', { n: r.cost - p.balance })}</span></div><span class="amt">${r.cost} ⭐</span></li>`).join('')}</ul></div>`;
+        <span class="sub">${p.balance >= r.cost ? t('canGet') : t('moreStars', { n: r.cost - p.balance })}</span></div><span class="amt">${r.cost} <i class="em">⭐</i></span></li>`).join('')}</ul></div>`;
     wire(app, box, cfg);
     box.querySelectorAll('[data-kid]').forEach((b) => { b.onclick = () => { current = b.dataset.kid; app.repaint(); }; });
     // Press and hold, so a small finger cannot wander off into the grown-up pages.
@@ -157,15 +157,15 @@ export function kidsSheet(app, draft) {
     const p = kidProgress(app.S.kidStats.find((x) => x.id === kid.id));
     const can = cfg.rewards.filter((r) => r.cost <= p.balance);
     return `<div class="card"><p><b>${esc(kid.name)}</b> · ${t('starsLeft', { n: p.balance })}</p>
-      <div class="chips">${can.map((r) => `<button class="chip add" data-give="${esc(r.id)}" data-kid="${esc(kid.id)}"><i class="em">🎁</i>${t('giveReward')}: ${esc(r.name)} (${r.cost}⭐)</button>`).join('')}</div></div>`;
+      <div class="chips">${can.map((r) => `<button class="chip add" data-give="${esc(r.id)}" data-kid="${esc(kid.id)}"><i class="em">🎁</i>${t('giveReward')}: ${esc(r.name)} (${r.cost} <i class="em">⭐</i>)</button>`).join('')}</div></div>`;
   }).join('');
   const s = openSheet(t('stars'), `${give}
     <h3>${t('kidNames')}</h3><ul class="card list">${cfg.kids.map((k) => line('kids', k, esc(k.name))).join('')}</ul>${adder('kids', 'kidNameHint')}
     <h3>${t('stars')}</h3>${PERIODS.map((p) => { const list = inPeriod(cfg, p); return list.length ? `<p class="label partname"><i class="em">${PERIOD_PIC[p]}</i>${t('pd_' + p)}</p><ul class="card list">${list.map((m) => line('missions', m, `<i class="em">${esc(m.pic || taskPic(m.name))}</i>${esc(m.name)}${m.time ? ` · ${esc(fmtClock(m.time))}` : ''}`)).join('')}</ul>` : ''; }).join('')}
     <form class="stack card" data-list="missions" autocomplete="off"><input name="name" autocapitalize="words" maxlength="40" placeholder="${t('missionHint')}" aria-label="${t('missionHint')}">
       ${choice('when', PERIODS.map((p) => [p, t('pd_' + p)]), 'morning')}<label id="mtime" hidden>${t('timeOptional')}<input type="time" name="time"></label><button class="btn primary">${t('add')}</button></form>
-    <h3>${t('rewards')}</h3><ul class="card list">${cfg.rewards.map((r) => line('rewards', r, `${esc(r.name)} · ${r.cost} ⭐`)).join('')}</ul>
-    ${adder('rewards', 'rewardHint', `<input name="cost" class="qty" inputmode="numeric" placeholder="⭐" aria-label="${t('cost')}">`)}
+    <h3>${t('rewards')}</h3><ul class="card list">${cfg.rewards.map((r) => line('rewards', r, `${esc(r.name)} · ${r.cost} <i class="em">⭐</i>`)).join('')}</ul>
+    ${adder('rewards', 'rewardHint', `<input name="cost" class="qty" inputmode="numeric" placeholder="${t('cost')}" aria-label="${t('cost')}">`)}
     ${cfg.kids.length ? `<button class="btn primary wide" id="play"><i class="em">⭐</i>${t('play')}</button>` : ''}`);
   const save = (next) => { app.act(app.actions().setKids(next)); kidsSheet(app, next); };
   const room = { kids: 6, missions: 40, rewards: 12 };

@@ -10,7 +10,7 @@ const ITEMS = [
   ['baby wipes?|wet wipes?|wipes|tisu basah|tisu bayi', '🧻', 'baby'],
   ['diapers?|napp(y|ies)|pampers|lampin|popok', '🧷', 'baby'],
   ['baby food|makanan bayi|bubur bayi', '🥣', 'baby'],
-  ['dish ?soap|dishwashing|sabun pinggan|sabun cuci pinggan|sabun cuci piring', '🍽️', 'cleaning'],
+  ['dish ?soap|dishwashing|sabun pinggan|sabun cuci pinggan|sabun cuci piring', '🫧', 'cleaning'],
   ['detergents?|laundry|softener|sabun baju|deterjen|pelembut', '🧺', 'cleaning'],
   ['air freshener|freshener|pewangi|pengharum', '🌸', 'cleaning'],
   ['(trash|garbage|bin) ?bags?|beg sampah|plastik sampah|kantong sampah', '🗑️', 'cleaning'],
@@ -100,7 +100,7 @@ export const AISLES = { fresh: ['🥬', 'p-green'], meat: ['🍗', 'p-rose'], gr
 export const aisleOf = (i) => { const p = pickOf(i.name); if (p && p.c === i.cat) return p.a; const pic = i.cat === 'groceries' && itemPic(i.name, i.cat); return FRESH.has(pic) ? 'fresh' : MEAT.has(pic) ? 'meat' : AISLES[i.cat] ? i.cat : 'groceries'; };
 export const aisleShade = (i) => AISLES[aisleOf(i)][1];
 // Line icons for the shopping list. A name we do not know gets the picture of what it is like, or of its aisle.
-const LIKE = { '🍼': 'Formula tin', '🧻': 'Tissues', '🧷': 'Diapers', '🥣': 'Cereal', '🍽️': 'Dish soap', '🧺': 'Laundry detergent', '🌸': 'Air freshener', '🗑️': 'Bin bags', '🧽': 'Sponge', '🪥': 'Toothbrush', '🧴': 'Shampoo',
+const LIKE = { '🍼': 'Formula tin', '🧻': 'Tissues', '🧷': 'Diapers', '🥣': 'Cereal', '🫧': 'Dish soap', '🧺': 'Laundry detergent', '🌸': 'Air freshener', '🗑️': 'Bin bags', '🧽': 'Sponge', '🪥': 'Toothbrush', '🧴': 'Shampoo',
   '🪒': 'Razor', '🧼': 'Bar soap', '🔋': 'Battery', '💡': 'Light bulb', '🕯️': 'Candle', '🦟': 'Insect repellent', '💊': 'Medicine', '🔥': 'Gas cylinder', '🥡': 'Containers', '🍨': 'Ice cream', '🥥': 'Coconut', '🥛': 'Milk', '🥚': 'Eggs', '🍚': 'Rice bag',
   '🍞': 'Bread', '🍗': 'Chicken', '🥩': 'Beef', '🐟': 'Fish', '🦐': 'Prawn', '🧄': 'Garlic', '🧅': 'Onion', '🌶️': 'Chilli', '🥔': 'Potato', '🍅': 'Tomato', '🥕': 'Carrot', '🥬': 'Leafy greens', '🥦': 'Broccoli', '🍄': 'Mushroom', '🫚': 'Ginger',
   '🍛': 'Spices', '🍌': 'Banana', '🍊': 'Orange', '🍋': 'Lemon', '🍎': 'Apple', '🍝': 'Pasta', '🍜': 'Instant noodles', '🛢️': 'Cooking oil', '🍬': 'Sugar', '🧂': 'Salt', '🌾': 'Flour', '🥫': 'Canned food', '☕': 'Coffee', '🍵': 'Tea',
@@ -122,8 +122,8 @@ const TASKS = [
   ['water bill|bil air|tagihan air|pdam', '🚿'],
   ['internet|wi-?fi|unifi|indihome', '🌐'],
   ['laundry|basuh baju|cuci baju|jemur', '🧺'],
-  ['iron(ing)?|gosok baju|seterika|setrika', '👕'],
-  ['dish(es)?|pinggan|cuci piring', '🍽️'],
+  ['iron(ing)?|gosok baju|seterika|setrika', '👔'],
+  ['dish(es)?|pinggan|cuci piring', '🚰'],
   ['plants?|garden|pokok|bunga|tanaman', '🪴'],
   ['rubbish|trash|garbage|sampah', '🗑️'],
   ['bed ?time|sleep|tidur', '🌙'],
