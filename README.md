@@ -143,7 +143,7 @@ The family screen brings its own font and colour icons (`nunito.woff2`, `emoji.w
 
 ## Event locations
 
-Events have a location with **Waze** and **Google Maps** buttons. Suggestions while typing come from OpenStreetMap, through the free [Photon](https://github.com/komoot/photon) service: no account or card. What is typed in the location box is sent to that service. It is shared and not guaranteed, so typing a place by hand always works.
+Events have a location with **Waze** and **Google Maps** buttons. Type the place name or address.
 
 After updating, **publish `firestore.rules` again**, or saving a location or note is refused.
 
