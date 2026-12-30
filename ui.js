@@ -50,8 +50,8 @@ export function onSubmit(root, fn) {
   $('form', root).addEventListener('submit', (e) => { e.preventDefault(); fn(e.target); });
 }
 // Radio buttons drawn as chips.
-export const choice = (name, options, on) => `<div class="chips">${options.map(([v, label]) =>
-  `<label class="chip radio ${v === on ? 'on' : ''}"><input type="radio" name="${name}" value="${esc(v)}" ${v === on ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('')}</div>`;
+export const choice = (name, options, on) => `<div class="chips">${options.map(([v, label, pic]) =>
+  `<label class="chip radio ${v === on ? 'on' : ''}"><input type="radio" name="${name}" value="${esc(v)}" ${v === on ? 'checked' : ''}><span>${pic ? `<i class="em">${pic}</i>` : ''}${esc(label)}</span></label>`).join('')}</div>`;
 // Some screen browsers cannot style a chip from the box inside it, so the chip itself is marked.
 export function syncChips(root) {
   for (const chip of root.querySelectorAll('.chip.radio')) chip.classList.toggle('on', chip.querySelector('input').checked);

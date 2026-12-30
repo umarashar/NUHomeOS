@@ -3,7 +3,7 @@ import { t, locale } from './i18n.js';
 import { $, esc, say, openSheet, closeSheet, openOverlay, closeOverlay, onSubmit, choice, toast, armed, remember, recall } from './ui.js';
 import * as L from './logic.js';
 import * as M from './mealplan.js';
-import { itemPic, guessCat, dishPic } from './pictures.js';
+import { itemIcon, guessCat, dishPic } from './pictures.js';
 import { initial, shade } from './people.js';
 import { starterRecipes } from './starters.js';
 
@@ -29,7 +29,7 @@ function buyChips(app, m, most) {
   if (!rows.length) return '';
   if (!left.length) return `<p class="ready"><i class="em">✅</i>${t('haveAll')}</p>`;
   const shown = left.slice(0, left.length > most ? most - 1 : most);
-  return `<div class="tobuy"><h3>${t('stillToBuy')}</h3><div class="buychips">${shown.map((i) => `<span><span class="pic">${itemPic(i.name, i.cat)}</span><span class="t">${esc(i.name)}</span></span>`).join('')}${left.length > shown.length ? `<span><span class="pic more">+${left.length - shown.length}</span><span class="t">${t('more')}</span></span>` : ''}</div></div>`;
+  return `<div class="tobuy"><h3>${t('stillToBuy')}</h3><div class="buychips">${shown.map((i) => `<span><span class="pic">${itemIcon(i.name, i.cat)}</span><span class="t">${esc(i.name)}</span></span>`).join('')}${left.length > shown.length ? `<span><span class="pic more">+${left.length - shown.length}</span><span class="t">${t('more')}</span></span>` : ''}</div></div>`;
 }
 function hero(app, day, most) {
   const m = mealOn(app, day, 'dinner');
@@ -127,7 +127,7 @@ function needsBlock(app, s, meals, done) {
     box.innerHTML = `<div class="needs">${rows.map((r) => {
       const on = r.state === 'listed' || picked.get(r.key);
       const note = r.state === 'listed' ? t('onList') : on ? t('needBuy') : r.state === 'bought' ? t('bought') : t('atHome');
-      return `<button type="button" class="pillrow need ${on ? 'p-green' : 'p-none'}" data-key="${esc(r.key)}" aria-pressed="${on}" ${r.state === 'listed' ? 'disabled' : ''}><span class="pic">${itemPic(r.name, guessCat(r.name))}</span><span class="main"><span class="title">${say(r.name + (r.qty ? ', ' + r.qty : ''))}</span><span class="sub">${esc(note)}${names(r) ? ' · ' + esc(names(r)) : ''}</span></span><span class="tick">${on ? '✓' : ''}</span></button>`;
+      return `<button type="button" class="pillrow need ${on ? 'p-green' : 'p-none'}" data-key="${esc(r.key)}" aria-pressed="${on}" ${r.state === 'listed' ? 'disabled' : ''}><span class="pic">${itemIcon(r.name, guessCat(r.name))}</span><span class="main"><span class="title">${say(r.name + (r.qty ? ', ' + r.qty : ''))}</span><span class="sub">${esc(note)}${names(r) ? ' · ' + esc(names(r)) : ''}</span></span><span class="tick">${on ? '✓' : ''}</span></button>`;
     }).join('')}</div>${chosen.length ? `<button type="button" class="btn primary wide" id="tolist"><i class="em">🛒</i>${t(chosen.length === 1 ? 'addOneThing' : 'addThings', { n: chosen.length })}</button>` : spare.length ? `<button type="button" class="btn primary wide" id="tolist"><i class="em">✅</i>${t('haveIt')}</button>` : ''}`;
     box.querySelectorAll('[data-key]').forEach((b) => { b.onclick = () => { picked.set(b.dataset.key, !picked.get(b.dataset.key)); paint(); }; });
     const go = $('#tolist', box);
@@ -204,7 +204,7 @@ export function planSheet(app, date, slot) {
     <p class="label">${t('whoCooks')}</p><div class="chips" id="cooks">${[['', t('notSureYet')], ...cooks.map((p) => [p.id, L.shortName(p.name)])].map(([id, name]) => `<button type="button" class="chip ${id === cook ? 'on' : ''}" data-cook="${esc(id)}" aria-pressed="${id === cook}">${esc(name)}</button>`).join('')}</div>
     <p class="label">${t('quickPicks')}</p><div class="chips"><button type="button" class="chip" data-quick="eatOut"><i class="em">🍴</i>${t('eatOut')}</button><button type="button" class="chip" data-quick="leftovers"><i class="em">🥡</i>${t('leftovers')}</button>${recipes.length + wheel.length > 1 ? `<button type="button" class="chip" id="surprise"><i class="em">🎲</i>${t('surprise')}</button>` : ''}</div>
     ${recipes.length || wheel.length ? `<p class="label">${t('ourRecipes')}</p><div class="dishes">${recipes.map((r) => `<button type="button" class="dish" data-recipe="${esc(r.id)}">${art(r)}<span class="t">${esc(r.name)}</span></button>`).join('')}${wheel.map((d) => `<button type="button" class="dish" data-wheel="${esc(d)}">${art({ name: d })}<span class="t">${esc(d)}</span></button>`).join('')}</div>` : ''}
-    ${!recipes.length && !app.isScreen() ? `<div class="card p-sand starter"><p><b>${t('noRecipes')}</b></p><p class="small">${t('starterHint')}</p><button type="button" class="btn primary wide" id="starters"><i class="em">✨</i>${t('addStarters')}</button></div>` : ''}`);
+    ${!recipes.length && !app.isScreen() ? `<div class="card p-sand starter"><p><b>${t('noRecipes')}</b></p><p class="small">${say(t('starterHint'))}</p><button type="button" class="btn primary wide" id="starters"><i class="em">✨</i>${t('addStarters')}</button></div>` : ''}`);
   const choose = (dish) => {
     if (cook) remember('homeos-cook', cook);
     const m = plan(app, date, slot, dish, cook);

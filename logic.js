@@ -158,7 +158,7 @@ export const cap = (text) => { const s = String(text ?? '').trim(); return /^\p{
 
 // Where a line may break. Non-breaking spaces keep an amount or time in one piece, stop a dash or dot from starting
 // a line, and keep a short last word with the one before it, so no word is left alone at the end.
-const NB = '\u00a0', PAIR = 12;
+const NB = '\u00a0', PAIR = 15;
 const UNITS = 'am|pm|a\\.m\\.|p\\.m\\.|PG|TGH|PTG|MLM|kg|g|ml|l|km|cm|min|mnt|hr|jam|pcs|pack|packs|tray|h';
 export function flow(text) {
   const s = String(text ?? '')

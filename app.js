@@ -7,13 +7,14 @@ import { $, esc, say, facts, remember, recall, openSheet, closeSheet, onSubmit, 
 import { salaryView } from './salary-ui.js';
 import { itemPic, taskPic, guessCat, SPEND_PIC, aisleShade, byAisle, itemIcon, aisleIcon, lineIcon } from './pictures.js';
 import { openPicker } from './picker.js';
+import { watchIcons, iconFor } from './emoji-icons.js';
 import { initial, shade } from './people.js';
 import { createPush } from './push.js';
 import { houseCard } from './fun.js';
 import { openShop } from './shop.js';
 import { openKids, kidsSheet, addKid, resetPeriod } from './kids.js';
 import { buildBig, renderBig, turnScreen, setPage, why, names } from './bigscreen.js';
-import { replyRow, reply, watchHelp, helpOn } from './ping.js';
+import { replyRow, reply, openReplies, watchHelp, helpOn } from './ping.js';
 import { strip, prayersSheet, refreshTimes, azanTick, testAzan, warmAzan } from './prayers.js';
 import { paintMeals, openWeek, recipesSheet, mealSheet, planSheet, dinnerCard, mealOn, resetMeals } from './meals.js';
 import { tonightSheet, houseSheet, setTonight, bedNow } from './tonight.js';
@@ -91,6 +92,8 @@ function colours() {
 const house = () => L.houseCfg(S.houseCfg);
 const tonight = () => L.tonightNow(S.tonightCfg, S.today, L.minuteOfDay(new Date()));
 const family = () => L.household(S.members, kids()).filter((m) => m.role !== 'helper').map((m) => m.id);
+
+watchIcons();
 
 /* ---------- notifications ---------- */
 
@@ -578,7 +581,15 @@ function status() {
 /* ---------- notifications ---------- */
 
 // a message from the family screen carries the child's name in its title
-const fromName = (n) => (member(n.from)?.role === 'screen' && !/NUHomeOS$/.test(n.title) ? n.title.split(' ').slice(1).join(' ') + ' · ' + nameOf(n.from) : nameOf(n.from));
+const NOBODY = ['Someone', 'Seseorang'];
+const fromName = (n) => {
+  const child = member(n.from)?.role === 'screen' && !/NUHomeOS$/.test(n.title) ? n.title.split(' ').slice(1).join(' ') : '';
+  return child && !NOBODY.includes(child) ? child + ' · ' + nameOf(n.from) : nameOf(n.from);
+};
+const noticeText = (body = '') => {
+  const [first, ...rest] = body.split(' ');
+  return rest.length && iconFor(first) ? `<i class="em">${first}</i>${say(rest.join(' '))}` : say(body);
+};
 function renderInbox() {
   const unseen = S.inbox.filter((x) => !x.seen);
   if (unseen.length && !document.hidden) {
@@ -595,7 +606,7 @@ function renderInbox() {
   const off = push.ready() && recall('homeos-push') !== '1';
   $('#scr-inbox').innerHTML = (off ? `<div class="card alert"><span>${t('notifHint')}</span><button class="btn small primary" data-act="settings">${t('settings')}</button></div>` : '') +
     (days.map((d) => `<h3>${esc(dayLabel(d.day))}</h3><ul class="pills">${d.rows.map((n) => `<li class="pillrow notice ${fresh.has(n.id) ? 'new' : 'p-none'}">
-      <span class="pic">${esc((n.title || '').split(' ')[0])}</span><div class="main"><span class="title">${say(n.body)}</span>${replyRow(ctx, n)}<span class="sub">${facts([...fromName(n).split(' · '), n.at ? fmtTime(n.at) : ''])}</span></div></li>`).join('')}</ul>`).join('')
+      <span class="pic">${esc((n.title || '').split(' ')[0])}</span><div class="main"><span class="title">${noticeText(n.body)}</span>${replyRow(ctx, n)}<span class="sub">${facts([...fromName(n).split(' · '), n.at ? fmtTime(n.at) : ''])}</span></div></li>`).join('')}</ul>`).join('')
     || `<p class="card muted">${t('noNotices')}</p>`) +
     (S.inbox.length >= S.inboxLimit ? `<button class="btn wide" data-act="olderNotices">${t('showMore')}</button>` : '');
 }
@@ -1016,7 +1027,7 @@ function spendSheet() {
   const s = openSheet(t('recordSpend'), `<form class="stack" novalidate>
     ${photoInput(t('snap'), 'snap')}
     <label>${t('amount')}<input name="amount" class="amount" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>
-    <p class="label">${t('category')}</p>${choice('cat', SPEND_CATS.map((c) => [c, SPEND_PIC[c] + ' ' + t(c)]), 'groceries')}
+    <p class="label">${t('category')}</p>${choice('cat', SPEND_CATS.map((c) => [c, t(c), SPEND_PIC[c]]), 'groceries')}
     <label>${t('note')}<input name="note" maxlength="200"></label>
     <p class="label">${t('paidFrom')}</p>${choice('own', [['', t('fromBox')], ['1', t('ownMoney')]], '')}
     <label>${t('date')}<input name="date" type="date" value="${S.today}" max="${S.today}"></label>
@@ -1365,6 +1376,7 @@ const handlers = {
   event: (both) => { const [id, day] = both.split('|'); openEvent(ctx, id, day); },
   wallNotes: () => openSheet(t('notes'), `${[...S.notes].sort((a, b) => b.at - a.at).map((n) => `<div class="card">${esc(n.text)}<p class="muted small">${esc(nameOf(n.by))} · ${fmtDate(L.dayOf(n.at))}</p></div>`).join('')}<button class="btn primary wide" data-act="addNote"><i class="em">＋</i>${t('addNote')}</button>`),
   reply: (both) => reply(ctx, both),
+  replyOpen: (id) => openReplies(ctx, id),
   thank: (id) => {
     if (S.thanksOut.some((x) => x.id === thankId(id))) return;
     const r = L.tasksForToday(S.tasks, S.done, S.today).due.find((x) => x.task.id === id);

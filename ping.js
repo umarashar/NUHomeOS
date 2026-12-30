@@ -125,7 +125,7 @@ function stopHelp(app) {
 export function helpPage(app, box) {
   const people = grownUps(app), on = coming();
   box.innerHTML = `<div class="helpwall"><div class="helptop"><span class="pic">🆘</span><div><h1>${esc(on.length ? t('helpComing', { name: on.map((id) => shortName(app.nameOf(id))).join(', ') }) : t('helpSent'))}</h1><p>${esc(t('helpAt', { name: help.name, time: app.fmtTime(help.at) }))}</p>${navigator.onLine ? '' : `<p><b><i class="em">⚠️</i>${t('helpOffline')}</b></p>`}</div></div>
-    <div class="helpwho">${people.map((p) => { const s = help.got[p.id] || 'sent'; return `<div class="${shade(app, p.id)}">${initial(app, p.id, 'mid')}<span><b>${esc(shortName(p.name))}</b><small>${{ sent: '🔔', seen: '👀', coming: '✅' }[s]} ${t('hs_' + s)}</small></span></div>`; }).join('')}</div>
+    <div class="helpwho">${people.map((p) => { const s = help.got[p.id] || 'sent'; return `<div class="${shade(app, p.id)}">${initial(app, p.id, 'mid')}<span><b>${esc(shortName(p.name))}</b><small><i class="em">${{ sent: '🔔', seen: '👀', coming: '✅' }[s]}</i>${t('hs_' + s)}</small></span></div>`; }).join('')}</div>
     <div class="danger"><span class="pic">📞</span><div><p>${t('dangerAsk')}</p><h2>${t('danger999')}</h2><p>${t('dangerNote')}</p></div></div>
     <button class="btn holdbtn" id="stop">${t('helpStop')}</button></div>`;
   hold($('#stop', box), 1500, () => stopHelp(app));
@@ -170,11 +170,15 @@ const kept = () => { try { return JSON.parse(recall('homeos-answered')) || []; }
 const answered = (id) => kept().includes(id);
 const mark = (id) => remember('homeos-answered', JSON.stringify([...kept().filter((x) => x !== id), id].slice(-60)));
 
+const opened = new Set();
+export const openReplies = (app, id) => { opened.add(id); app.repaint(); };
 // Buttons under a message from the family screen.
 export function replyRow(app, n) {
   if (!isScreenMember(app, n.from) || !(is(n, PING) || is(n, HELP)) || Date.now() - n.at > 12 * 3600000) return '';
   if (answered(n.id)) return `<p class="small muted"><i class="em">✓</i>${t('replied')}</p>`;
   const list = is(n, HELP) ? REPLIES.slice(0, 1) : REPLIES;
+  // a call for help keeps its one answer in reach; other messages show the answers only when asked
+  if (!is(n, HELP) && !opened.has(n.id)) return `<div class="chips replyask"><button class="chip" data-act="replyOpen" data-id="${esc(n.id)}"><i class="em">↩️</i>${t('reply')}</button></div>`;
   return `<div class="chips replies">${list.map(([k, pic]) => `<button class="chip" data-act="reply" data-id="${esc(n.id)}|${k}"><i class="em">${pic}</i>${t(k)}</button>`).join('')}</div>`;
 }
 export function reply(app, both) {
