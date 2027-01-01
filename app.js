@@ -1222,17 +1222,20 @@ function settingsSheet() {
     <button class="btn wide" data-act="person" data-id=""><i class="em">＋</i>${t('addPerson')}</button>` : '';
   const looks = isScreen() ? '' : `<p class="label">${t('facePhotos')}</p><div class="faces">${(isParent() ? ctx.people() : [S.me]).map((p) => `<label class="face"><input type="file" accept="image/*" data-face="${esc(p.id)}">${initial(ctx, p.id, 'big')}<span>${esc(L.shortName(p.name))}</span></label>`).join('')}</div><p class="muted small">${t('faceHint')}</p>
     ${isParent() ? `<p class="label">${t('colours')}</p><div id="colourpick"></div>` : ''}`;
-  const more = `${isParent() && !isPeek() ? `<button class="btn" data-act="peek"><i class="em">🖥️</i>${t('peek')}</button>` : ''}
-    ${isAdmin() ? `<button class="btn" data-act="house"><i class="em">⏰</i>${t('usualTimes')}</button>` : ''}
-    ${S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>${isScreen() ? '' : `<button class="btn" data-act="usage">${t('usage')}</button><div id="senderbox"></div>`}` : ''}${demo ? `<button class="btn danger" data-act="resetSample">${t('resetSample')}</button>` : ''}`;
+  // one tap opens these, so they are plain rows and not groups
+  const row = (act, name) => `<button type="button" class="setrowlink" data-act="${act}"><span class="name">${name}</span></button>`;
+  const admin = S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>${isScreen() ? '' : `<button class="btn" data-act="usage">${t('usage')}</button><div id="senderbox"></div>`}` : '';
   openSheet(t('settings'), `<div class="whoami"><p><b>${esc(S.me.name)}</b> · ${t('role_' + S.me.role)}<br><span class="muted small">${esc(S.user)}</span></p>
     <button type="button" id="appver" class="appver muted small ${versionShown ? 'shown' : ''}">v${VERSION}</button></div>
     <div class="setlist">${isScreen() ? '' : group('notif', t('notif'), '<div id="notif" class="stack"></div>')}
     ${group('lang', t('language'), langs, LANGS.find(([k]) => k === getLang())?.[1])}
     ${people ? group('family', t('family'), people, String(S.members.length)) : ''}
     ${looks ? group('looks', t(isParent() ? 'setLooks' : 'facePhotos'), looks) : ''}
-    ${more.trim() ? group('more', t('setMore'), more) : ''}</div>
+    ${isAdmin() ? row('house', t('usualTimes')) : ''}
+    ${isParent() && !isPeek() ? row('peek', t('peek')) : ''}
+    ${admin ? group('admin', t('setAdmin'), admin) : ''}</div>
     <button class="btn wide gap" data-act="signOut">${t(demo ? 'switchPerson' : 'signOut')}</button>
+    ${demo ? `<button class="btn danger wide" data-act="resetSample">${t('resetSample')}</button>` : ''}
     ${standalone ? '' : `<p class="muted small center">${t('install')}</p>`}`);
   document.querySelectorAll('#sheet .setgroup').forEach((d) => {
     d.ontoggle = () => { openGroups[d.open ? 'add' : 'delete'](d.dataset.group); };
