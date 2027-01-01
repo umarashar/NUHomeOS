@@ -3,7 +3,7 @@
 // Events (to the left), the day's timeline, form fields and sideways lists keep their own swipes.
 const GAP = 12; // the dark seam between two pages
 const EDGE = 24; // the screen's very edges belong to the phone
-const OWN = '.swipetray, .tlscroll, input, textarea, select';
+const OWN = '.loanchart, .swipetray, .tlscroll, input, textarea, select';
 const EVENT = '[data-ev], .next[data-act="event"]';
 const EASE = '0.28s cubic-bezier(0.2, 0.8, 0.2, 1)';
 

@@ -1610,3 +1610,49 @@ html:not(.tv) body::before { height: calc(env(safe-area-inset-top) + 24px); -web
 html:not(.tv) #app::after { content: ""; position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; height: calc(112px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 40%); pointer-events: none; }
 html:not(.tv) #app:not(:has(> .tabs))::after { display: none; }
 html:not(.tv) .tabs { background: color-mix(in srgb, var(--card) 88%, transparent); }
+
+/* ---------- the helper's loan ---------- */
+.card.loan { padding: 16px; border-radius: 28px; display: flex; flex-direction: column; gap: 10px; }
+.card.loan p { margin: 0; }
+.loanhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.loanhead h2 { margin: 0; }
+.loangauge { position: relative; max-width: 320px; width: 100%; margin: 0 auto; text-align: center; font-variant-numeric: proportional-nums; }
+.loangauge svg { display: block; width: 100%; }
+.loangauge > div { position: absolute; left: 0; right: 0; bottom: 0; }
+.loangauge line.off { stroke: color-mix(in srgb, var(--muted) 34%, transparent); stroke-width: 1.6; stroke-linecap: round; }
+.loangauge line.needle { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.loangauge .arc { fill: none; stroke: url(#loanarc); stroke-width: 22; }
+.loangauge .g0 { stop-color: #12a5a0; }
+.loangauge .g1 { stop-color: #f7b58c; }
+@media (prefers-reduced-motion: no-preference) { .loangauge .arc { stroke-dasharray: 1; animation: loanfill 1s ease-out; } }
+@keyframes loanfill { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.loanbig { font-size: 2.1rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; }
+.loanpills { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.loanpills p { border: 1px solid var(--line); border-radius: 18px; padding: 8px 12px; display: flex; flex-direction: column; }
+.loanend { text-align: center; font-weight: 600; background: var(--accent-soft); border-radius: 18px; padding: 8px 12px !important; }
+.loanchart { position: relative; touch-action: pan-y; margin-top: 30px; cursor: pointer; }
+.loanchart svg { display: block; width: 100%; height: 150px; overflow: visible; }
+.loanchart path { fill: none; vector-effect: non-scaling-stroke; }
+.loanchart .done { stroke: #e98a66; stroke-width: 3; stroke-linejoin: round; }
+.loanchart .ahead { stroke: #1c9d94; stroke-width: 2.5; stroke-dasharray: 5 5; }
+.loanchart .area { fill: url(#loanfill); }
+.loanchart .f0 { stop-color: #e98a66; stop-opacity: 0.4; }
+.loanchart .f1 { stop-color: #e98a66; stop-opacity: 0; }
+.loanchart .grid { stroke: var(--line); stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; }
+.loanchart .dot { position: absolute; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: #e98a66; border: 3px solid var(--card); box-shadow: 0 0 0 1px #e98a66; pointer-events: none; }
+.loanchart .tip { position: absolute; bottom: calc(100% + 2px); transform: translateX(-50%); white-space: nowrap; background: var(--ink); color: var(--bg); border-radius: 12px; padding: 3px 10px; font-size: 0.75rem; display: flex; gap: 8px; pointer-events: none; }
+.loanchart [hidden] { display: none; }
+.loanaxis { display: flex; justify-content: space-between; }
+.loanall ul { list-style: none; margin: 0; padding: 0; }
+.loanrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.loanrow .mark { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+.loanrow.paid .mark { background: #1c9d94; border-color: #1c9d94; }
+.loanrow.missed .mark, .loanrow.skipped .mark { border-color: #e98a66; }
+.loanrow .main { flex: 1; display: flex; flex-direction: column; padding: 0; }
+.loanrow .sub { color: var(--muted); font-size: 0.8rem; }
+.loanrow .amt { text-align: right; display: flex; flex-direction: column; font-weight: 700; }
+.loanrow .amt small { font-weight: 400; color: var(--muted); }
+.loanrow.due { opacity: 0.75; }
+.loanpick { display: flex; align-items: center; gap: 10px; margin: 0; }
+.loanpick .main { flex: 1; }
+.loanchart .band { position: absolute; top: 0; bottom: 0; width: 44px; margin-left: -22px; border-radius: 14px; background: linear-gradient(color-mix(in srgb, #e98a66 4%, transparent), color-mix(in srgb, #e98a66 24%, transparent)); pointer-events: none; }

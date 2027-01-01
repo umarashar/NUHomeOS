@@ -2,6 +2,7 @@
 import { makePDF, wrap } from './pdf.js';
 import { fmtRM } from './logic.js';
 import { fmtIDR, totals, newest, paidTo, byReceiver } from './salary.js';
+import { leftAfter } from './loan.js';
 
 const MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -14,7 +15,7 @@ const METHOD = { wise: 'Wise', bank: 'Bank transfer', cash: 'Tunai / Cash' };
 // `rows` are payments that still stand, `cfg` the statement details kept in the database.
 // Gives the file and a picture of each page.
 // `months` ([first, last]) names the period by salary month; otherwise it is the dates `from` to `to`.
-export function statementDoc({ cfg, rows, from, to, months, number, issued }) {
+export function statementDoc({ cfg, rows, from, to, months, number, issued, loan }) {
   const period = !months ? `${dayText(from)} - ${dayText(to)}` : months[0] === months[1] ? monthText(months[0]) : `${monthText(months[0])} - ${monthText(months[1])}`;
   const pdf = makePDF();
   const M = pdf.margin, R = pdf.width - M, grey = 0.45, half = M + (R - M) / 2 + 10;
@@ -62,6 +63,8 @@ export function statementDoc({ cfg, rows, from, to, months, number, issued }) {
     pdf.text(col.idr, y, e.idr ? fmtIDR(e.idr) : '-', { size: 11.5, align: 'right' });
     y += names.length * 14;
     pdf.text(col.to, y, [`Salary for ${monthText(e.month)}`, METHOD[e.method] || e.method, e.ref].filter(Boolean).join(', ').slice(0, 70), { size: 9, grey });
+    const left = loan && e.deductSen ? leftAfter(loan, e.month) : null;
+    if (left !== null) { y += 13; pdf.text(col.to, y, `Loan repayment / Potongan pinjaman ${fmtRM(e.deductSen)}, balance / sisa ${fmtRM(left)}`, { size: 9, grey }); }
     y += 10;
     pdf.line(M, y, R, y, { grey: 0.88 });
   }
@@ -94,6 +97,17 @@ export function statementDoc({ cfg, rows, from, to, months, number, issued }) {
       add('deductSen') && ['Deductions / Potongan', '- ' + fmtRM(add('deductSen'))],
       ['Total paid / Total dibayar', fmtRM(sum.sen), true],
     ].filter(Boolean));
+  }
+  // where the loan stood at the end of the period
+  const until = list.reduce((a, e) => (e.month > a ? e.month : a), '');
+  const left = loan ? leftAfter(loan, until) : null;
+  if (left !== null) {
+    const total = loan.paidSen + loan.leftSen;
+    block(`Loan as of ${monthText(until)} / Pinjaman`, [
+      ['Loan amount / Jumlah pinjaman', fmtRM(total)],
+      ['Paid back / Sudah dibayar', fmtRM(total - left)],
+      ['Balance / Sisa pinjaman', fmtRM(left), true],
+    ]);
   }
   const receivers = byReceiver(list, cfg.holder);
   if (receivers.length > 1) block('By receiver / Per penerima', receivers.map((r) => [`${r.name} (${r.n})`.slice(0, 48), fmtRM(r.sen)]));

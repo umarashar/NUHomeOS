@@ -176,6 +176,9 @@ export function createActions(store, ctx) {
     setSalaryPayee: (e, note) => logged(['salary_payee', e.month, e.sen], upd('salaries', e.id, { note })),
     saveSalaryCfg: (to, c) => logged(['salary_setup', ''], set('salaryCfg', to, { holder: c.holder, bank: c.bank, last4: c.last4, employer: c.employer, payer: c.payer })),
 
+    saveLoan: (to, c) => logged(['salary_loan', '', c.amountSen], set('salaryLoans', to, { amountSen: c.amountSen, monthlySen: c.monthlySen, first: c.first, before: c.before })),
+    removeLoan: (to) => logged(['salary_loan', ''], del('salaryLoans', to)),
+
     recordCount: ({ countedSen, systemSen, note }) =>
       logged(['count', note, countedSen], set('cashCounts', store.newId('cashCounts'), { countedSen, systemSen, diffSen: countedSen - systemSen, note, by: me(), at: store.now() })),
     adjust: (count) => cash(['adjust', count.note, count.diffSen], 'adj_' + count.id, entry('adjust', count.diffSen, { note: count.note, ref: count.id })),

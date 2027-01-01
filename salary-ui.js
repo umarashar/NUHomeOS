@@ -4,6 +4,8 @@ import * as L from './logic.js';
 import { $, esc, say, facts, openSheet, closeSheet, onSubmit, choice, toast, armed } from './ui.js';
 import * as P from './salary.js';
 import { statementDoc } from './statement.js';
+import { loanState, dueSen } from './loan.js';
+import { loanView, wireLoan, loanSheet } from './loan-ui.js';
 
 // The Salary half of the Money tab. Returns what paints it into a box.
 export function salaryView(app) {
@@ -14,6 +16,8 @@ export function salaryView(app) {
   const who = () => (admin() ? (helpers().some((h) => h.id === picked) ? picked : helpers()[0]?.id || '') : app.S.user);
   const list = () => app.S.salaries.filter((e) => e.to === who()).sort(P.newest);
   const cfg = () => app.S.salaryCfg.find((c) => c.id === who()) || null;
+  const loan = () => app.S.salaryLoans.find((c) => c.id === who()) || null;
+  const owed = () => (loan() ? loanState(loan(), P.validSalaries(list()), app.S.today) : null);
   const monthName = (ym) => app.fmtDate(ym + '-01', { month: 'long', year: 'numeric' });
   const longDate = (d) => app.fmtDate(d, { day: 'numeric', month: 'long', year: 'numeric' });
   const methodName = (m) => (m === 'wise' ? 'Wise' : t(m === 'cash' ? 'salCash' : 'salBank'));
@@ -56,6 +60,7 @@ export function salaryView(app) {
         ${year.idr ? `<p class="small">${P.fmtIDR(year.idr)}</p>` : ''}
         <p class="sal12 small"><span class="muted">${t('salLast12')}</span><b>${L.fmtRM(last12.sen)}</b></p></div>
       ${quick}
+      ${app.S.loanDenied ? (admin() ? `<p class="card alert">${t('loanLocked')}</p>` : '') : loanView(app, loan(), owed(), admin() && !!who())}
       <button class="btn ${admin() ? '' : 'primary '}wide" id="salpdf"><i class="em">📄</i>${t('salStatement')}</button>
       ${admin() ? `<details class="salmore"><summary>${t('salMore')}</summary><div class="stack">
         <button class="btn wide" id="saladd"><i class="em">＋</i>${t('salAdd')}</button>
@@ -63,6 +68,7 @@ export function salaryView(app) {
         <button class="link" type="button" id="salcfg">${t('salDetails')}</button></div></details>` : ''}
       ${body ? body + '</div>' : `<p class="card muted">${t('salNone')}</p>`}</div>`;
     $('#salpdf', box).onclick = pdfSheet;
+    wireLoan(app, box, owed(), () => loanSheet(app, who(), loan(), P.validSalaries(list())));
     if ($('#salquick', box)) $('#salquick', box).onclick = () => quickSheet(due);
     if (admin()) { $('#saladd', box).onclick = addSheet; $('#salpast', box).onclick = pastSheet; $('#salcfg', box).onclick = cfgSheet; }
     box.querySelectorAll('[data-helper]').forEach((b) => { b.onclick = () => { picked = b.dataset.helper; app.repaint(); }; });
@@ -111,7 +117,7 @@ export function salaryView(app) {
     const doc = statementDoc(o);
     return { pages: doc.pages, file: new File([doc.bytes], name, { type: 'application/pdf' }) };
   };
-  const slip = (e) => made({ cfg: cfg(), rows: [e], months: [e.month, e.month], number: P.statementNo(), issued: app.S.today }, `salary-${e.month}.pdf`);
+  const slip = (e) => made({ cfg: cfg(), loan: owed(), rows: [e], months: [e.month, e.month], number: P.statementNo(), issued: app.S.today }, `salary-${e.month}.pdf`);
 
   // one tap for the usual month: a summary, the loan repayment open to change, then it goes to her
   function quickSheet(month) {
@@ -121,7 +127,7 @@ export function salaryView(app) {
     const money = (n, label, sen) => `<label>${label}<input name="${n}" inputmode="decimal" placeholder="0.00" autocomplete="off" value="${val(sen)}"></label>`;
     const s = openSheet(t('salFor', { month: monthName(month) }), `<form class="stack" novalidate>
       <dl id="summary"></dl>
-      ${money('deduct', t('salLoan'), last?.deductSen)}
+      ${money('deduct', t('salLoan'), loan() ? dueSen(loan(), owed()) : last?.deductSen)}
       <dl id="topay" aria-live="polite"></dl>
       <label>${t('salIDR')}<input name="idr" inputmode="numeric" autocomplete="off"></label>
       <details class="salmore" ${last ? '' : 'open'}><summary>${t('salChange')}</summary><div class="stack">
@@ -169,7 +175,7 @@ export function salaryView(app) {
       <label>${t('salMonth')}<input name="month" type="month" value="${today.slice(0, 7)}"></label>
       ${money('basic', t('salBasic'), last ? (last.basicSen / 100).toFixed(2) : '')}
       ${money('extra', t('salExtra'), last?.extraSen ? (last.extraSen / 100).toFixed(2) : '')}
-      ${money('deduct', t('salDeduct'), last?.deductSen ? (last.deductSen / 100).toFixed(2) : '')}
+      ${money('deduct', t('salDeduct'), (loan() ? dueSen(loan(), owed()) : last?.deductSen) ? ((loan() ? dueSen(loan(), owed()) : last.deductSen) / 100).toFixed(2) : '')}
       <p class="card" id="saltotal" aria-live="polite"></p>
       <p class="label">${t('salMethod')}</p>${choice('method', [['wise', 'Wise'], ['bank', t('salBank')], ['cash', t('salCash')]], 'wise')}
       <label>${t('salIDR')}<input name="idr" inputmode="numeric" autocomplete="off"></label>
@@ -331,7 +337,7 @@ export function salaryView(app) {
     update();
     onSubmit(s, () => {
       const { name, ...period } = chosen(), number = P.statementNo();
-      view(made({ cfg: c, ...period, number, issued: today }, `salary-statement-${name}.pdf`));
+      view(made({ cfg: c, loan: owed(), ...period, number, issued: today }, `salary-statement-${name}.pdf`));
     });
   }
 

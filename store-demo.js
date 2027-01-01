@@ -50,6 +50,8 @@ function seed() {
       p2: pay(1, 'helper@demo'),
     },
     salaryCfg: { 'helper@demo': { holder: 'Sample Helper', bank: 'Sample Bank', last4: '0000', employer: 'Sample Employer', payer: 'Dad' } },
+    salaryLoans: { 'helper@demo': { amountSen: 120000, monthlySen: 10000, first: addDays(today.slice(0, 8) + '01', -150).slice(0, 7),
+      before: [150, 120, 90].map((d) => addDays(today.slice(0, 8) + '01', -d + 3).slice(0, 7)) } },
     salaryReceipts: {}, thanks: {}, stars: {}, kidStats: {}, redemptions: {}, settings: {}, recipes: {}, meals: {}, photos: {}, photoFiles: {}, faces: {}, log: {}, owners: { 'dad@demo': { log: true } },
   };
 }

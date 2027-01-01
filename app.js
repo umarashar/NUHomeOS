@@ -49,7 +49,7 @@ const S = {
 const EMPTY = () => ({ members: [], tasks: [], done: [], shopping: [], notes: [], box: null, entries: [], counts: [], meta: {},
   home: null, dinner: null, kidsCfg: null, pushCfg: null, colourCfg: null, houseCfg: null, tonightCfg: null, kidStats: [], stars: [], thanksIn: [], thanksOut: [],
   recipes: [], meals: [], photos: [], faces: [], events: [], inbox: [], inboxLimit: 60,
-  salaries: [], salaryCfg: [], salaryDenied: false, moneyView: 'petty' });
+  salaries: [], salaryCfg: [], salaryLoans: [], loanDenied: false, salaryDenied: false, moneyView: 'petty' });
 let store, actions, fb, auth;
 let unsubs = [], meUnsub = null, dataKey = '', queued = false, refreshed = false, restored = false, openInbox = location.hash === '#inbox';
 const inboxCol = () => 'inbox/' + S.user + '/items';
@@ -373,7 +373,7 @@ function startData() {
   listen('thanksIn', { col: 'thanks', where: [['to', S.user], ['seen', false]] });
   listen('thanksOut', { col: 'thanks', where: [['by', S.user], ['date', S.today]] });
   if (isAdmin() || S.me.role === 'helper') listenSalary(listen);
-  else Object.assign(S, { salaries: [], salaryCfg: [] });
+  else Object.assign(S, { salaries: [], salaryCfg: [], salaryLoans: [] });
   if (canMoney()) {
     listen('box', { col: 'cash', id: 'box' }, (box, meta) => {
       if (!box && !meta.fromCache && isAdmin()) act(actions.startBox());
@@ -394,6 +394,10 @@ function listenSalary(listen) {
   S.salaryDenied = false;
   unsubs.push(store.watch(own ? { col: 'salaries', where: ['to', S.user] } : { col: 'salaries' }, (list, meta) => { S.salaries = list; S.meta.salaries = meta; schedule(); }, denied));
   unsubs.push(store.watch(own ? { col: 'salaryCfg', id: S.user } : { col: 'salaryCfg' }, (data) => { S.salaryCfg = [].concat(data || []); schedule(); }, denied));
+  // on its own, so the salary record still works before the new rules are published
+  S.loanDenied = false;
+  unsubs.push(store.watch(own ? { col: 'salaryLoans', id: S.user } : { col: 'salaryLoans' }, (data) => { S.salaryLoans = [].concat(data || []); S.loanDenied = false; schedule(); },
+    (err) => { console.error('loan', err); if (err.code === 'permission-denied') { S.loanDenied = true; schedule(); } }));
 }
 
 const idToken = () => auth.currentUser.getIdToken();
@@ -1316,8 +1320,8 @@ function settingsSheet() {
     ${group('lang', t('language'), langs, LANGS.find(([k]) => k === getLang())?.[1])}
     ${people ? group('family', t('family'), people, String(S.members.length)) : ''}
     ${looks ? group('looks', t(isParent() ? 'setLooks' : 'facePhotos'), looks) : ''}
+    ${feedOn() && !demo && !isScreen() && isParent() ? group('calendar', t('calendar'), `<button class="btn" data-act="addToCalendar">${t('feedAdd')}</button>`) : ''}
     ${admin.trim() ? group('admin', t('setAdmin'), admin) : ''}</div>
-    ${feedOn() && !demo && !isScreen() && isParent() ? `<button class="btn wide gap" data-act="addToCalendar">${t('feedAdd')}</button>` : ''}
     <button class="btn wide gap" data-act="signOut">${t(demo ? 'switchPerson' : 'signOut')}</button>
     ${demo ? `<button class="btn danger wide" data-act="resetSample">${t('resetSample')}</button>` : ''}
     ${standalone ? '' : `<p class="muted small center">${t('install')}</p>`}`);

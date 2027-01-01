@@ -492,3 +492,17 @@ test('statement details: admins write, only admins and that helper read', async 
   await assertFails(read(k, 'salaryCfg/' + HELPER));
   await assertFails(read(s, 'salaryCfg/' + HELPER));
 });
+
+test('loan: admins set it up, she can only see it, nobody else can', async () => {
+  const [d, h, k, sc] = [DAD, HELPER, KID, SCREEN].map((who) => as(who));
+  const loan = { amountSen: 120000, monthlySen: 10000, first: '2026-05', before: ['2026-05'] };
+  await assertFails(h.a.saveLoan(HELPER, loan));
+  await assertFails(d.a.saveLoan(MUM, loan)); // only a helper can have one
+  await assertFails(d.a.saveLoan(HELPER, { ...loan, amountSen: -1 }));
+  await assertSucceeds(d.a.saveLoan(HELPER, loan));
+  await assertSucceeds(read(h, 'salaryLoans/' + HELPER));
+  await assertFails(read(k, 'salaryLoans/' + HELPER));
+  await assertFails(read(sc, 'salaryLoans/' + HELPER));
+  await assertFails(h.a.removeLoan(HELPER));
+  await assertSucceeds(d.a.removeLoan(HELPER));
+});
