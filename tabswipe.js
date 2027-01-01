@@ -71,7 +71,9 @@ export function initTabSwipe(allowed, pages) {
     document.querySelector('#app').append(head);
     const seam = document.createElement('div');
     seam.className = 'swipeseam';
-    document.body.append(seam);
+    // inside the page, so the two move as one: moved on its own, the line trailed behind a quick swipe
+    seam.style.cssText = `left:${(side > 0 ? wide() : -GAP) - main.offsetLeft}px;top:${scrollY - main.offsetTop}px;height:${innerHeight}px`;
+    main.append(seam);
     Object.assign(drag, { id, head, seam, button: next, side });
   }
 
@@ -82,10 +84,6 @@ export function initTabSwipe(allowed, pages) {
     }
     const nav = document.querySelector('#tabs');
     nav.classList.toggle('dragging', !eased);
-    if (drag.seam) {
-      drag.seam.style.transition = eased ? `left ${EASE}` : '';
-      drag.seam.style.left = (drag.side > 0 ? wide() + x : x - GAP) + 'px';
-    }
     placePill(drag.id ? drag.button : null, Math.min(1, Math.abs(x) / step()));
   }
 

@@ -1429,7 +1429,7 @@ html.tv.turned .persons .ptask .tick { margin-left: auto; }
 /* clipped at the app's own edges: anything sticking out makes a phone zoom the page out */
 html.swiping #app { position: relative; overflow-x: clip; width: 100%; min-height: 100vh; min-height: 100dvh; }
 #app > main:not(.solo) { position: relative; }
-.swipeseam { --seam: #cfcfd6; position: fixed; top: 0; bottom: 0; width: 12px; background: var(--seam); z-index: 4; pointer-events: none; }
+.swipeseam { --seam: #cfcfd6; position: absolute; width: 12px; background: var(--seam); z-index: 4; pointer-events: none; }
 html.night .swipeseam { --seam: #000; }
 /* the rounded corners of the two pages either side of it */
 .swipeseam::before, .swipeseam::after { content: ""; position: absolute; left: -22px; width: 56px; height: 22px; }
