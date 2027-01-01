@@ -1476,7 +1476,7 @@ function passwordForm(form, person) {
 
 const byId = (list, id) => list.find((x) => x.id === id);
 const handlers = {
-  tab: (id) => { if (id === 'calendar') resetCalendar(S.today); S.tab = id; scrollTo(0, 0); schedule(); },
+  tab: (id) => { if (id === 'calendar') resetCalendar(S.today); S.tab = id; $('#app').scrollTop = 0; schedule(); },
   calendar: () => (isScreen() ? setPage(ctx, 'calendar') : handlers.tab('calendar')),
   newEvent: () => eventSheet(ctx, null, isScreen() || S.tab === 'calendar' ? pickedDay(ctx) : S.today),
   olderNotices: () => { S.inboxLimit += 100; startData(); },

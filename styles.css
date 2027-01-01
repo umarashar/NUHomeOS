@@ -1600,10 +1600,12 @@ html:not(.tv) .swipeseam::after { bottom: 0; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 2s; animation-timing-function: ease-in-out; }
 
 /* no bar at the top: the glow itself starts from the plain page colour under the clock, and what scrolls up there fades away softly */
-/* no bar at the top. On iPhone the screen's fixed layers can begin below the status bar while the page still shows above it,
-   so this cover starts well above the top edge: plain page colour all the way down past the clock, then a soft fade */
-html:not(.tv) body::before { top: -140px; height: calc(env(safe-area-inset-top) + 172px); -webkit-backdrop-filter: none; backdrop-filter: none;
-  background: linear-gradient(var(--bg) calc(env(safe-area-inset-top) + 140px), transparent); }
+/* On a phone the page itself never moves: the app scrolls inside it. So nothing can slide up behind the clock, where
+   an iPhone would show it. What leaves the top of the app fades into the plain page colour there */
+html:not(.tv), html:not(.tv) body { height: 100%; overflow: hidden; }
+html:not(.tv) #app { position: relative; height: 100vh; height: 100dvh; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+html:not(.tv) body::before { height: calc(env(safe-area-inset-top) + 24px); -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: linear-gradient(var(--bg) env(safe-area-inset-top), transparent); }
 /* what scrolls under the floating bar fades away before it gets there */
 html:not(.tv) #app::after { content: ""; position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; height: calc(112px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 40%); pointer-events: none; }
 html:not(.tv) #app:not(:has(> .tabs))::after { display: none; }

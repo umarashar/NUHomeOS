@@ -22,7 +22,7 @@ export function initPull(before) {
     setTimeout(() => old.remove(), 250);
   };
   const blocked = (el) => going || document.documentElement.classList.contains('tv') || document.body.classList.contains('locked')
-    || window.scrollY > 0 || !document.querySelector('#tabs') || !!el.closest?.('.tlscroll, #tabs'); // the day's timeline scrolls by itself
+    || document.querySelector('#app').scrollTop > 0 || !document.querySelector('#tabs') || !!el.closest?.('.tlscroll, #tabs'); // the day's timeline scrolls by itself
 
   document.addEventListener('touchstart', (e) => {
     drop();

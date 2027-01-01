@@ -7,6 +7,8 @@ const OWN = '.swipetray, .tlscroll, input, textarea, select';
 const EVENT = '[data-ev], .next[data-act="event"]';
 const EASE = '0.28s cubic-bezier(0.2, 0.8, 0.2, 1)';
 
+const scrolled = () => document.querySelector('#app').scrollTop; // on a phone the app scrolls, not the window
+
 const buttons = () => [...document.querySelectorAll('#tabs [data-id]')];
 const scrollsSideways = (el) => {
   for (; el && el !== document.body; el = el.parentElement) {
@@ -58,7 +60,7 @@ export function initTabSwipe(allowed, pages) {
     const section = document.querySelector('#scr-' + id);
     // beside the page that is leaving, and starting where its own top would be
     Object.assign(section.style, {
-      position: 'absolute', top: scrollY + 'px', left: side * step() + parseFloat(style.paddingLeft) + 'px',
+      position: 'absolute', top: scrolled() + 'px', left: side * step() + parseFloat(style.paddingLeft) + 'px',
       width: main.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 'px',
     });
     const head = top.cloneNode(true);
@@ -66,13 +68,13 @@ export function initTabSwipe(allowed, pages) {
     head.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
     head.setAttribute('aria-hidden', 'true');
     Object.assign(head.style, {
-      position: 'absolute', margin: '0', top: top.offsetTop + scrollY + 'px', left: top.offsetLeft + side * step() + 'px', width: top.offsetWidth + 'px',
+      position: 'absolute', margin: '0', top: top.offsetTop + scrolled() + 'px', left: top.offsetLeft + side * step() + 'px', width: top.offsetWidth + 'px',
     });
     document.querySelector('#app').append(head);
     const seam = document.createElement('div');
     seam.className = 'swipeseam';
     // inside the page, so the two move as one: moved on its own, the line trailed behind a quick swipe
-    seam.style.cssText = `left:${(side > 0 ? wide() : -GAP) - main.offsetLeft}px;top:${scrollY - main.offsetTop}px;height:${innerHeight}px`;
+    seam.style.cssText = `left:${(side > 0 ? wide() : -GAP) - main.offsetLeft}px;top:${scrolled() - main.offsetTop}px;height:${innerHeight}px`;
     main.append(seam);
     Object.assign(drag, { id, head, seam, button: next, side });
   }
