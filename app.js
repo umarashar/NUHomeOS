@@ -25,6 +25,7 @@ import { applyDaylight } from './daylight.js';
 import { createOutbox } from './outbox.js';
 import { dueList, holidayName, MOST } from './reminders.js';
 import { usageSheet } from './usage.js';
+import { VERSION } from './version.js';
 import { initSwipe } from './swipe.js';
 import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, openHoliday, fmtClock, calTitle } from './calendar.js';
 
@@ -1193,9 +1194,25 @@ async function logSheet(count = 100) {
   if (more) more.onclick = () => logSheet(count + 200);
 }
 
+// The version number sits unseen beside the name until that spot is tapped three times.
+let versionShown = false;
+function hiddenVersion() {
+  const spot = $('#appver');
+  let taps = 0, last = 0;
+  spot.onclick = () => {
+    const now = Date.now();
+    taps = now - last < 800 ? taps + 1 : 1;
+    last = now;
+    if (taps < 3) return;
+    versionShown = true;
+    spot.classList.add('shown');
+  };
+}
+
 function settingsSheet() {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  openSheet(t('settings'), `<p><b>${esc(S.me.name)}</b> · ${t('role_' + S.me.role)}<br><span class="muted small">${esc(S.user)}</span></p>
+  openSheet(t('settings'), `<div class="whoami"><p><b>${esc(S.me.name)}</b> · ${t('role_' + S.me.role)}<br><span class="muted small">${esc(S.user)}</span></p>
+    <button type="button" id="appver" class="appver muted small ${versionShown ? 'shown' : ''}">v${VERSION}</button></div>
     <p class="label">${t('language')}</p><div class="chips">${LANGS.map(([k, label]) => `<button class="chip ${getLang() === k ? 'on' : ''}" data-act="lang" data-id="${k}">${label}</button>`).join('')}</div>
     ${isScreen() ? '' : `<p class="label">${t('notif')}</p><div id="notif" class="stack"></div>`}
     ${isAdmin() ? `<p class="label">${t('family')}</p><ul class="card list">${S.members.map((m) => `<li class="row"><button class="main" data-act="person" data-id="${esc(m.id)}"><span class="title">${esc(m.name)}</span><span class="sub">${t(S.owner && m.id === S.user ? 'role_super' : 'role_' + m.role)} · ${esc(m.id)}</span></button></li>`).join('')}</ul>
@@ -1218,6 +1235,7 @@ function settingsSheet() {
       } catch (err) { console.error(err); toast(t('receiptBad')); }
     };
   });
+  hiddenVersion();
   paintColours();
   if (!isScreen()) notifSection();
 }
@@ -1360,7 +1378,7 @@ const handlers = {
   // tapping a person shows just their tasks; tapping again shows everyone
   filter: (id) => { S.filter = S.filter === id && id !== 'mine' ? 'all' : id; schedule(); },
   close: () => closeSheet(),
-  settings: () => settingsSheet(),
+  settings: () => { versionShown = false; settingsSheet(); },
   turn: () => turnScreen(),
   addNote: () => noteSheet(),
   plus: () => {

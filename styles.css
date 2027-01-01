@@ -1337,3 +1337,9 @@ html.tv .nexts .swipetray button, html.tv .nexts .swipetray p { border-radius: 1
 .usage.mid .meter i { background: var(--warn); }
 .usage.high .meter i { background: var(--danger); }
 .usage.high p span { color: var(--danger); font-weight: 700; }
+
+/* Settings: the version number, unseen until its spot is tapped three times */
+.whoami { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.whoami p { min-width: 0; overflow-wrap: anywhere; }
+.appver { flex: none; min-width: 72px; min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; text-align: right; opacity: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: default; }
+.appver.shown { opacity: 1; }
