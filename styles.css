@@ -1558,7 +1558,7 @@ html:not(.tv) body::after { animation-name: drift-cool; animation-duration: 29s;
   radial-gradient(54% 22% at 30% 84%, var(--glow-cool), transparent 72%),
   radial-gradient(44% 18% at 78% 18%, var(--glow-cool), transparent 72%); }
 /* this one stays still, on top of the glows, so the top always meets the status bar in the plain page colour */
-html:not(.tv)::after { content: ""; position: fixed; z-index: -1; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 150px); pointer-events: none; background: linear-gradient(var(--bg) env(safe-area-inset-top), transparent); }
+html:not(.tv)::after { content: ""; position: fixed; z-index: -1; left: 0; right: 0; top: -140px; height: calc(env(safe-area-inset-top) + 290px); pointer-events: none; background: linear-gradient(var(--bg) calc(env(safe-area-inset-top) + 140px), transparent); }
 @keyframes drift-warm { from { transform: translate3d(-9%, -5%, 0) scale(1); } 50% { transform: translate3d(8%, 3%, 0) scale(1.14); } to { transform: translate3d(2%, 10%, 0) scale(0.96); } }
 @keyframes drift-cool { from { transform: translate3d(10%, 6%, 0) scale(1.08); } 50% { transform: translate3d(-9%, -2%, 0) scale(0.94); } to { transform: translate3d(-3%, -10%, 0) scale(1.16); } }
 @media (prefers-reduced-motion: reduce) { html:not(.tv)::before, html:not(.tv) body::after { animation: none; } }
@@ -1600,8 +1600,10 @@ html:not(.tv) .swipeseam::after { bottom: 0; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 2s; animation-timing-function: ease-in-out; }
 
 /* no bar at the top: the glow itself starts from the plain page colour under the clock, and what scrolls up there fades away softly */
-html:not(.tv) body::before { height: calc(env(safe-area-inset-top) + 12px); -webkit-backdrop-filter: none; backdrop-filter: none;
-  background: linear-gradient(var(--bg), color-mix(in srgb, var(--bg) 94%, transparent) calc(env(safe-area-inset-top) * .75), color-mix(in srgb, var(--bg) 55%, transparent) env(safe-area-inset-top), transparent); }
+/* no bar at the top. On iPhone the screen's fixed layers can begin below the status bar while the page still shows above it,
+   so this cover starts well above the top edge: plain page colour all the way down past the clock, then a soft fade */
+html:not(.tv) body::before { top: -140px; height: calc(env(safe-area-inset-top) + 172px); -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: linear-gradient(var(--bg) calc(env(safe-area-inset-top) + 140px), transparent); }
 /* what scrolls under the floating bar fades away before it gets there */
 html:not(.tv) #app::after { content: ""; position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; height: calc(112px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 40%); pointer-events: none; }
 html:not(.tv) #app:not(:has(> .tabs))::after { display: none; }
