@@ -1587,4 +1587,19 @@ if (window.visualViewport) {
 
 initSwipe(ctx);
 
-boot().catch((err) => { console.error(err); screen(`${logo}<p>${t('saveFailed')}</p>`); });
+// A start that fails is usually a passing hiccup just after an update or on a weak signal, and loading the page
+// again clears it. It is tried once by itself; if that fails too, say so and show what went wrong.
+const retried = (v) => {
+  try {
+    if (v === undefined) return !!sessionStorage.getItem('homeos-retry');
+    if (v) sessionStorage.setItem('homeos-retry', '1'); else sessionStorage.removeItem('homeos-retry');
+    return true;
+  } catch { return v === undefined; } // nothing can be kept: never reload in a loop
+};
+boot().then(() => retried(false)).catch((err) => {
+  console.error(err);
+  if (!retried() && retried(true)) return setTimeout(() => location.reload(), 800);
+  retried(false);
+  screen(`${logo}<p>${t('startFailed')}</p><button class="btn primary" id="startagain">${t('tryAgain')}</button><p class="muted small">${esc(String(err?.message || err).slice(0, 160))}</p>`);
+  $('#startagain').onclick = () => location.reload();
+});

@@ -213,6 +213,8 @@ const S = {
   pickWho: ['Choose who to try the app as', 'Pilih siapa untuk mencuba aplikasi', 'Pilih ingin mencoba sebagai siapa'],
   switchPerson: ['Switch Person', 'Tukar Orang', 'Ganti Orang'],
   resetSample: ['Reset Sample Data', 'Set Semula Data Contoh', 'Atur Ulang Data Contoh'],
+  startFailed: ['The app could not start.', 'Aplikasi tidak dapat dimulakan.', 'Aplikasi tidak bisa dimulai.'],
+  tryAgain: ['Try Again', 'Cuba Lagi', 'Coba Lagi'],
   loading: ['Loading…', 'Memuatkan…', 'Memuat…'],
 
   activityLog: ['Activity Log', 'Log Aktiviti', 'Log Aktivitas'],
