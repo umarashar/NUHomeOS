@@ -1630,7 +1630,7 @@ html:not(.tv) .tabs { background: color-mix(in srgb, var(--card) 88%, transparen
 .loanpills { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .loanpills p { border: 1px solid var(--line); border-radius: 18px; padding: 8px 12px; display: flex; flex-direction: column; }
 .loanend { text-align: center; font-weight: 600; background: var(--accent-soft); border-radius: 18px; padding: 8px 12px !important; }
-.loanchart { position: relative; touch-action: pan-y; margin-top: 30px; cursor: pointer; }
+.loanchart { position: relative; touch-action: pan-y; margin-top: 42px; cursor: pointer; }
 .loanchart svg { display: block; width: 100%; height: 150px; overflow: visible; }
 .loanchart path { fill: none; vector-effect: non-scaling-stroke; }
 .loanchart .done { stroke: #e98a66; stroke-width: 3; stroke-linejoin: round; }
@@ -1656,3 +1656,20 @@ html:not(.tv) .tabs { background: color-mix(in srgb, var(--card) 88%, transparen
 .loanpick { display: flex; align-items: center; gap: 10px; margin: 0; }
 .loanpick .main { flex: 1; }
 .loanchart .band { position: absolute; top: 0; bottom: 0; width: 44px; margin-left: -22px; border-radius: 14px; background: linear-gradient(color-mix(in srgb, #e98a66 4%, transparent), color-mix(in srgb, #e98a66 24%, transparent)); pointer-events: none; }
+
+/* salary page */
+.onsalary .fab { display: none; }
+.salnow { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; font: inherit; color: inherit; border: 0; }
+button.salnow { cursor: pointer; }
+.salnow .big { font-size: 2.6rem; }
+.loanmore > summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 10px; }
+.loanmore > summary::-webkit-details-marker { display: none; }
+.loanmore > summary .loanhead { font-variant-numeric: proportional-nums; }
+.loanmore[open] > summary { margin-bottom: 14px; }
+.loanmore[open] > summary .chev { transform: rotate(180deg); }
+.loanmore[open] > :not(summary) + * { margin-top: 12px; }
+.loanbar { display: block; height: 10px; border-radius: 99px; background: color-mix(in srgb, var(--muted) 20%, transparent); overflow: hidden; }
+.loanbar > span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #12a5a0, #f7b58c); }
+.loansmall { display: flex; justify-content: space-between; gap: 12px; }
+.loanchart .tip { width: max-content; }
+.loanchart .tip > * { white-space: nowrap; }

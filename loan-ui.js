@@ -44,27 +44,32 @@ export function loanView(app, loan, s) {
   const total = loan.amountSen, pct = Math.floor(s.share * 100);
   const rows = [...s.rows].map((r) => `<li class="loanrow ${r.kind}"><span class="mark"></span><span class="main"><span class="title">${esc(long(app, r.month))}</span><span class="sub">${t('loanK_' + r.kind)}</span></span>
     <span class="amt">${r.sen ? L.fmtRM(r.sen) : '—'}<small>${esc(t('loanAtLeft', { amount: L.fmtRM(r.leftSen) }))}</small></span></li>`).join('');
-  return `<section class="card loan">
-    <div class="loanhead"><h2>${t('loanTitle')}</h2></div>
+  const ends = s.leftSen ? esc(t('loanEnds', { month: long(app, s.end || s.rows.at(-1).month), n: s.toGo })) : t('loanDone');
+  // small until asked: what is left, a bar, and when it ends
+  return `<section class="card loan"><details class="loanmore"><summary>
+      <span class="loanhead"><h2>${t('loanTitle')}</h2><b>${esc(t('loanAtLeft', { amount: L.fmtRM(s.leftSen) }))}</b></span>
+      <span class="loanbar"><span style="width:${pct}%"></span></span>
+      <span class="loansmall muted small"><span>${ends}</span><span class="chev" aria-hidden="true">▾</span></span></summary>
     <div class="loangauge"><svg viewBox="0 0 260 134" aria-hidden="true">${gauge(s.share)}</svg>
       <div><p class="muted small">${t('loanLeft')}</p><p class="loanbig">${L.fmtRM(s.leftSen)}</p><p class="muted small">${esc(t('loanOf', { pct, total: L.fmtRM(total) }))}</p></div></div>
     <div class="loanpills"><p><span class="muted small">${t('loanPaid')}</span><b>${L.fmtRM(s.paidSen)}</b></p><p><span class="muted small">${t('loanMonthly')}</span><b>${L.fmtRM(loan.monthlySen)}</b></p></div>
-    <p class="loanend">${s.leftSen ? esc(t('loanEnds', { month: long(app, s.end || s.rows.at(-1).month), n: s.toGo })) : t('loanDone')}</p>
     <p class="muted small">${t('loanChart')}</p>
     <div class="loanchart">${chart(app, s)}</div>
     <div class="loanaxis muted small"><span>${esc(short(app, s.rows[0].month))}</span><span>${esc(short(app, s.rows.at(-1).month))}</span></div>
     <details class="salmore loanall"><summary>${t('loanMonths')}</summary><ul>${rows}</ul></details>
-  </section>`;
+  </details></section>`;
 }
 
-let open = false, grown = false; // the month list stays open, and the gauge grows only once
+let open = false, wide = false, grown = false; // what was opened stays open, and the gauge grows only once
 export function wireLoan(app, box, s, edit) {
   const set = $('#loanset', box);
   if (set) set.onclick = edit;
+  const more = $('.loanmore', box);
+  if (more) { more.open = wide; more.ontoggle = () => { wide = more.open; }; }
   const all = $('.loanall', box);
   if (all) { all.open = open; all.ontoggle = () => { open = all.open; }; }
   if (grown) $('.loangauge .arc', box)?.style.setProperty('animation', 'none');
-  else if (box.offsetParent) grown = true;
+  else if (wide && box.offsetParent) grown = true;
   const plot = $('.loanchart', box);
   if (!plot || !s) return;
   const pts = series(s), max = pts[0].leftSen || 1, tip = $('.tip', plot), dot = $('.dot', plot), band = $('.band', plot);
@@ -82,9 +87,10 @@ export function wireLoan(app, box, s, edit) {
   };
   plot.onpointerdown = at;
   plot.onpointermove = (e) => { if (e.buttons || e.pointerType === 'mouse') at(e); };
-  // starts on this month, or the last month there is
-  const now = pts.findIndex((p) => p.month === app.S.today.slice(0, 7));
-  show(now > 0 ? now : pts.length - 1);
+  // starts where the paying has got to, so it agrees with the gauge
+  let reached = 0;
+  pts.forEach((p, i) => { if (p.kind !== 'due') reached = i; });
+  if (reached) show(reached);
 }
 
 export function loanSheet(app, to, loan, salaries) {

@@ -9,7 +9,7 @@ import { loanView, wireLoan, loanSheet } from './loan-ui.js';
 
 // The Salary half of the Money tab. Returns what paints it into a box.
 export function salaryView(app) {
-  let picked = '';
+  let picked = '', all_ = false; // which helper, and whether every past payment is showing
   const me = () => app.S.me;
   const admin = () => app.isAdmin();
   const helpers = () => app.S.members.filter((m) => m.role === 'helper');
@@ -38,43 +38,61 @@ export function salaryView(app) {
 
   function paint(box) {
     const all = list(), off = P.cancelledIds(all), shown = all.filter((e) => e.kind === 'salary'), valid = P.validSalaries(all);
-    const today = app.S.today;
-    const thisYear = today.slice(0, 4);
+    const today = app.S.today, thisYear = today.slice(0, 4);
     const inYear = (yr) => P.totals(valid.filter((e) => e.date.slice(0, 4) === yr));
-    const year = inYear(thisYear), last12 = P.totals(P.inPeriod(valid, P.monthsBack(today, 12), today));
-    const c = cfg();
-    let body = '', y = '';
-    for (const e of shown) {
-      if (e.date.slice(0, 4) !== y) { y = e.date.slice(0, 4);
-        // earlier years carry their total on the heading; this year's is already the headline
-        body += `${body ? '</div>' : ''}<h3 class="salyear"><span>${y}</span>${y === thisYear ? '' : `<span>${L.fmtRM(inYear(y).sen)}</span>`}</h3><div class="card">`; }
-      body += row(e, off.has(e.id));
+    const last12 = P.totals(P.inPeriod(valid, P.monthsBack(today, 12), today));
+    const due = P.dueMonth(today, valid), done = valid.find((e) => e.month === due), last = valid[0];
+    const day = (d) => app.fmtDate(d, { day: 'numeric', month: 'long' });
+    const card = (label, sen, under, id) => `<${id ? `button type="button" data-entry="${esc(id)}"` : 'div'} class="card balance salnow">
+      <span class="muted small">${esc(label)}</span>${sen ? `<b class="big">${L.fmtRM(sen)}</b>` : ''}<span class="small">${under}</span></${id ? 'button' : 'div'}>`;
+
+    // first on the page: for whoever pays, is this month done; for her, what last arrived
+    let now = '';
+    if (!admin()) {
+      if (last) now = card(t('salLastPay'), last.sen, facts([say(t('salFor', { month: monthName(last.month) })), day(last.date), last.idr ? P.fmtIDR(last.idr) : '']), last.id);
+    } else if (who() && !app.S.salaryDenied) {
+      const label = t('salFor', { month: monthName(due) });
+      if (done) now = card(label, done.sen, '✓ ' + esc(t('salPaidTick', { date: day(done.date) })), done.id);
+      else {
+        const usual = last ? P.salaryMoney({ basicSen: last.basicSen, extraSen: last.extraSen, deductSen: loan() ? repay(due) : last.deductSen }) : 0;
+        now = card(label, usual, esc(t('salNotYet'))) +
+          `<button class="btn primary wide" id="salquick">${esc(t('salQuick', { month: app.fmtDate(due + '-01', { month: 'long' }) }))}</button>`;
+      }
     }
-    const due = P.dueMonth(today, valid), done = valid.find((e) => e.month === due);
-    const name = app.S.members.find((m) => m.id === who())?.name || '';
-    const quick = !admin() || !who() || app.S.salaryDenied ? '' : done
-      ? `<button type="button" class="card paidnote" data-entry="${esc(done.id)}"><b>✓ ${esc(t('salFor', { month: monthName(due) }))} · ${L.fmtRM(done.sen)}</b></button>`
-      : `<button class="btn primary wide" id="salquick">${esc(t('salQuick', { month: app.fmtDate(due + '-01', { month: 'long' }) }))}</button>`;
-    box.innerHTML = `<div class="stack">
-      ${admin() && helpers().length > 1 ? `<div class="chips">${helpers().map((h) => `<button type="button" class="chip ${h.id === who() ? 'on' : ''}" data-helper="${esc(h.id)}">${esc(h.name)}</button>`).join('')}</div>` : ''}
-      ${app.S.salaryDenied ? `<p class="card alert">${t('salLocked')}</p>` : ''}
-      <div class="card balance"><p class="muted small">${t('salThisYear', { year: thisYear })}</p><h2 class="big">${L.fmtRM(year.sen)}</h2>
-        ${year.idr ? `<p class="small">${P.fmtIDR(year.idr)}</p>` : ''}
-        <p class="sal12 small"><span class="muted">${t('salLast12')}</span><b>${L.fmtRM(last12.sen)}</b></p></div>
-      ${quick}
-      ${app.S.loanDenied ? (admin() ? `<p class="card alert">${t('loanLocked')}</p>` : '') : loanView(app, loan(), owed())}
-      <button class="btn ${admin() ? '' : 'primary '}wide" id="salpdf"><i class="em">📄</i>${t('salStatement')}</button>
-      ${admin() ? `<details class="salmore"><summary>${t('salMore')}</summary><div class="stack">
+
+    // she reads her whole history; whoever pays sees the last few until they ask for all of it
+    const short = admin() && !all_ && shown.length > 3;
+    let body = '', y = '';
+    if (short) body = `<h3 class="salyear"><span>${t('salRecent')}</span></h3><div class="card">${shown.slice(0, 3).map((e) => row(e, off.has(e.id))).join('')}</div>
+      <button class="link" type="button" id="salall">${t('salShowAll')}</button>`;
+    else {
+      for (const e of shown) {
+        if (e.date.slice(0, 4) !== y) { y = e.date.slice(0, 4);
+          body += `${body ? '</div>' : ''}<h3 class="salyear"><span>${y}</span><span>${L.fmtRM(inYear(y).sen)}</span></h3><div class="card">`; }
+        body += row(e, off.has(e.id));
+      }
+      if (body) body += `</div>${last12.sen ? `<p class="sal12 small"><span class="muted">${t('salLast12')}</span><b>${L.fmtRM(last12.sen)}</b></p>` : ''}`;
+    }
+    body ||= `<p class="card muted">${t('salNone')}</p>`;
+
+    const debt = app.S.loanDenied ? (admin() ? `<p class="card alert">${t('loanLocked')}</p>` : '') : loanView(app, loan(), owed());
+    const pdf = `<button class="btn ${admin() ? '' : 'primary '}wide" id="salpdf"><i class="em">📄</i>${t('salStatement')}</button>`;
+    const more = admin() ? `<details class="salmore"><summary>${t('salMore')}</summary><div class="stack">
         <button class="btn wide" id="saladd"><i class="em">＋</i>${t('salAdd')}</button>
         <button class="btn wide" id="salpast"><i class="em">🗓️</i>${t('salPast')}</button>
         <button class="link" type="button" id="salcfg">${t('salDetails')}</button>
-        ${app.S.loanDenied || !who() ? '' : `<button class="link" type="button" id="loanset">${t('loanDetails')}</button>`}</div></details>` : ''}
-      ${body ? body + '</div>' : `<p class="card muted">${t('salNone')}</p>`}</div>`;
+        ${app.S.loanDenied || !who() ? '' : `<button class="link" type="button" id="loanset">${t('loanDetails')}</button>`}</div></details>` : '';
+    box.innerHTML = `<div class="stack">
+      ${admin() && helpers().length > 1 ? `<div class="chips">${helpers().map((h) => `<button type="button" class="chip ${h.id === who() ? 'on' : ''}" data-helper="${esc(h.id)}">${esc(h.name)}</button>`).join('')}</div>` : ''}
+      ${app.S.salaryDenied ? `<p class="card alert">${t('salLocked')}</p>` : ''}
+      ${now}
+      ${(admin() ? [debt, body, pdf, more] : [pdf, debt, body]).join('')}</div>`;
     $('#salpdf', box).onclick = pdfSheet;
     wireLoan(app, box, owed(), () => loanSheet(app, who(), loan(), P.validSalaries(list())));
+    if ($('#salall', box)) $('#salall', box).onclick = () => { all_ = true; app.repaint(); };
     if ($('#salquick', box)) $('#salquick', box).onclick = () => quickSheet(due);
     if (admin()) { $('#saladd', box).onclick = addSheet; $('#salpast', box).onclick = pastSheet; $('#salcfg', box).onclick = cfgSheet; }
-    box.querySelectorAll('[data-helper]').forEach((b) => { b.onclick = () => { picked = b.dataset.helper; app.repaint(); }; });
+    box.querySelectorAll('[data-helper]').forEach((b) => { b.onclick = () => { picked = b.dataset.helper; all_ = false; app.repaint(); }; });
     box.querySelectorAll('[data-entry]').forEach((b) => { b.onclick = () => entrySheet(b.dataset.entry); });
   }
 
@@ -122,6 +140,22 @@ export function salaryView(app) {
   };
   const slip = (e) => made({ cfg: cfg(), loan: owed(), rows: [e], months: [e.month, e.month], number: P.statementNo(), issued: app.S.today }, `salary-${e.month}.pdf`);
 
+  const photoField = () => `<label class="btn filebtn"><input type="file" accept="image/*" name="photo"><span><i class="em">📷</i>${t('receiptAdd')}</span></label><img class="preview" alt="${t('receipt')}" hidden>
+      <p class="muted small">${t('salCheckReceipt')}</p>`;
+  function wirePhoto(s, f) {
+    let img = null, busy = null;
+    f.photo.addEventListener('change', (ev) => {
+      const file = ev.target.files[0];
+      if (!file) return;
+      busy = app.shrink(file).then(({ img: data }) => {
+        img = data;
+        const pv = $('.preview', s); pv.src = data; pv.hidden = false;
+        $('.filebtn span', s).textContent = '✓ ' + t('receiptReady');
+      }).catch(() => { $('.error', s).textContent = t('receiptBad'); });
+    });
+    return { ready: () => busy, img: () => img };
+  }
+
   // one tap for the usual month: a summary, the loan repayment open to change, then it goes to her
   function quickSheet(month) {
     const to = who(), today = app.S.today, last = P.validSalaries(list())[0];
@@ -140,9 +174,11 @@ export function salaryView(app) {
         ${money('extra', t('salExtra'), last?.extraSen)}
         <label>${t('salPaidOn')}<input name="date" type="date" value="${today}" max="${today}"></label></div></details>
       ${payeeField('name="note"')}${payeeList()}
+      ${photoField()}
       <p class="error" role="alert"></p>
       <button class="btn primary">${t('save')}</button></form>`);
     const f = $('form', s);
+    const photo = wirePhoto(s, f);
     const read = (input) => (input.value.trim() ? L.parseRM(input.value) : 0);
     const amounts = () => ({ basicSen: read(f.basic), extraSen: read(f.extra), deductSen: read(f.deduct) });
     const sum = () => {
@@ -155,7 +191,7 @@ export function salaryView(app) {
     f.addEventListener('input', sum);
     sum();
     let saving = false;
-    onSubmit(s, () => {
+    onSubmit(s, async () => {
       const a = amounts();
       if (Object.values(a).includes(null) || !a.basicSen || P.salaryMoney(a) <= 0) { $('.error', s).textContent = t('badAmount'); return; }
       const idr = f.idr.value.trim() ? P.parseIDR(f.idr.value) : 0;
@@ -164,7 +200,8 @@ export function salaryView(app) {
       if (!id) { $('.error', s).textContent = t('salAdded'); return; }
       if (saving) return;
       saving = true;
-      const e = { id, to, month, date: f.date.value || today, ...a, method: last?.method || 'wise', note: f.note.value.trim(), idr, rate: idr ? idr / (P.salaryMoney(a) / 100) : 0 };
+      await photo.ready();
+      const e = { id, to, month, date: f.date.value || today, ...a, method: last?.method || 'wise', note: f.note.value.trim(), idr, rate: idr ? idr / (P.salaryMoney(a) / 100) : 0, img: photo.img() };
       app.act(app.actions().addSalary(e));
       tellHer(to, month);
       closeSheet();
@@ -174,7 +211,7 @@ export function salaryView(app) {
 
   function addSheet() {
     const to = who(), today = app.S.today, last = P.validSalaries(list())[0];
-    let img = null, busy = null, saving = false;
+    let saving = false;
     const val = (sen) => (sen ? (sen / 100).toFixed(2) : '');
     const money = (name, label, value = '') => `<label>${label}<input name="${name}" inputmode="decimal" placeholder="0.00" autocomplete="off" value="${value}"></label>`;
     const s = openSheet(t('salAdd'), `<form class="stack" novalidate>
@@ -189,8 +226,7 @@ export function salaryView(app) {
       ${money('fee', t('salFee'))}
       <label>${t('salRef')}<input name="ref" maxlength="100" autocomplete="off"></label>
       ${payeeField('name="note"')}${payeeList()}
-      <label class="btn filebtn"><input type="file" accept="image/*" name="photo"><span><i class="em">📷</i>${t('receiptAdd')}</span></label><img class="preview" alt="${t('receipt')}" hidden>
-      <p class="muted small">${t('salCheckReceipt')}</p>
+      ${photoField()}
       <p class="error" role="alert"></p>
       <button class="btn primary">${t('save')}</button></form>`);
     const f = $('form', s);
@@ -202,15 +238,7 @@ export function salaryView(app) {
     let typed = false;
     f.deduct.addEventListener('input', () => { typed = true; });
     f.month.addEventListener('input', () => { if (loan() && !typed) { f.deduct.value = val(repay(f.month.value)); total(); } });
-    f.photo.addEventListener('change', (ev) => {
-      const file = ev.target.files[0];
-      if (!file) return;
-      busy = app.shrink(file).then(({ img: data }) => {
-        img = data;
-        const pv = $('.preview', s); pv.src = data; pv.hidden = false;
-        $('.filebtn span', s).textContent = '✓ ' + t('receiptReady');
-      }).catch(() => { $('.error', s).textContent = t('receiptBad'); });
-    });
+    const photo = wirePhoto(s, f);
     onSubmit(s, async () => {
       const error = (key) => { $('.error', s).textContent = t(key); };
       const a = amounts(), feeSen = read(f.fee);
@@ -224,8 +252,8 @@ export function salaryView(app) {
       if (!id) return error('salAdded');
       if (saving) return;
       saving = true;
-      await busy;
-      app.act(app.actions().addSalary({ id, to, date, month, ...a, feeSen, idr, rate: idr ? idr / (P.salaryMoney(a) / 100) : 0, method, ref, note: f.note.value.trim(), img }));
+      await photo.ready();
+      app.act(app.actions().addSalary({ id, to, date, month, ...a, feeSen, idr, rate: idr ? idr / (P.salaryMoney(a) / 100) : 0, method, ref, note: f.note.value.trim(), img: photo.img() }));
       tellHer(to, month);
       closeSheet();
       toast(t('saved'));

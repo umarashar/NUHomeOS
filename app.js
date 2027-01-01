@@ -643,6 +643,8 @@ function paintTab(tab) {
   else if (tab === 'meals') paintMeals(ctx, $('#scr-meals'));
   else if (tab === 'inbox') renderInbox();
   else renderMoney();
+  // the add button is for the house lists; on the salary page it only covers things up
+  document.documentElement.classList.toggle('onsalary', tab === 'money' && !$('#salary').hidden);
 }
 
 function status() {
