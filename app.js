@@ -1210,21 +1210,32 @@ function hiddenVersion() {
   };
 }
 
+// Settings is a short list of groups, each closed until wanted. A repaint keeps open what was open.
+const openGroups = new Set();
+const group = (id, name, body, value = '') => `<details class="setgroup" data-group="${id}" ${openGroups.has(id) ? 'open' : ''}><summary><span class="name">${name}</span><span class="muted small" id="val-${id}">${esc(value)}</span></summary><div class="stack">${body}</div></details>`;
+
 function settingsSheet() {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const langs = `<div class="chips">${LANGS.map(([k, label]) => `<button class="chip ${getLang() === k ? 'on' : ''}" data-act="lang" data-id="${k}">${label}</button>`).join('')}</div>`;
+  const people = isAdmin() ? `<ul class="card list">${S.members.map((m) => `<li class="row"><button class="main" data-act="person" data-id="${esc(m.id)}"><span class="title">${esc(m.name)}</span><span class="sub">${t(S.owner && m.id === S.user ? 'role_super' : 'role_' + m.role)} · ${esc(m.id)}</span></button></li>`).join('')}</ul>
+    <button class="btn wide" data-act="person" data-id=""><i class="em">＋</i>${t('addPerson')}</button>` : '';
+  const looks = isScreen() ? '' : `<p class="label">${t('facePhotos')}</p><div class="faces">${(isParent() ? ctx.people() : [S.me]).map((p) => `<label class="face"><input type="file" accept="image/*" data-face="${esc(p.id)}">${initial(ctx, p.id, 'big')}<span>${esc(L.shortName(p.name))}</span></label>`).join('')}</div><p class="muted small">${t('faceHint')}</p>
+    ${isParent() ? `<p class="label">${t('colours')}</p><div id="colourpick"></div>` : ''}`;
+  const more = `${isParent() && !isPeek() ? `<button class="btn" data-act="peek"><i class="em">🖥️</i>${t('peek')}</button>` : ''}
+    ${isAdmin() ? `<button class="btn" data-act="house"><i class="em">⏰</i>${t('usualTimes')}</button>` : ''}
+    ${S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>${isScreen() ? '' : `<button class="btn" data-act="usage">${t('usage')}</button><div id="senderbox"></div>`}` : ''}${demo ? `<button class="btn danger" data-act="resetSample">${t('resetSample')}</button>` : ''}`;
   openSheet(t('settings'), `<div class="whoami"><p><b>${esc(S.me.name)}</b> · ${t('role_' + S.me.role)}<br><span class="muted small">${esc(S.user)}</span></p>
     <button type="button" id="appver" class="appver muted small ${versionShown ? 'shown' : ''}">v${VERSION}</button></div>
-    <p class="label">${t('language')}</p><div class="chips">${LANGS.map(([k, label]) => `<button class="chip ${getLang() === k ? 'on' : ''}" data-act="lang" data-id="${k}">${label}</button>`).join('')}</div>
-    ${isScreen() ? '' : `<p class="label">${t('notif')}</p><div id="notif" class="stack"></div>`}
-    ${isAdmin() ? `<p class="label">${t('family')}</p><ul class="card list">${S.members.map((m) => `<li class="row"><button class="main" data-act="person" data-id="${esc(m.id)}"><span class="title">${esc(m.name)}</span><span class="sub">${t(S.owner && m.id === S.user ? 'role_super' : 'role_' + m.role)} · ${esc(m.id)}</span></button></li>`).join('')}</ul>
-      <button class="btn wide" data-act="person" data-id=""><i class="em">＋</i>${t('addPerson')}</button>` : ''}
-    ${isScreen() ? '' : `<p class="label">${t('facePhotos')}</p><div class="faces">${(isParent() ? ctx.people() : [S.me]).map((p) => `<label class="face"><input type="file" accept="image/*" data-face="${esc(p.id)}">${initial(ctx, p.id, 'big')}<span>${esc(L.shortName(p.name))}</span></label>`).join('')}</div><p class="muted small">${t('faceHint')}</p>`}
-    ${isParent() ? `<p class="label">${t('colours')}</p><div id="colourpick"></div>` : ''}
-    <div class="stack gap">${isParent() && !isPeek() ? `<button class="btn" data-act="peek"><i class="em">🖥️</i>${t('peek')}</button>` : ''}
-    ${isAdmin() ? `<button class="btn" data-act="house"><i class="em">⏰</i>${t('usualTimes')}</button>` : ''}
-    ${S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>${isScreen() ? '' : `<button class="btn" data-act="usage">${t('usage')}</button>`}` : ''}${demo ? `<button class="btn" data-act="signOut">${t('switchPerson')}</button><button class="btn danger" data-act="resetSample">${t('resetSample')}</button>`
-      : `<button class="btn" data-act="signOut">${t('signOut')}</button>`}</div>
+    <div class="setlist">${isScreen() ? '' : group('notif', t('notif'), '<div id="notif" class="stack"></div>')}
+    ${group('lang', t('language'), langs, LANGS.find(([k]) => k === getLang())?.[1])}
+    ${people ? group('family', t('family'), people, String(S.members.length)) : ''}
+    ${looks ? group('looks', t(isParent() ? 'setLooks' : 'facePhotos'), looks) : ''}
+    ${more.trim() ? group('more', t('setMore'), more) : ''}</div>
+    <button class="btn wide gap" data-act="signOut">${t(demo ? 'switchPerson' : 'signOut')}</button>
     ${standalone ? '' : `<p class="muted small center">${t('install')}</p>`}`);
+  document.querySelectorAll('#sheet .setgroup').forEach((d) => {
+    d.ontoggle = () => { openGroups[d.open ? 'add' : 'delete'](d.dataset.group); };
+  });
   document.querySelectorAll('#sheet [data-face]').forEach((i) => {
     i.onchange = async () => {
       if (!i.files[0]) return;
@@ -1261,6 +1272,7 @@ function paintColours() {
 
 async function notifSection() {
   const show = (html) => { const box = $('#notif'); if (box) box.innerHTML = html; return box; };
+  const value = (text) => { const v = $('#val-notif'); if (v) v.textContent = text; };
   if (demo) return show(`<p class="muted small">${t('notifDemo')}</p>`);
   const sender = S.owner ? `<form class="stack" id="sender"><label>${t('senderUrl')}<input name="url" type="url" autocapitalize="off" autocomplete="off" value="${esc(S.pushCfg?.url)}" placeholder="https://…workers.dev"></label>
     <p class="error" role="alert"></p><button class="btn">${t('save')}</button></form>` : '';
@@ -1274,10 +1286,14 @@ async function notifSection() {
     off: `<button class="btn primary" id="on"><i class="em">🔔</i>${t('notifOn')}</button>`,
     on: `<p class="small">${t('notifIsOn')}</p><label class="switch"><input type="checkbox" id="solat" ${recall('homeos-solat-off') === '1' ? '' : 'checked'}><span><b>${t('prayerAlerts')}</b></span></label><button class="btn" id="test">${t('notifTest')}</button><button class="btn" id="off">${t('notifOff')}</button>`,
   }[state];
-  const box = show(body + (problem ? `<p class="error">${esc(problem)}</p>` : '') + sender);
+  const box = show(body + (problem ? `<p class="error">${esc(problem)}</p>` : ''));
   if (!box) return;
+  value(state === 'on' || state === 'off' || state === 'blocked' ? t(state === 'on' ? 'on' : 'off') : '');
+  // the sender's address is set once, so it lives with the other rarely used things
+  const senderbox = $('#senderbox');
+  if (senderbox) senderbox.innerHTML = sender;
   const fail = (err) => { console.error(err); toast(t('notifFail', { why: err.message })); };
-  const on = $('#on', box), off = $('#off', box), test = $('#test', box), form = $('#sender', box);
+  const on = $('#on', box), off = $('#off', box), test = $('#test', box), form = $('#sender');
   if (on) on.onclick = () => push.enable().then(notifSection, fail);
   const solat = $('#solat', box);
   if (solat) solat.onchange = () => { remember('homeos-solat-off', solat.checked ? null : '1'); push.refresh().then(() => toast(t('saved')), fail); };
@@ -1379,7 +1395,7 @@ const handlers = {
   // tapping a person shows just their tasks; tapping again shows everyone
   filter: (id) => { S.filter = S.filter === id && id !== 'mine' ? 'all' : id; schedule(); },
   close: () => closeSheet(),
-  settings: () => { versionShown = false; settingsSheet(); },
+  settings: () => { versionShown = false; openGroups.clear(); settingsSheet(); },
   turn: () => turnScreen(),
   addNote: () => noteSheet(),
   plus: () => {

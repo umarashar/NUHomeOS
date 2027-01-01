@@ -215,6 +215,8 @@ const S = {
   resetSample: ['Reset Sample Data', 'Set Semula Data Contoh', 'Atur Ulang Data Contoh'],
   startFailed: ['The app could not start.', 'Aplikasi tidak dapat dimulakan.', 'Aplikasi tidak bisa dimulai.'],
   tryAgain: ['Try Again', 'Cuba Lagi', 'Coba Lagi'],
+  setLooks: ['Photos and Colours', 'Gambar dan Warna', 'Foto dan Warna'],
+  setMore: ['More', 'Lain-lain', 'Lainnya'],
   loading: ['Loading…', 'Memuatkan…', 'Memuat…'],
 
   activityLog: ['Activity Log', 'Log Aktiviti', 'Log Aktivitas'],

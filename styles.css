@@ -1355,3 +1355,15 @@ body:has(.swipetray) .fab { visibility: hidden; }
 .pullmark.ready { background: var(--accent); color: #fff; }
 .pullmark.going { animation: pullspin 0.7s linear infinite; }
 @keyframes pullspin { from { rotate: 0deg; } to { rotate: 360deg; } }
+
+/* Settings: closed groups, one line each */
+.setlist { margin-top: 12px; background: var(--card); border-radius: 20px; padding: 0 14px; }
+.setgroup + .setgroup { border-top: 1px solid var(--line); }
+.setgroup > summary { display: flex; align-items: center; gap: 10px; min-height: 56px; cursor: pointer; list-style: none; font-weight: 700; }
+.setgroup > summary::-webkit-details-marker { display: none; }
+.setgroup > summary .name { flex: 1; }
+.setgroup > summary::after { content: '›'; font-size: 1.4rem; color: var(--muted); transition: rotate 0.15s; }
+.setgroup[open] > summary::after { rotate: 90deg; }
+.setgroup > .stack { padding-bottom: 14px; }
+.setgroup .card { background: var(--bg); }
+.setgroup .btn:not(.primary):not(.danger), .setgroup .chip:not(.on) { background: var(--bg); }
