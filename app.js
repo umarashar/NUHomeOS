@@ -430,6 +430,16 @@ function act(promise) {
   return promise.catch((err) => { console.error(err); toast(t('saveFailed')); });
 }
 
+// + steps aside while you read down a page, so it does not sit on what you are looking at
+let lastScroll = 0;
+$('#app').addEventListener('scroll', () => {
+  const box = $('#app');
+  const y = Math.max(0, Math.min(box.scrollTop, box.scrollHeight - box.clientHeight)); // ignore the iPhone's bounce
+  if (Math.abs(y - lastScroll) < 6 && y) return;
+  document.documentElement.classList.toggle('fabaway', y > lastScroll && y > 40);
+  lastScroll = y;
+}, { passive: true });
+
 function newDayCheck() {
   const d = L.todayStr();
   if (d === S.today) return;
@@ -653,8 +663,7 @@ function paintTab(tab) {
   else if (tab === 'inbox') renderInbox();
   else renderMoney();
   // the add button is for the house lists; on the salary page it only covers things up
-  document.documentElement.classList.toggle('onsalary', tab === 'money' && !$('#salary').hidden);
-  document.documentElement.classList.toggle('onshopping', tab === 'shopping'); // its add bar does what + would
+  $('.fab').hidden = S.tab !== 'today' && S.tab !== 'calendar'; // the other pages have their own ways to add
 }
 
 function status() {
@@ -814,7 +823,8 @@ function renderToday() {
     (upcoming.length ? `<h3>${t('comingUp')}</h3><ul class="pills">${upcoming.slice(0, 10).map((r) => row(r, true)).join('')}</ul>` : '');
   $('#funrow').innerHTML = `<div class="tiles row">
     <button class="tile" data-act="kids"><span class="pic">⭐</span><span>${t('stars')}</span></button>
-    ${isAdmin() ? `<button class="tile" data-act="tonight"><span class="pic">🌙</span><span>${t('tonight')}</span></button>` : ''}</div>`;
+    ${isAdmin() ? `<button class="tile" data-act="tonight"><span class="pic">🌙</span><span>${t('tonight')}</span></button>` : ''}
+    <button class="tile" data-act="photos"><span class="pic">🖼️</span><span>${t('photoFrame')}</span></button></div>`;
 }
 // What is on today, and the next thing after it when the day is quiet.
 function renderSchedule() {
@@ -1515,9 +1525,10 @@ const handlers = {
   turn: () => turnScreen(),
   addNote: () => noteSheet(),
   plus: () => {
+    if (S.tab === 'calendar') return handlers.newEvent(); // there is only one thing to add to a calendar
     const tile = (act_, pic, label) => `<button class="tile" data-act="${act_}"><span class="pic">${pic}</span><span>${label}</span></button>`;
-    openSheet(t('plusTitle'), `<div class="tiles two">${tile('pBuy', '🛒', t('pBuy'))}${canMoney() && S.box ? tile('spend', '💵', t('pSpent')) : ''}
-      ${isParent() ? tile('addTask', '✅', t('pTask')) : ''}${tile('addNote', '📝', t('pNote'))}${tile('newEvent', '📅', t('pEvent'))}${tile('photos', '🖼️', t('photoFrame'))}${tile('magic', '✨', t('magic'))}</div>`);
+    openSheet(t('plusTitle'), `<div class="tiles three">${tile('newEvent', '📅', t('fEvent'))}${isParent() ? tile('addTask', '✅', t('fTask')) : ''}${tile('addNote', '📝', t('fNote'))}
+      ${tile('pBuy', '🛒', t('fBuy'))}${canMoney() && S.box ? tile('spend', '💵', t('fSpent')) : ''}${tile('magic', '✨', t('magic'))}</div>`);
   },
   pBuy: () => quickBuy(),
   browseItems: () => {

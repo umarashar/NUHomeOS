@@ -331,7 +331,8 @@ const S = {
   log_adjust: ['Adjusted Balance', 'Laraskan Baki', 'Menyesuaikan Saldo'],
 
   plus: ['Add Something', 'Tambah Sesuatu', 'Tambah Sesuatu'],
-  plusTitle: ['What’s New?', 'Apa yang Baru?', 'Ada Apa?'],
+  plusTitle: ['Add', 'Tambah', 'Tambah'],
+  fEvent: ['Event', 'Acara', 'Acara'], fTask: ['Task', 'Tugasan', 'Tugas'], fNote: ['Note', 'Nota', 'Catatan'], fBuy: ['Buy', 'Beli', 'Beli'], fSpent: ['Spent', 'Belanja', 'Belanja'],
   pBuy: ['Buy Something', 'Nak Beli', 'Mau Beli'],
   pSpent: ['Spent Money', 'Dah Belanja', 'Sudah Belanja'],
   pTask: ['A Task', 'Tugasan', 'Tugas'],
