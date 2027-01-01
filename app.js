@@ -23,6 +23,9 @@ import { openPhotos, mayAdd } from './photos.js';
 import { openMagic, readRecipe } from './magic.js';
 import { applyDaylight } from './daylight.js';
 import { createOutbox } from './outbox.js';
+import { dueList, holidayName, MOST } from './reminders.js';
+import { usageSheet } from './usage.js';
+import { initSwipe } from './swipe.js';
 import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, openHoliday, fmtClock, calTitle } from './calendar.js';
 
 const demo = !firebaseConfig;
@@ -118,6 +121,28 @@ function tellSender() {
   const key = JSON.stringify(body);
   if (recall('homeos-sender') === key) return;
   push.call('/house', body).then(() => remember('homeos-sender', key)).catch((err) => console.error('sender', err));
+}
+// Reminders are sent at their time by the sender on Cloudflare, so it is given the list of what is coming,
+// already written in each reader's language. Every open phone and the family screen keep it up to date.
+let remindersAsked = 0, remindersTold = '';
+function tellReminders() {
+  clearTimeout(remindersAsked);
+  remindersAsked = setTimeout(() => {
+    // only from a fresh copy of the calendar and the people, never from what was saved on a phone
+    if (demo || !push.ready() || isPeek()) return;
+    if (!S.meta.events || S.meta.events.fromCache || !S.meta.members || S.meta.members.fromCache) return;
+    const list = [];
+    for (const x of dueList(S.events, S.members, S.today, Date.now())) {
+      for (const m of x.people) {
+        if (list.length >= MOST) break;
+        const title = x.event ? x.event.title : holidayName(x.day, x.holiday, m.lang);
+        list.push({ id: `${x.id}|${m.id}`, at: x.at, to: m.id, title: (x.event ? '⏰' : '🌴') + ' NUHomeOS', body: [title, whenIn({ day: x.day, time: x.time }, m.lang), x.event?.place].filter(Boolean).join(', ') });
+      }
+    }
+    const key = JSON.stringify(list);
+    if (remindersTold === key) return;
+    push.call('/reminders', { list }, false).then(() => { remindersTold = key; }).catch((err) => console.error('reminders', err));
+  }, 5000);
 }
 const canHear = (m) => !!m && m.id !== S.user && m.active && m.role !== 'screen';
 // Writes each message in the reader's language.
@@ -285,11 +310,12 @@ function startData() {
     }, (err) => console.error(name, err)));
   };
   listen('members', { col: 'members' }, (list) => {
+    tellReminders();
     if (restored || !list.length || isPeek()) return;
     restored = true;
     outbox.resume(); // left over from when the app was closed
   });
-  listen('events', { col: 'events', where: ['live', true] });
+  listen('events', { col: 'events', where: ['live', true] }, tellReminders);
   listen('inbox', { col: inboxCol(), order: 'at', limit: isScreen() ? 20 : S.inboxLimit });
   unsubs.push(store.watch({ col: 'owners', id: S.user }, (doc, meta) => {
     S.owner = !!doc;
@@ -317,6 +343,7 @@ function startData() {
   listen('pushCfg', { col: 'settings', id: 'push' }, (cfg) => {
     refreshTimes(ctx);
     tellSender();
+    tellReminders();
     if (!cfg?.url || refreshed || isScreen()) return;
     refreshed = true;
     push.refresh().catch((err) => console.error('notify', err));
@@ -367,6 +394,7 @@ function newDayCheck() {
   if (S.me) { startData(); schedule(); }
 }
 setInterval(newDayCheck, 60000);
+setInterval(() => { if (S.me) tellReminders(); }, 1800000);
 setInterval(() => { if (S.me) refreshTimes(ctx); }, 1800000);
 setInterval(() => applyDaylight(), 30000);
 // a tapped notification opens the list of notifications
@@ -1176,7 +1204,7 @@ function settingsSheet() {
     ${isParent() ? `<p class="label">${t('colours')}</p><div id="colourpick"></div>` : ''}
     <div class="stack gap">${isParent() && !isPeek() ? `<button class="btn" data-act="peek"><i class="em">🖥️</i>${t('peek')}</button>` : ''}
     ${isAdmin() ? `<button class="btn" data-act="house"><i class="em">⏰</i>${t('usualTimes')}</button>` : ''}
-    ${S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>` : ''}${demo ? `<button class="btn" data-act="signOut">${t('switchPerson')}</button><button class="btn danger" data-act="resetSample">${t('resetSample')}</button>`
+    ${S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>${isScreen() ? '' : `<button class="btn" data-act="usage">${t('usage')}</button>`}` : ''}${demo ? `<button class="btn" data-act="signOut">${t('switchPerson')}</button><button class="btn danger" data-act="resetSample">${t('resetSample')}</button>`
       : `<button class="btn" data-act="signOut">${t('signOut')}</button>`}</div>
     ${standalone ? '' : `<p class="muted small center">${t('install')}</p>`}`);
   document.querySelectorAll('#sheet [data-face]').forEach((i) => {
@@ -1458,6 +1486,7 @@ const handlers = {
     toast(t('saved'));
   },
   log: () => logSheet(),
+  usage: () => usageSheet(ctx),
   pettyOpen: () => { S.tab = 'money'; S.moneyView = 'petty'; schedule(); },
   moneyView: (id) => { S.moneyView = id; schedule(); },
   repayAsk: (id) => repaySheet(byId(S.entries, id)),
@@ -1537,5 +1566,7 @@ if (window.visualViewport) {
   visualViewport.addEventListener('resize', lift);
   visualViewport.addEventListener('scroll', lift);
 }
+
+initSwipe(ctx);
 
 boot().catch((err) => { console.error(err); screen(`${logo}<p>${t('saveFailed')}</p>`); });
