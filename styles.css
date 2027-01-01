@@ -1588,3 +1588,11 @@ html:not(.tv) .swipeseam::after { bottom: 0; }
 
 /* sunrise and sunset: the whole screen dissolves from dark lettering to light, or back */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 2s; animation-timing-function: ease-in-out; }
+
+/* the top of the page starts in the same plain colour as the phone's own bar, so no edge shows between them */
+html:not(.tv) body::before { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:not(.tv) #app::before { content: ""; position: fixed; z-index: -1; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 130px); background: linear-gradient(var(--bg) env(safe-area-inset-top), transparent); pointer-events: none; }
+/* what scrolls under the floating bar fades away before it gets there */
+html:not(.tv) #app::after { content: ""; position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; height: calc(112px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 40%); pointer-events: none; }
+html:not(.tv) #app:not(:has(> .tabs))::after { display: none; }
+html:not(.tv) .tabs { background: color-mix(in srgb, var(--card) 88%, transparent); }
