@@ -382,6 +382,7 @@ html.tv .many .person .ini { width: 1.7rem; height: 1.7rem; font-size: 0.85rem; 
 .person h2 span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ptasks { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 0.4rem; padding-bottom: 0.6rem; }
 .ptasks::-webkit-scrollbar { display: none; }
+.pwhen { margin: 0.3rem 0 0; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
 .ptask { flex: none; width: 100%; min-height: 3.3rem; border: 0; border-radius: 1.1rem; background: var(--field); padding: 0.35rem 0.5rem; display: flex; align-items: center; gap: 0.45rem; text-align: left; }
 .ptask .pic { flex: none; font-size: 1.3rem; line-height: 1; }
 .ptask .title { flex: 1; min-width: 0; font-size: 0.82rem; line-height: 1.22; overflow-wrap: break-word; }

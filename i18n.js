@@ -173,6 +173,7 @@ const S = {
   feedHint: ['Your iPhone will show the family events. Change them here in the home app.', 'iPhone anda akan memaparkan acara keluarga. Ubah di sini, dalam app rumah.', 'iPhone Anda akan menampilkan acara keluarga. Ubah di sini, di aplikasi rumah.'],
   feedSubscribe: ['Subscribe', 'Langgan', 'Berlangganan'],
   feedFail: ['Could not get the link. Try again.', 'Pautan tidak dapat diambil. Cuba lagi.', 'Tautan tidak bisa diambil. Coba lagi.'],
+  anytime: ['Anytime', 'Bila-bila Masa', 'Kapan Saja'],
   timerNew: ['New Timer', 'Pemasa Baharu', 'Timer Baru'],
   timerNone: ['No timers running. Press ＋ to start one.', 'Tiada pemasa. Tekan ＋ untuk mula.', 'Belum ada timer. Tekan ＋ untuk mulai.'],
   timerEnds: ['Ends {time}', 'Tamat {time}', 'Selesai {time}'],

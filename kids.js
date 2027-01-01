@@ -40,14 +40,29 @@ export function bedList(app, kidId) {
   return { rows, done: rows.filter((r) => r.done).length };
 }
 
-// Where one child is in this part of the day, for their column on the big screen's Home.
-export function routineNow(app, kidId) {
+// A child's steps for this part of the day, then the chores: what sits beside their tasks on Home.
+export function routineRows(app, kidId) {
   const cfg = config(app), done = gotSet(app), kid = { id: kidId };
+  if (!cfg.kids.some((k) => k.id === kidId)) return { part: '', now: [], anytime: [] };
   const part = periodNow(minuteOfDay(new Date()));
-  const rows = inPeriod(cfg, part);
-  if (!rows.length) return null;
-  const left = rows.filter((m) => !done.has(starKey(app, kid, m)));
-  return { part, total: rows.length, done: rows.length - left.length, next: left[0] || null };
+  const rows = (p) => inPeriod(cfg, p).map((m) => ({ id: m.id, name: m.name, pic: m.pic || taskPic(m.name), done: done.has(starKey(app, kid, m)) }));
+  return { part, now: rows(part), anytime: rows('chores') };
+}
+export function toggleStar(app, kidId, missionId) {
+  const cfg = config(app);
+  const kid = cfg.kids.find((k) => k.id === kidId), mission = cfg.missions.find((m) => m.id === missionId);
+  if (!kid || !mission) return;
+  const id = starKey(app, kid, mission), star = app.S.stars.find((x) => x.id === id);
+  if (pending.has(id)) return; // a double tap must not count twice
+  pending.add(id);
+  setTimeout(() => pending.delete(id), 900);
+  if (star) {
+    if (app.isParent() || star.by === app.S.user) app.act(app.actions().removeStar(kid, mission));
+    else toast(t('notYours'));
+  } else {
+    app.act(app.actions().addStar(kid, mission));
+    confetti(['⭐']);
+  }
 }
 
 // Which part of the day each page is showing: the present one, until someone taps another.
@@ -91,22 +106,7 @@ function wire(app, box, cfg) {
     if (level[kid.id] !== undefined && p.level > level[kid.id]) { confetti(['🚀', '⭐', '🎉']); toast(t('levelUp')); }
     level[kid.id] = p.level;
   }
-  box.querySelectorAll('[data-mission]').forEach((b) => {
-    b.onclick = () => {
-      const kid = cfg.kids.find((k) => k.id === b.dataset.kidid), mission = cfg.missions.find((m) => m.id === b.dataset.mission);
-      const id = starKey(app, kid, mission), star = app.S.stars.find((x) => x.id === id);
-      if (pending.has(id)) return; // a double tap must not count twice
-      pending.add(id);
-      setTimeout(() => pending.delete(id), 900);
-      if (star) {
-        if (app.isParent() || star.by === app.S.user) app.act(app.actions().removeStar(kid, mission));
-        else toast(t('notYours'));
-      } else {
-        app.act(app.actions().addStar(kid, mission));
-        confetti(['⭐']);
-      }
-    };
-  });
+  box.querySelectorAll('[data-mission]').forEach((b) => { b.onclick = () => toggleStar(app, b.dataset.kidid, b.dataset.mission); });
 }
 
 // On the family screen: every child side by side.

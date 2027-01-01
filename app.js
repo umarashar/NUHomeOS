@@ -30,6 +30,7 @@ import { initPull } from './pull.js';
 import { initTabSwipe, placePill } from './tabswipe.js';
 import { initSwipe } from './swipe.js';
 import { feedOn, feedLink, sendFeed, forgetFeed } from './feed.js';
+import { routineRows, toggleStar } from './kids.js';
 import { countdownRow } from './countdown.js';
 import { initTimers } from './timers.js';
 import { weatherChip, refreshWeather, openWeather } from './weather.js';
@@ -716,6 +717,12 @@ function renderToday() {
   $('#prayers').innerHTML = strip(ctx);
   renderSchedule();
   $('#dinnertoday').innerHTML = mealOn(ctx, S.today, 'dinner') ? dinnerCard(ctx, false) : '';
+  // from five in the afternoon tonight's dinner comes before the schedule
+  const evening = L.minuteOfDay(new Date()) >= 17 * 60;
+  if (evening !== ($('#dinnertoday').nextElementSibling?.id === 'schedule')) {
+    if (evening) $('#schedule').before($('#dinnertoday'));
+    else $('#schedule').after($('#dinnertoday'));
+  }
 
   const notes = [...S.notes].sort((a, b) => b.at - a.at).slice(0, 5);
   $('#notes').innerHTML = notes.map((n) => `<div class="pillrow p-sand noterow"><span class="pic">📌</span><${isParent() || n.by === S.user ? `button type="button" data-act="editNote" data-id="${esc(n.id)}"` : 'div'} class="main"><span class="title">${say(n.text)}</span><span class="sub">${facts([nameOf(n.by), fmtDate(L.dayOf(n.at))])}</span></${isParent() || n.by === S.user ? 'button' : 'div'}>
@@ -726,8 +733,10 @@ function renderToday() {
   $('#filter').innerHTML = [['mine', t('mine')], ['all', t('everyone')]].map(([k, label]) =>
     `<button data-act="filter" data-id="${k}" class="${filter === k ? 'on' : ''}" aria-pressed="${filter === k}">${label}</button>`).join('');
   const { due, later } = L.tasksForToday(S.tasks, S.done, S.today);
+  const routineOf = (id) => (forKid(id) ? routineRows(ctx, id.slice(4)) : { part: '', now: [], anytime: [] });
   $('#people').innerHTML = `<div class="peoplerow">${ctx.people().map((p) => {
-    const all = due.filter((r) => r.task.who === p.id), done = all.filter((r) => r.done).length;
+    const routine = routineOf(p.id);
+    const all = [...due.filter((r) => r.task.who === p.id), ...routine.now, ...routine.anytime], done = all.filter((r) => r.done).length;
     return `<button type="button" class="personbtn ${shade(ctx, p.id)} ${who === p.id ? 'on' : ''}" data-act="filter" data-id="${esc(p.id)}" aria-pressed="${who === p.id}" aria-label="${esc(p.name + ': ' + t('doneOf', { done, total: all.length }))}"><span class="ring"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27"/>${done ? `<circle class="go" cx="30" cy="30" r="27" stroke-dasharray="${((done / all.length) * 169.6).toFixed(1)} 170" transform="rotate(-90 30 30)"/>` : ''}</svg>${initial(ctx, p.id, 'mid')}</span><span class="nm">${esc(L.shortName(p.name))}</span></button>`;
   }).join('')}</div>`;
   $('#house').innerHTML = due.length ? houseCard(due.filter((r) => r.done).length, due.length) : '';
@@ -751,7 +760,27 @@ function renderToday() {
   };
   const visible = due.filter(show);
   const upcoming = later.filter(show);
-  $('#tasks').innerHTML = (visible.length ? `<ul class="pills">${visible.map((r) => row(r)).join('')}</ul>` : `<p class="card muted">${t('noTasks')}</p>`) +
+  const stepRow = (kid, m) => `<li class="pillrow ${shade(ctx, kid)} ${m.done ? 'done' : ''}"><span class="pic">${esc(m.pic)}</span>
+    <button class="check" data-act="toggleStar" data-id="${esc(kid.slice(4) + '|' + m.id)}" aria-pressed="${m.done}" aria-label="${esc(m.name)}"></button>
+    <div class="main"><span class="title">${say(m.name)}</span><span class="sub"><i class="em">⭐</i>1</span></div></li>`;
+  const list = (rows) => (rows ? `<ul class="pills">${rows}</ul>` : '');
+  let today = '';
+  if (who && forKid(who)) {
+    // one child: the routine for this time of day, then everything for any time
+    const routine = routineOf(who);
+    const first = routine.now.map((m) => stepRow(who, m)).join('');
+    const any = routine.anytime.map((m) => stepRow(who, m)).join('') + visible.map((r) => row(r)).join('');
+    today = (first ? `<h3>${t('pd_' + routine.part)}</h3>` + list(first) : '') + (any ? (first ? `<h3>${t('anytime')}</h3>` : '') + list(any) : '');
+  } else {
+    // everyone: each child's routine is one line, which opens their list
+    const kidLines = who || filter !== 'all' ? '' : ctx.people().filter((p) => forKid(p.id)).map((p) => {
+      const routine = routineOf(p.id), rows = [...routine.now, ...routine.anytime];
+      if (!rows.length) return '';
+      return `<li class="pillrow ${shade(ctx, p.id)}"><span class="pic">⭐</span><button type="button" class="main" data-act="filter" data-id="${esc(p.id)}"><span class="title">${esc(p.name)}</span><span class="sub">${facts([t('pd_' + routine.part), t('doneOf', { done: rows.filter((m) => m.done).length, total: rows.length })])}</span></button></li>`;
+    }).join('');
+    today = list(kidLines + visible.map((r) => row(r)).join(''));
+  }
+  $('#tasks').innerHTML = (today || `<p class="card muted">${t('noTasks')}</p>`) +
     (upcoming.length ? `<h3>${t('comingUp')}</h3><ul class="pills">${upcoming.slice(0, 10).map((r) => row(r, true)).join('')}</ul>` : '');
   $('#taskadd').innerHTML = isParent() ? `<button class="btn wide" data-act="addTask"><i class="em">＋</i>${t('addTask')}</button>` : '';
   $('#funrow').innerHTML = `<div class="tiles two">
@@ -1545,6 +1574,7 @@ const handlers = {
     toast('✓ ' + r.task.title, () => act(actions.setDone(r.task, false)));
     if (now && due.filter((x) => !x.done).length === 1) confetti(['🎉', '🏠', '⭐']); // that was the last one
   },
+  toggleStar: (key) => toggleStar(ctx, ...key.split('|')),
   toggleItem: (id) => {
     const item = byId(S.shopping, id);
     const buy = item.status !== 'bought';
