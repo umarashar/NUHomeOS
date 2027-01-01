@@ -29,6 +29,7 @@ import { VERSION } from './version.js';
 import { initPull } from './pull.js';
 import { initTabSwipe, placePill } from './tabswipe.js';
 import { initSwipe } from './swipe.js';
+import { feedOn, feedLink, sendFeed, forgetFeed } from './feed.js';
 import { countdownRow } from './countdown.js';
 import { initTimers } from './timers.js';
 import { weatherChip, refreshWeather, openWeather } from './weather.js';
@@ -333,7 +334,7 @@ function startData() {
     restored = true;
     outbox.resume(); // left over from when the app was closed
   });
-  listen('events', { col: 'events', where: ['live', true] }, tellReminders);
+  listen('events', { col: 'events', where: ['live', true] }, () => { tellReminders(); tellPhones(); });
   listen('inbox', { col: inboxCol(), order: 'at', limit: isScreen() ? 20 : S.inboxLimit });
   unsubs.push(store.watch({ col: 'owners', id: S.user }, (doc, meta) => {
     S.owner = !!doc;
@@ -392,6 +393,22 @@ function listenSalary(listen) {
   S.salaryDenied = false;
   unsubs.push(store.watch(own ? { col: 'salaries', where: ['to', S.user] } : { col: 'salaries' }, (list, meta) => { S.salaries = list; S.meta.salaries = meta; schedule(); }, denied));
   unsubs.push(store.watch(own ? { col: 'salaryCfg', id: S.user } : { col: 'salaryCfg' }, (data) => { S.salaryCfg = [].concat(data || []); schedule(); }, denied));
+}
+
+const idToken = () => auth.currentUser.getIdToken();
+// the iPhone calendars follow the home one; only a list fresh from the server is sent
+function tellPhones() {
+  if (demo || !S.me || !auth?.currentUser || !S.meta.events || S.meta.events.fromCache) return;
+  sendFeed(S.events, S.today, idToken);
+}
+setInterval(tellPhones, 60000);
+
+async function calendarSheet() {
+  const link = await feedLink(idToken);
+  if (!link) return toast(t('feedFail'));
+  openSheet(t('feedAdd'), `<div class="stack"><p class="muted">${t('feedHint')}</p>
+    <a class="btn wide" href="${esc(link)}">${t('feedSubscribe')}</a>
+    <button type="button" class="btn wide" data-act="copyFeed" data-link="${esc(link)}">${t('feedCopy')}</button></div>`);
 }
 
 // Phones only fetch the photo list once someone opens the photo page.
@@ -1269,6 +1286,7 @@ function settingsSheet() {
     ${people ? group('family', t('family'), people, String(S.members.length)) : ''}
     ${looks ? group('looks', t(isParent() ? 'setLooks' : 'facePhotos'), looks) : ''}
     ${admin.trim() ? group('admin', t('setAdmin'), admin) : ''}</div>
+    ${feedOn() && !demo && !isScreen() && isParent() ? `<button class="btn wide gap" data-act="addToCalendar">${t('feedAdd')}</button>` : ''}
     <button class="btn wide gap" data-act="signOut">${t(demo ? 'switchPerson' : 'signOut')}</button>
     ${demo ? `<button class="btn danger wide" data-act="resetSample">${t('resetSample')}</button>` : ''}
     ${standalone ? '' : `<p class="muted small center">${t('install')}</p>`}`);
@@ -1586,7 +1604,10 @@ const handlers = {
     try { await fb.sendPasswordResetEmail(auth, email); } catch (err) { console.error(err.code || err); }
     $('#err').textContent = t('resetSent');
   },
+  addToCalendar: () => calendarSheet(),
+  copyFeed: async (el) => { try { await navigator.clipboard.writeText(el.dataset.link); toast(t('feedCopied')); } catch { toast(t('feedFail')); } },
   signOut: async () => {
+    forgetFeed();
     closeSheet();
     outbox.flush();
     if (atWall()) await forgetPhotos();

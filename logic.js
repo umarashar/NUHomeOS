@@ -148,6 +148,20 @@ export const eventOn = (e, day) => !!eventSpan(e, day);
 export const eventsOn = (events, day) => events.filter((e) => eventOn(e, day))
   .sort((a, b) => (a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title));
 
+// Every date the family calendar holds from a month back to a year ahead, one entry each, for the phones' calendars.
+export function feedEvents(events, today, { back = 31, ahead = 366 } = {}) {
+  const out = [];
+  for (let i = -back; i <= ahead; i++) {
+    const day = addDays(today, i);
+    for (const e of events) {
+      if (!startsOn(e, day)) continue;
+      const more = eventDays(e);
+      out.push({ id: e.id, title: e.title, day, end: more ? addDays(day, more) : '', time: e.time || '', until: e.until || '', place: e.place || '' });
+    }
+  }
+  return out;
+}
+
 // Days to go to the things worth counting down to, soonest first. Birthdays count themselves for the last month.
 const BIRTHDAY = /birthday|hari jadi|hari lahir|ulang tahun/i;
 export function countdowns(events, today, { most = 3, birthdayWithin = 30 } = {}) {

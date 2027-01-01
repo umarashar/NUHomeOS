@@ -156,6 +156,16 @@ After updating, **publish `firestore.rules` again**, or saving a location or not
 
 After updating, **publish `firestore.rules` again**, or the new repeat choices, countdowns and single-date changes are refused.
 
+## iPhone Calendar (one way, out of the app)
+
+1. Cloudflare → **Workers & Pages → Create** → Hello World → name it `nuhomeos-calendar` → Deploy → **Edit code**, replace everything with `calendar-worker.js`, Deploy.
+2. **Storage & Databases → KV** → create a namespace `nuhomeos-calendar`. On the Worker: **Bindings → Add → KV namespace**, variable name `CAL`.
+3. Worker **Settings → Variables and Secrets**: add the Secret `MEMBERS` (the sign-in emails, comma separated).
+4. Put the Worker's address in `config.js` as `calendarUrl`.
+5. On each iPhone: home app → Settings → **Add to iPhone Calendar**.
+
+Anyone with the subscription link can see the events. To make a new link, delete the `key` entry in the KV namespace and subscribe again.
+
 ## Magic Import
 
 Today → **Magic Import**: a photo, screenshot, PDF or pasted message becomes calendar events. Check them before adding. **Our Recipes → New Recipe → Read from a Photo** does the same for a recipe. It needs the Workers AI binding below. Reading is done by an AI model on your own Cloudflare account, and it can misread, so check dates and times. Do not send anything with IC numbers or bank details.

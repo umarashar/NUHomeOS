@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test logic.test.mjs salary.test.mjs reminders.test.mjs",
+    "test": "node --test logic.test.mjs salary.test.mjs reminders.test.mjs calendar.test.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-home-os \"node --test rules.test.mjs\""
   },
   "devDependencies": {

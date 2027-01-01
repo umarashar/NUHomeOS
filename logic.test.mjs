@@ -414,3 +414,8 @@ test('countdowns show what was asked for, and birthdays a month ahead', () => {
   ];
   assert.deepEqual(L.countdowns(events, '2027-01-01').map((x) => [x.e.id, x.days]), [['b', 11], ['a', 78]]);
 });
+
+test('the phone calendars get every date, with removed ones left out', () => {
+  const e = { id: 'a', title: 'Swim', day: '2027-01-04', time: '10:00', repeat: 'week', ends: '2027-01-25', skip: ['2027-01-11'] };
+  assert.deepEqual(L.feedEvents([e], '2027-01-01').map((x) => x.day), ['2027-01-04', '2027-01-18', '2027-01-25']);
+});
