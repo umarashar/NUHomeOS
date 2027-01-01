@@ -160,6 +160,8 @@ const S = {
   unitNo: ['Unit Number', 'Nombor Unit', 'Nomor Unit'],
   guestParking: ['Guest Parking', 'Parkir Tetamu', 'Parkir Tamu'],
   noHomeInfo: ['Nothing added yet.', 'Belum ada butiran.', 'Belum ada detail.'],
+  showDetails: ['Show Details', 'Tunjuk Butiran', 'Tampilkan Detail'],
+  hideDetails: ['Hide Details', 'Sembunyi Butiran', 'Sembunyikan Detail'],
   editDetails: ['Edit Details', 'Ubah Butiran', 'Ubah Detail'],
   swipeAll: ['Delete All', 'Padam Semua', 'Hapus Semua'],
   swipeBy: ['Added by {name}', 'Ditambah oleh {name}', 'Ditambah oleh {name}'],

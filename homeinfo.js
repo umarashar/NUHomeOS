@@ -32,28 +32,43 @@ async function copy(text) {
 }
 
 let shown = 'guest'; // guests should not need the home network
+let revealed = false;
 
-export function homeSheet(app) {
+const EYE = '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>';
+const eye = (off) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${EYE}${off ? '<path d="M4 4l16 16"/>' : ''}</svg>`;
+
+// every time the page is opened, everything but the address starts blurred
+export function openHome(app) {
+  revealed = false;
+  homeSheet(app);
+}
+
+function homeSheet(app) {
   const info = app.S.homeInfo || {};
   const nets = NETS.filter(([k]) => info[k + 'Ssid']);
   const net = nets.find(([k]) => k === shown) || nets[0];
   const ssid = net && info[net[0] + 'Ssid'], pass = net && info[net[0] + 'Pass'];
   const rows = ROWS.filter(([k]) => info[k]);
   const empty = !nets.length && !info.address && !rows.length;
+  // a blurred thing cannot be tapped, selected or read aloud either
+  const secret = revealed ? '' : ' secret" inert aria-hidden="true';
   openSheet(t('homeInfo'), `<div class="homeinfo">
+    ${nets.length || rows.length ? `<button type="button" class="btn wide" id="homeeye" aria-pressed="${revealed}">${eye(revealed)}${t(revealed ? 'hideDetails' : 'showDetails')}</button>` : ''}
     ${net ? `<div class="card wificard">
       ${nets.length > 1 ? `<div class="chips">${nets.map(([k, label]) => `<button type="button" class="chip ${k === net[0] ? 'on' : ''}" data-net="${k}" aria-pressed="${k === net[0]}">${t(label)}</button>`).join('')}</div>` : ''}
-      <div class="qr">${qrSvg(wifiText(ssid, pass))}</div>
+      <div class="qr${secret}">${qrSvg(wifiText(ssid, pass))}</div>
       <p class="muted small">${t('wifiScan')}</p>
-      <p class="ssid">${esc(ssid)}</p>
-      ${pass ? `<button type="button" class="link" data-copy="${esc(pass)}">${esc(pass)} · ${t('copy')}</button>` : ''}</div>` : ''}
+      <p class="ssid${secret}">${esc(ssid)}</p>
+      ${pass ? `<button type="button" class="link${secret}" data-copy="${esc(pass)}">${esc(pass)} · ${t('copy')}</button>` : ''}</div>` : ''}
     ${info.address ? `<div class="card"><p class="muted small">${t('address')}</p><p class="addr">${esc(info.address)}</p><button type="button" class="btn wide" data-copy="${esc(info.address)}">${t('copyAddress')}</button></div>` : ''}
-    ${rows.length ? `<ul class="card list">${rows.map(([k, label]) => `<li class="row"><span class="main muted">${t(label)}</span><b>${esc(info[k])}</b></li>`).join('')}</ul>` : ''}
+    ${rows.length ? `<ul class="card list">${rows.map(([k, label]) => `<li class="row"><span class="main muted">${t(label)}</span><b class="${secret}">${esc(info[k])}</b></li>`).join('')}</ul>` : ''}
     ${empty ? `<p class="card muted">${t('noHomeInfo')}</p>` : ''}
     ${app.isParent() ? `<button type="button" class="btn wide" id="homeedit">${t('editDetails')}</button>` : ''}</div>`);
   const box = $('#sheet .homeinfo');
   box.querySelectorAll('[data-net]').forEach((b) => { b.onclick = () => { shown = b.dataset.net; homeSheet(app); }; });
   box.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = () => copy(b.dataset.copy); });
+  const toggle = $('#homeeye', box);
+  if (toggle) toggle.onclick = () => { revealed = !revealed; homeSheet(app); };
   const edit = $('#homeedit', box);
   if (edit) edit.onclick = () => editSheet(app);
 }

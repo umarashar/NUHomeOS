@@ -1696,3 +1696,6 @@ html.tv .swipetray.one { width: 92px; }
 .wificard .qr svg { display: block; width: 100%; height: auto; }
 .wificard .ssid { font-size: 1.25rem; font-weight: 700; margin: 6px 0 2px; overflow-wrap: anywhere; }
 .homeinfo .addr { white-space: pre-line; font-weight: 600; margin: 4px 0 10px; user-select: text; -webkit-user-select: text; }
+.homeinfo .secret { filter: blur(9px); user-select: none; -webkit-user-select: none; }
+.homeinfo .qr.secret { filter: blur(16px); }
+#homeeye svg { margin-right: 8px; vertical-align: -0.3em; }
