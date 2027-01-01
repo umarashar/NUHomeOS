@@ -238,6 +238,11 @@ test('calendar: anyone at home can add, only parents or the adder can change', a
   await assertSucceeds(d.store.batch([{ op: 'set', col: 'events', id: 'placed', data: { ...extra, place: 'KLCC', note: 'Level 2', at: d.store.now() } }]));
   await assertFails(d.store.batch([{ op: 'set', col: 'events', id: 'toolong', data: { ...extra, place: 'x'.repeat(121), at: d.store.now() } }]));
 
+  // when to remind: only the choices the app offers
+  await assertSucceeds(d.a.addEvent({ ...dinner, title: 'Soon', remind: 30 }));
+  await assertSucceeds(d.a.editEvent(await by('Soon'), { ...dinner, title: 'Soon', remind: 1440 }));
+  await assertFails(d.a.addEvent({ ...dinner, remind: 7 }));
+
   // several days, and events saved before end dates existed
   await assertSucceeds(d.a.addEvent({ ...dinner, title: 'Trip', time: '', end: '2099-01-03' }));
   await assertSucceeds(d.a.editEvent(await by('Trip'), { ...dinner, title: 'Trip', end: '' }));

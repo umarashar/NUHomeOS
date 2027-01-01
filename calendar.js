@@ -5,6 +5,7 @@ import { $, esc, say, facts, openSheet, closeSheet, onSubmit, choice, toast, syn
 import * as L from './logic.js';
 import { eventPic, taskPic } from './pictures.js';
 import { holidaysOn, holidayAbout } from './holidays.js';
+import { CHOICES, USUAL, remindOf } from './reminders.js';
 import { initial, initials, shade, shadeOf } from './people.js';
 
 let view = '', picked = '', only = '';
@@ -65,6 +66,7 @@ function eventCard(app, e, day) {
     ${line('📅', to > from ? full(from) + ' – ' + full(to) : full(from))}
     ${line('🕒', fmtHours(e))}
     ${line('🔁', repeats(e))}
+    ${line('🔔', remindOf(e) ? t('rm' + remindOf(e)) : '')}
     ${line('👥', forWhom(app, e))}
     ${line('📍', e.place)}
     ${line('📝', e.note)}</div>
@@ -271,6 +273,8 @@ export function eventSheet(app, item, day, at = '', use = null) {
     <p class="label">${t('eventWho')}</p><div class="chips">${people.map((p) => `<label class="chip radio ${who.has(p.id) ? 'on' : ''}"><input type="checkbox" name="who" value="${esc(p.id)}" ${who.has(p.id) ? 'checked' : ''}><span>${esc(p.name)}</span></label>`).join('')}</div>
     <p class="muted small">${t('eventWhoHint')}</p>
     <p class="label">${t('repeat')}</p>${choice('repeat', [['none', t('once')], ['week', t('weekly')], ['year', t('everyYear')]], item?.repeat || 'none')}
+    <p class="label">${t('remindMe')}</p>${choice('remind', CHOICES.map((n) => [String(n), t('rm' + n)]), String(item ? remindOf(item) : USUAL))}
+    <p class="muted small">${t('remindHint')}</p>
     <button class="btn primary">${t('save')}</button>
     ${item && !use ? `<button class="btn danger" type="button" id="del">${t('remove')}</button>` : ''}</form>`);
   const form = $('form', s);
@@ -283,6 +287,19 @@ export function eventSheet(app, item, day, at = '', use = null) {
   form.elements.clock.addEventListener('input', (e) => { if (e.target.value) pickTime('other'); });
   // a length only makes sense once there is a time
   const showLength = () => { $('#howlong', s).hidden = form.time.value === '' || (form.time.value === 'other' && !form.elements.clock.value); };
+  // without a time there is nothing to count minutes back from
+  const showReminders = () => {
+    const allDay = form.time.value === '' || (form.time.value === 'other' && !form.elements.clock.value);
+    for (const input of form.querySelectorAll('input[name=remind]')) {
+      const short = Number(input.value) > 0 && Number(input.value) < USUAL;
+      input.closest('.chip').hidden = allDay && short;
+      if (allDay && short && input.checked) form.querySelector(`input[name=remind][value="${USUAL}"]`).checked = true;
+    }
+    syncChips(form);
+  };
+  form.addEventListener('change', showReminders);
+  form.elements.clock.addEventListener('input', showReminders);
+  showReminders();
   form.addEventListener('change', showLength);
   form.elements.clock.addEventListener('input', showLength);
   showLength();
@@ -300,6 +317,7 @@ export function eventSheet(app, item, day, at = '', use = null) {
       time: starts, until: starts && long ? L.toHM(L.toMin(starts) + long) : '',
       who: [...f.querySelectorAll('input[name=who]:checked')].map((x) => x.value),
       repeat: f.repeat.value, place: f.place.value.trim(), note: f.note.value.trim(),
+      remind: Number(f.remind.value),
     };
     if (use) { closeSheet(); return use(v); }
     app.saveEvent(item, v);

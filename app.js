@@ -23,6 +23,7 @@ import { openPhotos, mayAdd } from './photos.js';
 import { openMagic, readRecipe } from './magic.js';
 import { applyDaylight } from './daylight.js';
 import { createOutbox } from './outbox.js';
+import { dueList, holidayName, MOST } from './reminders.js';
 import { initSwipe } from './swipe.js';
 import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, openHoliday, fmtClock, calTitle } from './calendar.js';
 
@@ -119,6 +120,28 @@ function tellSender() {
   const key = JSON.stringify(body);
   if (recall('homeos-sender') === key) return;
   push.call('/house', body).then(() => remember('homeos-sender', key)).catch((err) => console.error('sender', err));
+}
+// Reminders are sent at their time by the sender on Cloudflare, so it is given the list of what is coming,
+// already written in each reader's language. The family screen and parents' phones keep it up to date.
+let remindersAsked = 0;
+function tellReminders() {
+  clearTimeout(remindersAsked);
+  remindersAsked = setTimeout(() => {
+    // only from a fresh copy of the calendar and the people, never from what was saved on a phone
+    if (demo || !push.ready() || isPeek() || !(isAdmin() || isScreen())) return;
+    if (!S.meta.events || S.meta.events.fromCache || !S.meta.members || S.meta.members.fromCache) return;
+    const list = [];
+    for (const x of dueList(S.events, S.members, S.today, Date.now())) {
+      for (const m of x.people) {
+        if (list.length >= MOST) break;
+        const title = x.event ? x.event.title : holidayName(x.day, x.holiday, m.lang);
+        list.push({ id: `${x.id}|${m.id}`, at: x.at, to: m.id, title: (x.event ? '⏰' : '🌴') + ' NUHomeOS', body: [title, whenIn({ day: x.day, time: x.time }, m.lang), x.event?.place].filter(Boolean).join(', ') });
+      }
+    }
+    const key = JSON.stringify(list);
+    if (recall('homeos-reminders') === key) return;
+    push.call('/reminders', { list }, false).then(() => remember('homeos-reminders', key)).catch((err) => console.error('reminders', err));
+  }, 5000);
 }
 const canHear = (m) => !!m && m.id !== S.user && m.active && m.role !== 'screen';
 // Writes each message in the reader's language.
@@ -286,11 +309,12 @@ function startData() {
     }, (err) => console.error(name, err)));
   };
   listen('members', { col: 'members' }, (list) => {
+    tellReminders();
     if (restored || !list.length || isPeek()) return;
     restored = true;
     outbox.resume(); // left over from when the app was closed
   });
-  listen('events', { col: 'events', where: ['live', true] });
+  listen('events', { col: 'events', where: ['live', true] }, tellReminders);
   listen('inbox', { col: inboxCol(), order: 'at', limit: isScreen() ? 20 : S.inboxLimit });
   unsubs.push(store.watch({ col: 'owners', id: S.user }, (doc, meta) => {
     S.owner = !!doc;
@@ -318,6 +342,7 @@ function startData() {
   listen('pushCfg', { col: 'settings', id: 'push' }, (cfg) => {
     refreshTimes(ctx);
     tellSender();
+    tellReminders();
     if (!cfg?.url || refreshed || isScreen()) return;
     refreshed = true;
     push.refresh().catch((err) => console.error('notify', err));
@@ -368,6 +393,7 @@ function newDayCheck() {
   if (S.me) { startData(); schedule(); }
 }
 setInterval(newDayCheck, 60000);
+setInterval(() => { if (S.me) tellReminders(); }, 1800000);
 setInterval(() => { if (S.me) refreshTimes(ctx); }, 1800000);
 setInterval(() => applyDaylight(), 30000);
 // a tapped notification opens the list of notifications
