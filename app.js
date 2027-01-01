@@ -407,8 +407,7 @@ async function calendarSheet() {
   const link = await feedLink(idToken);
   if (!link) return toast(t('feedFail'));
   openSheet(t('feedAdd'), `<div class="stack"><p class="muted">${t('feedHint')}</p>
-    <a class="btn wide" href="${esc(link)}">${t('feedSubscribe')}</a>
-    <button type="button" class="btn wide" data-act="copyFeed" data-link="${esc(link)}">${t('feedCopy')}</button></div>`);
+    <a class="btn wide" href="${esc(link)}">${t('feedSubscribe')}</a></div>`);
 }
 
 // Phones only fetch the photo list once someone opens the photo page.
@@ -1605,7 +1604,6 @@ const handlers = {
     $('#err').textContent = t('resetSent');
   },
   addToCalendar: () => calendarSheet(),
-  copyFeed: async (el) => { try { await navigator.clipboard.writeText(el.dataset.link); toast(t('feedCopied')); } catch { toast(t('feedFail')); } },
   signOut: async () => {
     forgetFeed();
     closeSheet();
