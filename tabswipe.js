@@ -17,10 +17,21 @@ const scrollsSideways = (el) => {
   return false;
 };
 
+// Turning the phone can report the new size before the bar has been laid out again, which left the highlight
+// at its sideways width. Watching the bar itself measures it only once it has settled.
+const watched = new WeakSet();
+const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => placePill()) : null;
+function watch(nav) {
+  if (!sizes || watched.has(nav)) return;
+  watched.add(nav);
+  sizes.observe(nav);
+}
+
 // The highlight behind the page's button. `towards` and `share` place it part of the way to another.
 export function placePill(towards = null, share = 0) {
   const nav = document.querySelector('#tabs');
   if (!nav) return;
+  watch(nav);
   const on = nav.querySelector('button.on');
   nav.classList.toggle('nopill', !on);
   if (!on) return;
