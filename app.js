@@ -20,7 +20,7 @@ import { strip, prayersSheet, refreshTimes, azanTick, testAzan, warmAzan } from 
 import { paintMeals, openWeek, recipesSheet, mealSheet, planSheet, dinnerCard, mealOn, resetMeals } from './meals.js';
 import { tonightSheet, houseSheet, setTonight, bedNow } from './tonight.js';
 import { saverTick, wake, startNow, tidyPhotos, forgetPhotos } from './saver.js';
-import { openPhotos, mayAdd } from './photos.js';
+import { openPhotos } from './photos.js';
 import { openMagic, readRecipe } from './magic.js';
 import { applyDaylight } from './daylight.js';
 import { createOutbox } from './outbox.js';
@@ -532,6 +532,7 @@ const ICONS = {
   inbox: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/>',
   money: '<path d="M3.500 7h17v11h-17zM3.500 10.5h17M15 14.500h2"/>',
   meals: '<path d="M4 11h16a8 8 0 0 1-5 7.500V20H9v-1.500A8 8 0 0 1 4 11zM9 8c-1.200-1.500 1.200-2.500 0-4M14 8c-1.200-1.500 1.200-2.500 0-4"/>',
+  wifi: '<path d="M2.5 9.5a14 14 0 0 1 19 0M5.8 13a9.2 9.2 0 0 1 12.4 0M9 16.4a4.6 4.6 0 0 1 6 0M12 19.5h.01"/>',
   bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/>',
 };
 const svg = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -547,7 +548,7 @@ function buildShell() {
     <header class="top">
       <div><p class="muted small" id="date"></p><h1 id="title"></h1></div>
       <div class="topright"><span class="pill" id="status" hidden></span>
-      <button class="bell" data-act="homeInfo" id="homebtn" aria-label="${t('homeInfo')}">${svg('today')}</button>
+      <button class="bell" data-act="homeInfo" id="homebtn" aria-label="${t('homeInfo')}">${svg('wifi')}</button>
       <button class="bell" data-act="tab" data-id="inbox" id="bell" aria-label="${t('inbox')}"></button>
       <button class="avatar" data-act="settings" id="avatar" aria-label="${t('settings')}"></button></div>
     </header>
@@ -564,7 +565,6 @@ function buildShell() {
         <div class="sectionhead"><h2 id="taskhead">${t('tasks')}</h2><div class="seg" id="filter"></div></div>
         <div id="house"></div>
         <div id="tasks"></div>
-        <div id="taskadd"></div>
         <div id="funrow"></div>
       </section>
       <section id="scr-shopping">
@@ -766,7 +766,6 @@ function renderToday() {
     const all = [...due.filter((r) => r.task.who === p.id), ...routine.now, ...routine.anytime], done = all.filter((r) => r.done).length;
     return `<button type="button" class="personbtn ${shade(ctx, p.id)} ${who === p.id ? 'on' : ''}" data-act="filter" data-id="${esc(p.id)}" aria-pressed="${who === p.id}" aria-label="${esc(p.name + ': ' + t('doneOf', { done, total: all.length }))}"><span class="ring"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27"/>${done ? `<circle class="go" cx="30" cy="30" r="27" stroke-dasharray="${((done / all.length) * 169.6).toFixed(1)} 170" transform="rotate(-90 30 30)"/>` : ''}</svg>${initial(ctx, p.id, 'mid')}</span><span class="nm">${esc(L.shortName(p.name))}</span></button>`;
   }).join('')}</div>`;
-  $('#house').innerHTML = due.length ? houseCard(due.filter((r) => r.done).length, due.length) : '';
   const thanked = new Set(S.thanksOut.map((x) => x.id));
   const show = (r) => (who ? r.task.who === who : filter === 'all' || r.task.who === S.user);
   const row = (r, future) => {
@@ -786,6 +785,8 @@ function renderToday() {
       ${isParent() ? `<button class="iconbtn" data-act="taskMenu" data-id="${esc(tk.id)}" aria-label="${t('remove')}">⋯</button>` : ''}</li>`;
   };
   const visible = due.filter(show);
+  // the count is of the tasks listed under it, so it agrees with whichever tab is on
+  $('#house').innerHTML = visible.length ? houseCard(visible.filter((r) => r.done).length, visible.length) : '';
   const upcoming = routinesTab ? [] : later.filter(show);
   const stepRow = (kid, m) => `<li class="pillrow ${shade(ctx, kid)} ${m.done ? 'done' : ''}"><span class="pic">${esc(m.pic)}</span>
     <button class="check" data-act="toggleStar" data-id="${esc(kid.slice(4) + '|' + m.id)}" aria-pressed="${m.done}" aria-label="${esc(m.name)}"></button>
@@ -808,13 +809,9 @@ function renderToday() {
   $('#house').hidden = !!who || routinesTab;
   $('#tasks').innerHTML = (today || `<p class="card muted">${t('noTasks')}</p>`) +
     (upcoming.length ? `<h3>${t('comingUp')}</h3><ul class="pills">${upcoming.slice(0, 10).map((r) => row(r, true)).join('')}</ul>` : '');
-  $('#taskadd').innerHTML = isParent() && !routinesTab ? `<button class="btn wide" data-act="addTask"><i class="em">＋</i>${t('addTask')}</button>` : '';
   $('#funrow').innerHTML = `<div class="tiles row">
     <button class="tile" data-act="kids"><span class="pic">⭐</span><span>${t('stars')}</span></button>
-    ${isAdmin() ? `<button class="tile" data-act="tonight"><span class="pic">🌙</span><span>${t('tonight')}</span></button>` : ''}
-    <button class="tile" data-act="photos"><span class="pic">🖼️</span><span>${t('photoFrame')}</span></button>
-    <button class="tile" data-act="magic"><span class="pic">✨</span><span>${t('magic')}</span></button></div>
-    ${isParent() && S.kidsCfg ? `<p class="center"><button class="link" data-act="kidsSetup"><i class="em">⚙︎</i>${t('manage')}</button></p>` : ''}`;
+    ${isAdmin() ? `<button class="tile" data-act="tonight"><span class="pic">🌙</span><span>${t('tonight')}</span></button>` : ''}</div>`;
 }
 // What is on today, and the next thing after it when the day is quiet.
 function renderSchedule() {
@@ -825,7 +822,7 @@ function renderSchedule() {
   const rows = holidayRows(S.today) + today.map((e) => eventRow(ctx, e, S.today)).join('');
   const when = later && (later.day === L.addDays(S.today, 1) ? t('tomorrow') : fmtDate(later.day, { weekday: 'long', day: 'numeric', month: 'short' }));
   $('#schedule').innerHTML = `<div class="sectionhead"><h2>${t('schedule')}</h2><button class="link" data-act="calendar">${t('calendar')}</button></div>
-    ${rows || (later ? '' : `<p class="card muted">${t('nothingOn')}</p>`)}${later ? `<h3>${esc(when)}</h3>${eventRow(ctx, later.e, later.day)}` : ''}`;
+    ${rows || `<p class="card muted">${t('nothingToday')}</p>`}${later ? `<h3>${esc(rows ? when : t('nextOn', { day: when }))}</h3>${eventRow(ctx, later.e, later.day)}` : ''}`;
 }
 const thankId = (taskId) => taskId + '_' + S.today + '_' + S.user;
 
@@ -1332,7 +1329,8 @@ function settingsSheet() {
   const looks = isScreen() ? '' : `<p class="label">${t('facePhotos')}</p><div class="faces">${(isParent() ? ctx.people() : [S.me]).map((p) => `<label class="face"><input type="file" accept="image/*" data-face="${esc(p.id)}">${initial(ctx, p.id, 'big')}<span>${esc(L.shortName(p.name))}</span></label>`).join('')}</div><p class="muted small">${t('faceHint')}</p>
     ${isParent() ? `<p class="label">${t('colours')}</p><div id="colourpick"></div>` : ''}`;
   const house = isAdmin() ? `<button class="btn" data-act="house">${t('usualTimes')}</button>` : '';
-  const admin = `${isParent() && !isPeek() ? `<button class="btn" data-act="peek">${t('peek')}</button>` : ''}
+  const admin = `${isParent() ? `<button class="btn" data-act="kidsSetup">${t('manage')}</button>` : ''}
+    ${isParent() && !isPeek() ? `<button class="btn" data-act="peek">${t('peek')}</button>` : ''}
     ${S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>${isScreen() ? '' : `<button class="btn" data-act="usage">${t('usage')}</button><div id="senderbox"></div>`}` : ''}`;
   openSheet(t('settings'), `<div class="whoami"><p><b>${esc(S.me.name)}</b> · ${t('role_' + S.me.role)}<br><span class="muted small">${esc(S.user)}</span></p>
     <button type="button" id="appver" class="appver muted small ${versionShown ? 'shown' : ''}">v${VERSION}</button></div>
@@ -1515,7 +1513,7 @@ const handlers = {
   plus: () => {
     const tile = (act_, pic, label) => `<button class="tile" data-act="${act_}"><span class="pic">${pic}</span><span>${label}</span></button>`;
     openSheet(t('plusTitle'), `<div class="tiles two">${tile('pBuy', '🛒', t('pBuy'))}${canMoney() && S.box ? tile('spend', '💵', t('pSpent')) : ''}
-      ${isParent() ? tile('addTask', '✅', t('pTask')) : ''}${tile('addNote', '📝', t('pNote'))}${tile('newEvent', '📅', t('pEvent'))}${mayAdd(ctx) ? tile('photos', '🖼️', t('photoFrame')) : ''}${tile('magic', '✨', t('magic'))}</div>`);
+      ${isParent() ? tile('addTask', '✅', t('pTask')) : ''}${tile('addNote', '📝', t('pNote'))}${tile('newEvent', '📅', t('pEvent'))}${tile('photos', '🖼️', t('photoFrame'))}${tile('magic', '✨', t('magic'))}</div>`);
   },
   pBuy: () => quickBuy(),
   browseItems: () => {

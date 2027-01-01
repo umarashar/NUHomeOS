@@ -223,6 +223,8 @@ const S = {
   weatherHigh: ['High {n}°', 'Tinggi {n}°', 'Tertinggi {n}°'],
   weatherRain: ['Rain {n}%', 'Hujan {n}%', 'Hujan {n}%'],
   everyYear: ['Every Year', 'Setiap Tahun', 'Setiap Tahun'],
+  nothingToday: ['Nothing on today.', 'Tiada apa-apa hari ini.', 'Tidak ada apa-apa hari ini.'],
+  nextOn: ['Next: {day}', 'Seterusnya: {day}', 'Berikutnya: {day}'],
   nothingOn: ['Nothing planned.', 'Tiada rancangan.', 'Belum ada rencana.'],
   holiday: ['Public Holiday', 'Cuti Umum', 'Hari Libur'],
   tentative: ['Tentative', 'Tertakluk perubahan', 'Bisa berubah'],
