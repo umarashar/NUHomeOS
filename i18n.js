@@ -216,7 +216,11 @@ const S = {
   startFailed: ['The app could not start.', 'Aplikasi tidak dapat dimulakan.', 'Aplikasi tidak bisa dimulai.'],
   tryAgain: ['Try Again', 'Cuba Lagi', 'Coba Lagi'],
   setLooks: ['Photos and Colours', 'Gambar dan Warna', 'Foto dan Warna'],
-  setMore: ['More', 'Lain-lain', 'Lainnya'],
+  setAdmin: ['Admin', 'Pentadbir', 'Admin'],
+  editTask: ['Edit Task', 'Ubah Tugasan', 'Ubah Tugas'],
+  editNote: ['Edit Note', 'Ubah Nota', 'Ubah Catatan'],
+  log_task_edit: ['Changed Task', 'Ubah Tugasan', 'Mengubah Tugas'],
+  log_note_edit: ['Changed Note', 'Ubah Nota', 'Mengubah Catatan'],
   loading: ['Loading…', 'Memuatkan…', 'Memuat…'],
 
   activityLog: ['Activity Log', 'Log Aktiviti', 'Log Aktivitas'],

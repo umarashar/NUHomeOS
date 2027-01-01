@@ -1366,7 +1366,7 @@ html:not(.tv), html:not(.tv) body { overscroll-behavior-x: none; } /* a sideways
 
 /* Settings: closed groups, one line each */
 .setlist { margin-top: 12px; background: var(--card); border-radius: 20px; padding: 0 14px; }
-.setgroup + .setgroup { border-top: 1px solid var(--line); }
+div.setlist > * + * { border-top: 1px solid var(--line); }
 .setgroup > summary { display: flex; align-items: center; gap: 10px; min-height: 56px; cursor: pointer; list-style: none; font-weight: 700; }
 .setgroup > summary::-webkit-details-marker { display: none; }
 .setgroup > summary .name { flex: 1; }
@@ -1375,3 +1375,6 @@ html:not(.tv), html:not(.tv) body { overscroll-behavior-x: none; } /* a sideways
 .setgroup > .stack { padding-bottom: 14px; }
 .setgroup .card { background: var(--bg); }
 .setgroup .btn:not(.primary):not(.danger), .setgroup .chip:not(.on) { background: var(--bg); }
+
+/* a note's or task's words are tapped to correct them */
+.pillrow button.main { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; }

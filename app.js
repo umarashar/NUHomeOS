@@ -678,7 +678,7 @@ function renderToday() {
   $('#dinnertoday').innerHTML = mealOn(ctx, S.today, 'dinner') ? dinnerCard(ctx, false) : '';
 
   const notes = [...S.notes].sort((a, b) => b.at - a.at).slice(0, 5);
-  $('#notes').innerHTML = notes.map((n) => `<div class="pillrow p-sand noterow"><span class="pic">📌</span><div class="main"><span class="title">${say(n.text)}</span><span class="sub">${facts([nameOf(n.by), fmtDate(L.dayOf(n.at))])}</span></div>
+  $('#notes').innerHTML = notes.map((n) => `<div class="pillrow p-sand noterow"><span class="pic">📌</span><${isParent() || n.by === S.user ? `button type="button" data-act="editNote" data-id="${esc(n.id)}"` : 'div'} class="main"><span class="title">${say(n.text)}</span><span class="sub">${facts([nameOf(n.by), fmtDate(L.dayOf(n.at))])}</span></${isParent() || n.by === S.user ? 'button' : 'div'}>
       ${isParent() || n.by === S.user ? `<button class="iconbtn" data-act="hideNote" data-id="${esc(n.id)}" aria-label="${t('remove')}">×</button>` : ''}</div>`).join('');
 
   const filter = S.filter || (S.me.role === 'helper' ? 'mine' : 'all');
@@ -704,7 +704,7 @@ function renderToday() {
     return `<li class="pillrow ${tk.who ? shade(ctx, tk.who) : 'p-none'} ${r.done ? 'done' : ''}">
       <span class="pic">${taskPic(tk.title)}</span>
       <button class="check" data-act="toggleTask" data-id="${esc(tk.id)}" aria-pressed="${r.done}" aria-label="${esc(tk.title)}" ${allowed ? '' : 'disabled'}></button>
-      <div class="main"><span class="title">${say(tk.title)}</span><span class="sub">${facts(sub, r.overdue ? t('overdue') : '')}</span></div>
+      <${isParent() ? `button type="button" data-act="editTask" data-id="${esc(tk.id)}"` : 'div'} class="main"><span class="title">${say(tk.title)}</span><span class="sub">${facts(sub, r.overdue ? t('overdue') : '')}</span></${isParent() ? 'button' : 'div'}>
       ${r.done && r.by && r.by !== S.user && member(r.by) && member(r.by).role !== 'screen'
         ? `<button class="iconbtn heart" data-act="thank" data-id="${esc(tk.id)}" aria-pressed="${thanked.has(thankId(tk.id))}" aria-label="${t('sayThanks')}">${thanked.has(thankId(tk.id)) ? '❤️' : '♡'}</button>` : ''}
       ${isParent() ? `<button class="iconbtn" data-act="taskMenu" data-id="${esc(tk.id)}" aria-label="${t('remove')}">⋯</button>` : ''}</li>`;
@@ -875,10 +875,16 @@ function renderMoney() {
 
 /* ---------- sheets and toasts ---------- */
 
-function noteSheet() {
-  const s = openSheet(t('addNote'), `<form class="stack"><textarea name="text" rows="3" maxlength="300" required aria-label="${t('note')}"></textarea><button class="btn primary">${t('save')}</button></form>`);
+function noteSheet(note) {
+  const s = openSheet(t(note ? 'editNote' : 'addNote'), `<form class="stack"><textarea name="text" rows="3" maxlength="300" required aria-label="${t('note')}">${esc(note?.text || '')}</textarea><button class="btn primary">${t('save')}</button></form>`);
   $('textarea', s).focus();
-  onSubmit(s, (f) => { const v = f.text.value.trim(); if (!v) return; postNote(v); closeSheet(); });
+  onSubmit(s, (f) => {
+    const v = f.text.value.trim();
+    if (!v) return;
+    if (!note) postNote(v);
+    else if (L.cap(v) !== note.text) act(actions.editNote(note, L.cap(v)));
+    closeSheet();
+  });
 }
 function postNote(typed) {
   const text = L.cap(typed);
@@ -886,21 +892,22 @@ function postNote(typed) {
   tell(everyone(), '📝', 'n_note', { name: S.me.name, text });
 }
 
-function taskSheet(date) {
+function taskSheet(date, task) {
   const days = Array.from({ length: 7 }, (_, i) => [String(i), new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + i)))]);
   const bills = [1, 2, 3, 4].map((i) => t('tpl_' + i));
   // on Today, a new task starts with whoever's tasks are showing: yours under Mine, or the face that was tapped
   const people = L.household(S.members, kids()), showing = S.tab === 'today' && !isScreen() ? (S.filter === 'mine' ? S.user : S.filter) : '';
-  const forWhom = people.some((m) => m.id === showing) ? showing : '';
-  const s = openSheet(t('addTask'), `<form class="stack">
-    <p class="label">${t('quickBills')}</p><div class="chips">${bills.map((b) => `<button type="button" class="chip add" data-bill="${esc(b)}"><i class="em">${taskPic(b)}</i>${esc(b)}</button>`).join('')}</div>
-    <label>${t('whatTask')}<input name="title" autocapitalize="words" maxlength="120" required></label>
+  const forWhom = task ? task.who || '' : people.some((m) => m.id === showing) ? showing : '';
+  date = task?.date || date;
+  const s = openSheet(t(task ? 'editTask' : 'addTask'), `<form class="stack">
+    ${task ? '' : `<p class="label">${t('quickBills')}</p><div class="chips">${bills.map((b) => `<button type="button" class="chip add" data-bill="${esc(b)}"><i class="em">${taskPic(b)}</i>${esc(b)}</button>`).join('')}</div>`}
+    <label>${t('whatTask')}<input name="title" autocapitalize="words" maxlength="120" required value="${esc(task?.title || '')}"></label>
     <p class="label">${t('who')}</p>${choice('who', [['', t('anyone')], ...L.household(S.members, kids()).map((m) => [m.id, m.name])], forWhom)}
     ${isParent() ? `<button type="button" class="link center" id="addkid"><i class="em">＋</i>${t('addChild')}</button>
       <div class="kidrow" id="kidrow" hidden><input id="kidname" autocapitalize="words" autocomplete="off" maxlength="40" placeholder="${t('kidNameHint')}" aria-label="${t('kidNameHint')}" enterkeyhint="done"><button type="button" class="btn" id="kidyes">${t('add')}</button><button type="button" class="link" id="kidno">${t('cancel')}</button></div>` : ''}
-    <p class="label">${t('repeat')}</p>${choice('repeat', [['none', t('once')], ['daily', t('daily')], ['weekly', t('weekly')], ['monthly', t('monthly')]], 'none')}
-    <label id="whenMonth" hidden>${t('dayOfMonth')}<input name="mday" inputmode="numeric" maxlength="2" value="${Number((date || S.today).slice(8))}"></label>
-    <div id="whenDay" hidden><p class="label">${t('day')}</p>${choice('day', days, String(L.weekday(date || S.today)))}</div>
+    <p class="label">${t('repeat')}</p>${choice('repeat', [['none', t('once')], ['daily', t('daily')], ['weekly', t('weekly')], ['monthly', t('monthly')]], task?.repeat || 'none')}
+    <label id="whenMonth" hidden>${t('dayOfMonth')}<input name="mday" inputmode="numeric" maxlength="2" value="${(task?.repeat === 'monthly' && task.day) || Number((date || S.today).slice(8))}"></label>
+    <div id="whenDay" hidden><p class="label">${t('day')}</p>${choice('day', days, String(task?.repeat === 'weekly' ? task.day : L.weekday(date || S.today)))}</div>
     <label id="whenDate">${t('date')}<input name="date" type="date" value="${date || S.today}"></label>
     <button class="btn primary">${t('save')}</button></form>`);
   const showWhen = (repeat) => {
@@ -942,13 +949,17 @@ function taskSheet(date) {
     };
   });
   $('form', s).addEventListener('change', (e) => { if (e.target.name === 'repeat') showWhen(e.target.value); });
+  if (task) showWhen(task.repeat);
   onSubmit(s, (f) => {
     const title = L.cap(f.title.value);
     if (!title) return;
     const day = f.repeat.value === 'monthly' ? Math.min(31, Math.max(1, parseInt(f.mday.value, 10) || 1)) : Number(f.day.value);
-    const id = store.newId('tasks');
-    act(actions.addTask({ id, title, who: f.who.value, repeat: f.repeat.value, day, date: f.date.value || S.today }));
-    if (canHear(member(f.who.value))) outbox.add({ to: f.who.value, kind: 'task', id, name: title });
+    const id = task?.id || store.newId('tasks');
+    const v = { id, title, who: f.who.value, repeat: f.repeat.value, day, date: f.date.value || S.today };
+    act(task ? actions.editTask(task, v) : actions.addTask(v));
+    // someone new to the task is told about it, and whoever it was taken from is not
+    if (task && task.who !== v.who) outbox.drop(id);
+    if ((!task || task.who !== v.who) && canHear(member(v.who))) outbox.add({ to: v.who, kind: 'task', id, name: title });
     closeSheet();
   });
 }
@@ -1222,17 +1233,18 @@ function settingsSheet() {
     <button class="btn wide" data-act="person" data-id=""><i class="em">＋</i>${t('addPerson')}</button>` : '';
   const looks = isScreen() ? '' : `<p class="label">${t('facePhotos')}</p><div class="faces">${(isParent() ? ctx.people() : [S.me]).map((p) => `<label class="face"><input type="file" accept="image/*" data-face="${esc(p.id)}">${initial(ctx, p.id, 'big')}<span>${esc(L.shortName(p.name))}</span></label>`).join('')}</div><p class="muted small">${t('faceHint')}</p>
     ${isParent() ? `<p class="label">${t('colours')}</p><div id="colourpick"></div>` : ''}`;
-  const more = `${isParent() && !isPeek() ? `<button class="btn" data-act="peek"><i class="em">🖥️</i>${t('peek')}</button>` : ''}
-    ${isAdmin() ? `<button class="btn" data-act="house"><i class="em">⏰</i>${t('usualTimes')}</button>` : ''}
-    ${S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>${isScreen() ? '' : `<button class="btn" data-act="usage">${t('usage')}</button><div id="senderbox"></div>`}` : ''}${demo ? `<button class="btn danger" data-act="resetSample">${t('resetSample')}</button>` : ''}`;
+  const house = isAdmin() ? `<button class="btn" data-act="house">${t('usualTimes')}</button>` : '';
+  const admin = `${isParent() && !isPeek() ? `<button class="btn" data-act="peek">${t('peek')}</button>` : ''}
+    ${S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>${isScreen() ? '' : `<button class="btn" data-act="usage">${t('usage')}</button><div id="senderbox"></div>`}` : ''}`;
   openSheet(t('settings'), `<div class="whoami"><p><b>${esc(S.me.name)}</b> · ${t('role_' + S.me.role)}<br><span class="muted small">${esc(S.user)}</span></p>
     <button type="button" id="appver" class="appver muted small ${versionShown ? 'shown' : ''}">v${VERSION}</button></div>
-    <div class="setlist">${isScreen() ? '' : group('notif', t('notif'), '<div id="notif" class="stack"></div>')}
+    <div class="setlist">${isScreen() ? '' : group('notif', t('notif'), `<div id="notif" class="stack"></div>${house}`)}
     ${group('lang', t('language'), langs, LANGS.find(([k]) => k === getLang())?.[1])}
     ${people ? group('family', t('family'), people, String(S.members.length)) : ''}
     ${looks ? group('looks', t(isParent() ? 'setLooks' : 'facePhotos'), looks) : ''}
-    ${more.trim() ? group('more', t('setMore'), more) : ''}</div>
+    ${admin.trim() ? group('admin', t('setAdmin'), admin) : ''}</div>
     <button class="btn wide gap" data-act="signOut">${t(demo ? 'switchPerson' : 'signOut')}</button>
+    ${demo ? `<button class="btn danger wide" data-act="resetSample">${t('resetSample')}</button>` : ''}
     ${standalone ? '' : `<p class="muted small center">${t('install')}</p>`}`);
   document.querySelectorAll('#sheet .setgroup').forEach((d) => {
     d.ontoggle = () => { openGroups[d.open ? 'add' : 'delete'](d.dataset.group); };
@@ -1468,11 +1480,14 @@ const handlers = {
   kids: () => (isScreen() ? setPage(ctx, 'stars') : openKids(ctx)),
   kidsSetup: () => kidsSheet(ctx),
   lowSet: () => amountSheet(t('change'), t('lowAsk'), (sen) => { act(actions.setLow(sen)); toast(t('saved')); }),
+  editNote: (id) => noteSheet(byId(S.notes, id)),
+  editTask: (id) => taskSheet(null, byId(S.tasks, id)),
   hideNote: (id) => act(actions.hideNote(byId(S.notes, id))),
   addTask: () => taskSheet(),
   taskMenu: (id) => {
     const task = byId(S.tasks, id);
-    const s = openSheet(task.title, `<button class="btn danger wide" id="del">${t('remove')}</button>`);
+    const s = openSheet(task.title, `<div class="stack"><button class="btn primary wide" id="edit">${t('editTask')}</button><button class="btn danger wide" id="del">${t('remove')}</button></div>`);
+    $('#edit', s).onclick = () => taskSheet(null, task);
     $('#del', s).onclick = (e) => { if (armed(e.currentTarget)) { act(actions.removeTask(task)); outbox.drop(task.id); closeSheet(); } };
   },
   toggleTask: (id) => {

@@ -127,6 +127,18 @@ test('tasks: parents manage, helper ticks only their own or shared', async () =>
   await assertSucceeds(h.a.setDone(by('weekly'), true));
   await assertSucceeds(h.a.setDone(by('weekly'), false));
   await assertFails(h.a.removeTask(by('mine')));
+  const change = { title: 'renamed', who: DAD, repeat: 'monthly', day: 5 };
+  await assertFails(h.a.editTask(by('mine'), change));
+  await assertSucceeds(d.a.editTask(by('mine'), change));
+  await assertFails(d.a.editTask(by('mine'), { ...change, day: 40 }));
+  await assertFails(d.a.editTask(by('mine'), { ...change, title: '' }));
+  await assertSucceeds(h.a.addNote('milk'));
+  const note = async () => (await h.store.all('notes'))[0];
+  await assertSucceeds(h.a.editNote(await note(), 'more milk'));
+  await assertSucceeds(d.a.editNote(await note(), 'oat milk'));
+  await assertSucceeds(d.a.addNote('dad note'));
+  const dads = (await h.store.all('notes')).find((n) => n.text === 'dad note');
+  await assertFails(h.a.editNote(dads, 'changed'));
   await assertSucceeds(d.a.removeTask(by('mine')));
 });
 
