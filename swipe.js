@@ -1,4 +1,4 @@
-// Slide an event to the right for Edit and Delete. One gesture for every place an event shows:
+// Slide an event to the left for Edit and Delete. One gesture for every place an event shows:
 // the phone's Home and Calendar, and the Family screen's Home cards and calendar.
 import { t } from './i18n.js';
 import { esc } from './ui.js';
@@ -52,11 +52,11 @@ function build(el, armed) {
   tray.style.top = Math.max(0, el.offsetTop + (el.offsetHeight - height) / 2) + 'px';
   // stay inside the screen when the item sits near the right edge, as a timeline block can
   const page = el.closest('.tlbody, .tlbars') || parent;
-  let left = el.offsetLeft;
-  const room = page === parent ? page.clientWidth : page.clientWidth - parent.offsetLeft;
-  left = Math.min(left, room - tray.offsetWidth);
+  const right = el.offsetLeft + el.offsetWidth;
+  const start = page === parent ? 0 : -parent.offsetLeft;
+  const left = Math.max(start, Math.min(right, start + page.clientWidth) - tray.offsetWidth);
   tray.style.left = left + 'px';
-  tray.dataset.reach = Math.max(0, left + tray.offsetWidth + GAP - el.offsetLeft);
+  tray.dataset.reach = Math.max(0, right - left + GAP);
 
   if (may) {
     const del = tray.querySelector('.swipedel');
@@ -78,7 +78,7 @@ function build(el, armed) {
 
 // Rows and blocks slide. The Family screen's wide Home cards give up room instead, so they never cover their neighbour.
 const slide = (el, x) => {
-  if (el.classList.contains('next')) el.style.marginLeft = x ? x + 'px' : '';
+  if (el.classList.contains('next')) el.style.marginRight = x ? -x + 'px' : '';
   else el.style.transform = x ? `translateX(${x}px)` : '';
 };
 // measured once, before the item has moved
@@ -97,7 +97,7 @@ function close() {
 function show(el, tray) {
   el.classList.remove('swiping');
   el.classList.add('swiped');
-  slide(el, reachOf(tray));
+  slide(el, -reachOf(tray));
   open = { el, tray, key: keyOf(el) };
 }
 
@@ -121,7 +121,7 @@ function move(e) {
   const at = point(e), dx = at.x - drag.from.x, dy = at.y - drag.from.y;
   if (!drag.tray) {
     if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; } // scrolling
-    if (dx < 12 || dx < Math.abs(dy) * 1.4) return;
+    if (-dx < 12 || -dx < Math.abs(dy) * 1.4) return;
     drag.tray = build(drag.el);
     if (!drag.tray) { drag = null; return; }
     drag.el.classList.add('swiping');
@@ -129,8 +129,8 @@ function move(e) {
   }
   swallow = true;
   const full = reachOf(drag.tray);
-  drag.moved = Math.max(0, Math.min(dx, full + 16));
-  slide(drag.el, drag.moved);
+  drag.moved = Math.max(0, Math.min(-dx, full + 16)); // how far to the left
+  slide(drag.el, -drag.moved);
 }
 
 function up(e) {
