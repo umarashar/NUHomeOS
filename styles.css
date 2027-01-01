@@ -1547,6 +1547,7 @@ html.night { --glow-warm: rgb(150 82 64 / 0.5); --glow-soft: rgb(110 66 62 / 0.5
 html { background: var(--bg); }
 html:not(.tv) body { background: none; }
 html:not(.tv) body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
+  linear-gradient(var(--bg) env(safe-area-inset-top), transparent calc(env(safe-area-inset-top) + 150px)),
   radial-gradient(120% 46% at 8% 0%, var(--glow-warm), transparent 70%),
   radial-gradient(70% 34% at 108% 12%, var(--glow-soft), transparent 72%),
   radial-gradient(80% 36% at -12% 58%, var(--glow-cool), transparent 72%),
@@ -1589,9 +1590,9 @@ html:not(.tv) .swipeseam::after { bottom: 0; }
 /* sunrise and sunset: the whole screen dissolves from dark lettering to light, or back */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 2s; animation-timing-function: ease-in-out; }
 
-/* the top of the page starts in the same plain colour as the phone's own bar, so no edge shows between them */
-html:not(.tv) body::before { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
-html:not(.tv) #app::before { content: ""; position: fixed; z-index: -1; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 130px); background: linear-gradient(var(--bg) env(safe-area-inset-top), transparent); pointer-events: none; }
+/* no bar at the top: the glow itself starts from the plain page colour under the clock, and what scrolls up there fades away softly */
+html:not(.tv) body::before { height: calc(env(safe-area-inset-top) + 12px); -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: linear-gradient(var(--bg), color-mix(in srgb, var(--bg) 94%, transparent) calc(env(safe-area-inset-top) * .75), color-mix(in srgb, var(--bg) 55%, transparent) env(safe-area-inset-top), transparent); }
 /* what scrolls under the floating bar fades away before it gets there */
 html:not(.tv) #app::after { content: ""; position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; height: calc(112px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 40%); pointer-events: none; }
 html:not(.tv) #app:not(:has(> .tabs))::after { display: none; }
