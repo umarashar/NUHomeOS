@@ -166,6 +166,12 @@ An iPhone app on GitHub cannot send notifications by itself. A small "sender" on
 
 Needs iOS 16.4 or newer. Messages go to the other people, not to whoever did the action. If you change the sender's code or project name, edit the three lines at the top of `notifications-worker.js`.
 
+## Reminders
+
+Every event reminds the people it is for, **1 day before** unless you choose otherwise (None, 5 or 30 minutes, 1 hour, 1 or 2 days). All-day events and public holidays use 9 am; holidays go to everyone. Something only for a child goes to the adults. A reminder whose time has already passed when the event is added is not sent.
+
+It needs the latest `notifications-worker.js` with the every-minute Cron Trigger, and the latest `firestore.rules`.
+
 ## Public holidays
 
 Kuala Lumpur and Selangor holidays to December 2027 are in `holidays.js`, one line each. Some depend on moon sighting or the gazette: to move one, change its date on GitHub.

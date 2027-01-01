@@ -122,13 +122,13 @@ function tellSender() {
   push.call('/house', body).then(() => remember('homeos-sender', key)).catch((err) => console.error('sender', err));
 }
 // Reminders are sent at their time by the sender on Cloudflare, so it is given the list of what is coming,
-// already written in each reader's language. The family screen and parents' phones keep it up to date.
-let remindersAsked = 0;
+// already written in each reader's language. Every open phone and the family screen keep it up to date.
+let remindersAsked = 0, remindersTold = '';
 function tellReminders() {
   clearTimeout(remindersAsked);
   remindersAsked = setTimeout(() => {
     // only from a fresh copy of the calendar and the people, never from what was saved on a phone
-    if (demo || !push.ready() || isPeek() || !(isAdmin() || isScreen())) return;
+    if (demo || !push.ready() || isPeek()) return;
     if (!S.meta.events || S.meta.events.fromCache || !S.meta.members || S.meta.members.fromCache) return;
     const list = [];
     for (const x of dueList(S.events, S.members, S.today, Date.now())) {
@@ -139,8 +139,8 @@ function tellReminders() {
       }
     }
     const key = JSON.stringify(list);
-    if (recall('homeos-reminders') === key) return;
-    push.call('/reminders', { list }, false).then(() => remember('homeos-reminders', key)).catch((err) => console.error('reminders', err));
+    if (remindersTold === key) return;
+    push.call('/reminders', { list }, false).then(() => { remindersTold = key; }).catch((err) => console.error('reminders', err));
   }, 5000);
 }
 const canHear = (m) => !!m && m.id !== S.user && m.active && m.role !== 'screen';
