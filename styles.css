@@ -1327,3 +1327,13 @@ html.tv .swipetray button, html.tv .swipetray p { font-size: 0.9rem; }
 html.tv .nexts .swipetray button, html.tv .nexts .swipetray p { border-radius: 1.8rem; font-size: 1rem; }
 @keyframes swipein { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .swipetray { animation: none; } :is([data-ev], .next).swiped { transition: none; } }
+
+/* usage against the free limits */
+.usage { margin-bottom: 14px; }
+.usage p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; margin: 0 0 6px; font-size: 0.95rem; }
+.usage p span { color: var(--muted); }
+.meter { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
+.usage.mid .meter i { background: var(--warn); }
+.usage.high .meter i { background: var(--danger); }
+.usage.high p span { color: var(--danger); font-weight: 700; }

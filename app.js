@@ -24,6 +24,7 @@ import { openMagic, readRecipe } from './magic.js';
 import { applyDaylight } from './daylight.js';
 import { createOutbox } from './outbox.js';
 import { dueList, holidayName, MOST } from './reminders.js';
+import { usageSheet } from './usage.js';
 import { initSwipe } from './swipe.js';
 import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, openHoliday, fmtClock, calTitle } from './calendar.js';
 
@@ -1203,7 +1204,7 @@ function settingsSheet() {
     ${isParent() ? `<p class="label">${t('colours')}</p><div id="colourpick"></div>` : ''}
     <div class="stack gap">${isParent() && !isPeek() ? `<button class="btn" data-act="peek"><i class="em">🖥️</i>${t('peek')}</button>` : ''}
     ${isAdmin() ? `<button class="btn" data-act="house"><i class="em">⏰</i>${t('usualTimes')}</button>` : ''}
-    ${S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>` : ''}${demo ? `<button class="btn" data-act="signOut">${t('switchPerson')}</button><button class="btn danger" data-act="resetSample">${t('resetSample')}</button>`
+    ${S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>${isScreen() ? '' : `<button class="btn" data-act="usage">${t('usage')}</button>`}` : ''}${demo ? `<button class="btn" data-act="signOut">${t('switchPerson')}</button><button class="btn danger" data-act="resetSample">${t('resetSample')}</button>`
       : `<button class="btn" data-act="signOut">${t('signOut')}</button>`}</div>
     ${standalone ? '' : `<p class="muted small center">${t('install')}</p>`}`);
   document.querySelectorAll('#sheet [data-face]').forEach((i) => {
@@ -1485,6 +1486,7 @@ const handlers = {
     toast(t('saved'));
   },
   log: () => logSheet(),
+  usage: () => usageSheet(ctx),
   pettyOpen: () => { S.tab = 'money'; S.moneyView = 'petty'; schedule(); },
   moneyView: (id) => { S.moneyView = id; schedule(); },
   repayAsk: (id) => repaySheet(byId(S.entries, id)),
