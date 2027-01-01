@@ -150,16 +150,22 @@ test('usuals, thank-yous, stars and rewards', async () => {
   assert.deepEqual(p.badges, ['badgeFirst', 'badgeHands']);
 });
 
-test('the family screen darkens through the evening and lightens at dawn', async () => {
-  const { nightLevel, minuteOfDay } = await import('./logic.js');
-  const at = (h, m = 0) => nightLevel(h * 60 + m);
-  assert.equal(at(12), 0);
-  assert.equal(at(18), 0);
-  assert.equal(at(19), 0.5);
-  assert.equal(at(20), 1);
-  assert.equal(at(2), 1);
-  assert.equal(at(7), 0.5);
-  assert.equal(at(7, 30), 0);
+test('the colours follow the sun: dark from Maghrib to sunrise, and they only drift in between', async () => {
+  const { minuteOfDay } = await import('./logic.js');
+  const { coloursAt, mix } = await import('./daylight.js');
+  const sun = { rise: 439, set: 1157 };
+  assert.equal(coloursAt(438, sun).night, true);
+  assert.equal(coloursAt(439, sun).night, false);
+  assert.equal(coloursAt(1156, sun).night, false);
+  assert.equal(coloursAt(1157, sun).night, true);
+  assert.equal(mix('#00000000', '#ffffff80', 1), '#ffffff80');
+  // from one minute to the next nothing moves by more than a few shades, except at the two turns
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  for (let m = 0; m < 1440; m++) {
+    const a = coloursAt(m, sun), b = coloursAt((m + 1) % 1440, sun);
+    if (a.night !== b.night) continue;
+    for (const name of Object.keys(a.set)) rgb(a.set[name]).forEach((v, i) => assert.ok(Math.abs(v - rgb(b.set[name])[i]) <= 3, `${name} jumps at ${m}`));
+  }
   assert.equal(minuteOfDay(new Date('2026-12-23T11:15:00Z')), 19 * 60 + 15); // 7:15 pm in Malaysia
 });
 
@@ -277,15 +283,16 @@ test('an end time and "need today" are only written when used', async () => {
   assert.equal((await store.all('shopping')).filter((i) => i.name === rice.name && i.live).length, 1);
 });
 
-test('every colour stays readable from day, through the evening, to night', async () => {
+test('every colour stays readable at every minute of the day and night', async () => {
   const { coloursAt } = await import('./daylight.js');
   const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const under = ['bg', 'card', 'field', 'side', 'accent-soft', 'warn-soft', 'hol-soft', 'blue', 'rose', 'green', 'lavender', 'teal', 'peach', 'olive', 'sand'];
   const weak = [];
-  for (let level = 0; level <= 1.0001; level += 0.05) {
-    const { set } = coloursAt(Math.min(1, level));
-    const check = (fg, bg, need = 4.5) => { const r = ratio(fg, set[bg]); if (r < need) weak.push([level.toFixed(2), fg, bg, r.toFixed(2)].join(' ')); };
+  // the earliest and latest the sun rises and sets here through the year
+  for (const sun of [{ rise: 418, set: 1150 }, { rise: 442, set: 1171 }]) for (let minute = 0; minute < 1440; minute += 5) {
+    const { set } = coloursAt(minute, sun);
+    const check = (fg, bg, need = 4.5) => { const r = ratio(fg, set[bg]); if (r < need) weak.push([minute, fg, bg, r.toFixed(2)].join(' ')); };
     for (const b of under) { check(set.ink, b, 7); check(set.muted, b); }
     for (const b of ['bg', 'card', 'field', 'accent-soft']) check(set.link, b);
     check(set.warn, 'warn-soft'); check(set.danger, 'card'); check(set.danger, 'bg');

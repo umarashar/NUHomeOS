@@ -100,15 +100,6 @@ export function toCSV(entries, members) {
 }
 
 // How far into night it is, from 0 (day) to 1 (night), in minutes after midnight in Malaysia.
-// The family screen dims through the evening and lightens again at dawn.
-export const DUSK = [18 * 60, 20 * 60];
-export const DAWN = [6 * 60 + 30, 7 * 60 + 30];
-export function nightLevel(min) {
-  if (min >= DUSK[1] || min < DAWN[0]) return 1;
-  if (min >= DUSK[0]) return (min - DUSK[0]) / (DUSK[1] - DUSK[0]);
-  if (min < DAWN[1]) return 1 - (min - DAWN[0]) / (DAWN[1] - DAWN[0]);
-  return 0;
-}
 export function minuteOfDay(date) {
   const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date).split(':').map(Number);
   return h * 60 + m;

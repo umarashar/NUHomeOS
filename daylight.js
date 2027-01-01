@@ -1,39 +1,80 @@
-// Evening and night colours. Through the evening the page warms and dims while the lettering stays dark,
-// then it turns dark with light lettering, so it can be read at every moment in between.
-import { nightLevel, minuteOfDay } from './logic.js';
+// The colours follow the sun. By day the lettering is dark; from Maghrib to sunrise it is light.
+// In between, everything drifts a little at a time: dimmer towards sunset and sunrise, deepest at midnight.
+// The one moment the lettering turns over is softened by dissolving the whole screen from one to the other.
+import { minuteOfDay, todayStr } from './logic.js';
+import { timesFor } from './solat.js';
 
-// [daytime, just before it turns dark]
-export const DUSK_COLOURS = {
-  bg: ['#ffffff', '#ead9bd'], card: ['#f4f4f7', '#dfcdae'], field: ['#ffffff', '#f1e4cc'], line: ['#e2e2e8', '#c2ac86'], ink: ['#1d1d1f', '#1d1d1f'], muted: ['#5c5c64', '#453c2c'],
-  accent: ['#355d78', '#2c5069'], link: ['#355d78', '#24465d'], 'accent-soft': ['#e6edf2', '#d5cdb6'], side: ['#e6edf2', '#dccaa9'],
-  warn: ['#8a4b00', '#6d3a00'], 'warn-soft': ['#f3ead2', '#e5cd98'], danger: ['#a8322d', '#8d231f'], 'hol-soft': ['#f8e6e3', '#e8c4a8'],
-  blue: ['#dee6f1', '#ccc8b8'], rose: ['#f4e4ea', '#e5c5ae'], green: ['#e1ede3', '#ccd0ab'], lavender: ['#e9e5f4', '#d6c6bb'], teal: ['#cde6e3', '#b9ccb4'], peach: ['#f4e6db', '#e6c7a1'], olive: ['#e8ebd2', '#d3cd9c'], sand: ['#eee3cb', '#dec590'],
+// By day: [high day, at sunrise and sunset]
+export const DAY_COLOURS = {
+  bg: ['#f8f3ec', '#e3d8d2'], card: ['#fffdfa', '#ded2cb'], field: ['#ffffff', '#ece3dd'], line: ['#e9ded2', '#c0ada3'], ink: ['#2b1d19', '#1f1512'], muted: ['#665349', '#46352e'],
+  accent: ['#0f6b68', '#0d5a58'], link: ['#0f6b68', '#0a4a48'], 'accent-soft': ['#fbe7da', '#e0cbc0'], side: ['#f5e6da', '#d9cbc4'],
+  warn: ['#8a4b00', '#6d3a00'], 'warn-soft': ['#f3ead2', '#e5cd98'], danger: ['#a8322d', '#8d231f'], 'hol-soft': ['#f8e6e3', '#e6c3bc'],
+  blue: ['#dee6f1', '#c3cbd9'], rose: ['#f4e4ea', '#e0c3ba'], green: ['#e1ede3', '#c6ccb8'], lavender: ['#e9e5f4', '#d2c4c6'], teal: ['#cde6e3', '#b4ccc2'], peach: ['#f4e6db', '#e3c4ac'], olive: ['#e8ebd2', '#cfcaa6'], sand: ['#eee3cb', '#dbc39a'],
 };
-// [just after it turns dark, full night]
+// From sunset to sunrise: [just after and just before, the middle of the night]
 export const NIGHT_COLOURS = {
-  bg: ['#25232e', '#121117'], card: ['#33313e', '#201f28'], field: ['#3d3a49', '#2a2934'], line: ['#4e4b5c', '#363441'], ink: ['#f6f1e7', '#ece6da'], muted: ['#cbc5b9', '#b5afa4'],
-  accent: ['#4b7592', '#3c637e'], link: ['#a8cde4', '#93bdd6'], 'accent-soft': ['#33424f', '#24323d'], side: ['#2b3640', '#1b242c'],
-  warn: ['#f2c879', '#eabd6b'], 'warn-soft': ['#544322', '#3d3117'], danger: ['#ffa39e', '#ff938d'], 'hol-soft': ['#553135', '#3f2327'],
+  bg: ['#2b2c38', '#101620'], card: ['#383a49', '#1d2533'], field: ['#434557', '#273143'], line: ['#575a6e', '#333d50'], ink: ['#f8f4ee', '#ece6de'], muted: ['#d4d6de', '#b0b8c5'],
+  accent: ['#167a73', '#12655f'], link: ['#a9e5dd', '#7bcfc5'], 'accent-soft': ['#3c3f4f', '#242c3b'], side: ['#30323f', '#161d29'],
+  warn: ['#f2c879', '#eabd6b'], 'warn-soft': ['#544322', '#3d3117'], danger: ['#ffaaa5', '#ff938d'], 'hol-soft': ['#553135', '#3f2327'],
   blue: ['#344457', '#263341'], rose: ['#543440', '#3f2730'], green: ['#354b3b', '#27382c'], lavender: ['#443c5b', '#322c44'], teal: ['#2f514e', '#233d3b'], peach: ['#573f2f', '#412f23'], olive: ['#484c2d', '#363920'], sand: ['#574a2f', '#423823'],
 };
-export const TURNS_DARK = 0.6;
-export const mix = (a, b, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+// The soft patches of colour and the dinner card. Coral and teal all day; only their strength moves.
+// Eight digits are a colour and how solid it is.
+const GLOW_NAMES = ['glow-warm', 'glow-soft', 'glow-cool', 'edge', 'shade', 'din1', 'din2', 'din3'];
+const look = (...v) => Object.fromEntries(GLOW_NAMES.map((name, i) => [name, v[i]]));
+const DIM = look('#cf8f7a8c', '#d3a09099', '#6aa29c73', '#ffffffb3', '#5e382c24', '#a25a45', '#8a4a43', '#69404b');
+const MORNING = look('#eea48073', '#efc0a68c', '#6cc3ba80', '#ffffffd9', '#5e382c1c', '#ac614a', '#975249', '#764751');
+const NOON = look('#eea48066', '#efc0a680', '#70c2b986', '#ffffffd9', '#5e382c1c', '#ac614a', '#975249', '#764751');
+const AFTERNOON = look('#ec9c7a8c', '#efbba099', '#78bdb46b', '#ffffffd9', '#5e382c1c', '#ac614a', '#975249', '#764751');
+const TWILIGHT = look('#a05c4c8c', '#7c4c4980', '#22706e6b', '#dce8ff29', '#0000004d', '#93573f', '#774746', '#573848');
+const MIDNIGHT = look('#7a43396b', '#563a3c66', '#1d5c5e61', '#dce8ff21', '#00000052', '#84493a', '#673d40', '#4a2f40');
 
-// Every colour at one moment, from 0 (day) to 1 (night).
-export function coloursAt(level) {
-  const night = level >= TURNS_DARK;
-  const k = night ? (level - TURNS_DARK) / (1 - TURNS_DARK) : level / TURNS_DARK;
-  const from = night ? NIGHT_COLOURS : DUSK_COLOURS;
-  return { night, set: Object.fromEntries(Object.entries(from).map(([name, [a, b]]) => [name, mix(a, b, k)])) };
+export const mix = (a, b, k) => '#' + Array.from({ length: (a.length - 1) / 2 }, (_, i) => i * 2 + 1).map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+const blend = (a, b, k) => Object.fromEntries(Object.keys(a).map((name) => [name, mix(a[name], b[name], k)]));
+// Where a moment falls in a list of [minute, ...values]: the two neighbours and how far between them.
+function between(stops, at) {
+  let i = 0;
+  while (i < stops.length - 2 && at >= stops[i + 1][0]) i++;
+  const [a, b] = [stops[i], stops[i + 1]];
+  return [a, b, Math.min(1, Math.max(0, (at - a[0]) / (b[0] - a[0])))];
+}
+
+// Every colour at one minute of the day, for a day whose sun rises and sets at these minutes.
+export function coloursAt(minute, { rise, set }) {
+  const night = minute < rise || minute >= set;
+  const pairs = night ? NIGHT_COLOURS : DAY_COLOURS;
+  const into = night ? (minute - set + 1440) % 1440 : minute - rise;
+  const long = night ? 1440 - set + rise : set - rise;
+  // how far towards the second colour of each pair, and which glows
+  const stops = night
+    ? [[0, 0, TWILIGHT], [75, 0.5, blend(TWILIGHT, MIDNIGHT, 0.5)], [180, 0.85, MIDNIGHT], [long / 2, 1, MIDNIGHT], [long - 180, 0.85, MIDNIGHT], [long - 75, 0.5, blend(TWILIGHT, MIDNIGHT, 0.5)], [long, 0, TWILIGHT]]
+    : [[0, 1, DIM], [60, 0.4, blend(DIM, MORNING, 0.6)], [150, 0, MORNING], [long / 2, 0, NOON], [long - 180, 0, AFTERNOON], [long - 75, 0.4, blend(AFTERNOON, DIM, 0.4)], [long, 1, DIM]];
+  const [a, b, k] = between(stops, into);
+  const level = a[1] + (b[1] - a[1]) * k;
+  const set_ = Object.fromEntries(Object.entries(pairs).map(([name, [from, to]]) => [name, mix(from, to, level)]));
+  return { night, set: { ...set_, ...blend(a[2], b[2], k) } };
+}
+
+// Sunrise and Maghrib for the day: the official times if the phone has them, else worked out from the sun.
+export function sunFor(day) {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('homeos-solat')); } catch { /* none kept */ }
+  const { times } = timesFor(saved, day);
+  return { rise: times[1], set: times[4] };
 }
 
 export function applyDaylight(now = new Date()) {
   const root = document.documentElement;
-  const { night, set } = coloursAt(nightLevel(minuteOfDay(now)));
-  for (const [name, value] of Object.entries(set)) root.style.setProperty('--' + name, value);
-  root.classList.toggle('night', night);
-  root.style.background = ''; // the stylesheet has it from here
-  root.style.colorScheme = '';
+  const { night, set } = coloursAt(minuteOfDay(now), sunFor(todayStr(now)));
+  const paint = () => {
+    for (const [name, value] of Object.entries(set)) root.style.setProperty('--' + name, value);
+    root.classList.toggle('night', night);
+    root.style.background = ''; // the stylesheet has it from here
+    root.style.colorScheme = '';
+  };
+  const turning = root.classList.contains('settled') && root.classList.contains('night') !== night;
+  if (turning && document.startViewTransition && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(paint);
+  else paint();
   try { localStorage.setItem('homeos-bg', JSON.stringify([set.bg, night])); } catch { /* storage is off */ }
   if (!root.classList.contains('settled')) setTimeout(() => root.classList.add('settled'), 1500);
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', set.bg);
