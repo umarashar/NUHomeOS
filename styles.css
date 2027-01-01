@@ -1306,3 +1306,24 @@ html.tv .headbtns .btn > .li { width: 1.25em; height: 1.25em; margin-right: 8px;
 .ampm { margin-left: 0.14em; font-size: 0.32em; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
 .prayers b { white-space: nowrap; }
 .prayers .ampm { font-size: 0.68em; margin-left: 0.12em; }
+
+/* slide an event to the right: Edit and Delete */
+[data-ev], .next[data-act="event"] { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.tv.turned :is([data-ev], .next[data-act="event"]) { touch-action: pan-x; }
+:is([data-ev], .next).swiped { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), margin-left 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+:is([data-ev], .next).swiping { transition: none; }
+.tlev:is(.swiped, .swiping) { z-index: 3; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16); }
+.tlcol.swipehost { z-index: 2; }
+.swipetray { position: absolute; z-index: 2; display: flex; gap: 8px; width: 144px; animation: swipein 0.18s ease-out; }
+.swipetray button, .swipetray p { flex: 1; min-width: 0; margin: 0; border: 0; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px; font-size: 0.78rem; font-weight: 800; line-height: 1.15; text-align: center; }
+.swipetray svg { width: 1.45rem; height: 1.45rem; flex: none; }
+.swipeedit { background: var(--accent-soft); color: var(--link); }
+.swipedel { background: var(--hol-soft); color: var(--danger); }
+.swipedel[data-armed] { background: var(--danger); color: var(--bg); }
+.swipetray p { background: var(--card); color: var(--muted); }
+.tlbody .swipetray button, .tlbars .swipetray button { border-radius: 16px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16); }
+html.tv .swipetray { width: 184px; }
+html.tv .swipetray button, html.tv .swipetray p { font-size: 0.9rem; }
+html.tv .nexts .swipetray button, html.tv .nexts .swipetray p { border-radius: 1.8rem; font-size: 1rem; }
+@keyframes swipein { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .swipetray { animation: none; } :is([data-ev], .next).swiped { transition: none; } }

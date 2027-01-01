@@ -23,6 +23,7 @@ import { openPhotos, mayAdd } from './photos.js';
 import { openMagic, readRecipe } from './magic.js';
 import { applyDaylight } from './daylight.js';
 import { createOutbox } from './outbox.js';
+import { initSwipe } from './swipe.js';
 import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, openHoliday, fmtClock, calTitle } from './calendar.js';
 
 const demo = !firebaseConfig;
@@ -1537,5 +1538,7 @@ if (window.visualViewport) {
   visualViewport.addEventListener('resize', lift);
   visualViewport.addEventListener('scroll', lift);
 }
+
+initSwipe(ctx);
 
 boot().catch((err) => { console.error(err); screen(`${logo}<p>${t('saveFailed')}</p>`); });

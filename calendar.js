@@ -24,7 +24,7 @@ export const fmtClock = (hm) => (hm ? new Intl.DateTimeFormat(locale(), { timeZo
 export const fmtHours = (e) => fmtClock(e.time) + (L.toMin(e.until) > L.toMin(e.time) ? ' – ' + fmtClock(e.until) : '');
 const forWhom = (app, e) => (e.who?.length ? e.who.map(app.nameOf).join(', ') : t('wholeFamily'));
 const repeats = (e) => (e.repeat === 'week' ? t('weekly') : e.repeat === 'year' ? t('everyYear') : '');
-const mayChange = (app, e) => app.isParent() || e.addedBy === app.S.user;
+export const canChange = (app, e) => app.isParent() || e.addedBy === app.S.user;
 const mine = (e) => !only || !e.who?.length || e.who.includes(only);
 
 const PALM = '🌴';
@@ -69,7 +69,7 @@ function eventCard(app, e, day) {
     ${line('📍', e.place)}
     ${line('📝', e.note)}</div>
     ${e.place ? `<div class="golinks"><a class="btn" href="https://waze.com/ul?q=${encodeURIComponent(e.place)}&navigate=yes" target="_blank" rel="noopener">Waze</a><a class="btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.place)}" target="_blank" rel="noopener">Google Maps</a></div>` : ''}
-    ${mayChange(app, e) ? `<button class="btn primary wide" type="button" id="edit">${t('editEvent')}</button>` : ''}`);
+    ${canChange(app, e) ? `<button class="btn primary wide" type="button" id="edit">${t('editEvent')}</button>` : ''}`);
   const edit = $('#edit', s);
   if (edit) edit.onclick = () => eventSheet(app, e, day);
 }
