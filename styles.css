@@ -1310,7 +1310,7 @@ html.tv .headbtns .btn > .li { width: 1.25em; height: 1.25em; margin-right: 8px;
 /* slide an event to the right: Edit and Delete */
 [data-ev], .next[data-act="event"] { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 html.tv.turned :is([data-ev], .next[data-act="event"]) { touch-action: pan-x; }
-:is([data-ev], .next).swiped { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), margin-left 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+:is([data-ev], .next).swiped { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), margin-right 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 :is([data-ev], .next).swiping { transition: none; }
 .tlev:is(.swiped, .swiping) { z-index: 3; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16); }
 .tlcol.swipehost { z-index: 2; }
@@ -1343,3 +1343,5 @@ html.tv .nexts .swipetray button, html.tv .nexts .swipetray p { border-radius: 1
 .whoami p { min-width: 0; overflow-wrap: anywhere; }
 .appver { flex: none; min-width: 72px; min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; text-align: right; opacity: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: default; }
 .appver.shown { opacity: 1; }
+/* the round add button must not sit on top of Delete */
+body:has(.swipetray) .fab { visibility: hidden; }

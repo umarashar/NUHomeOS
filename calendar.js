@@ -132,16 +132,39 @@ function dots(app, day) {
   return [...new Set(all)].slice(0, 4).map((c) => `<i class="dot ${c}"></i>`).join('');
 }
 
-function agenda(app, day) {
+const dayLabel = (app, day) => (day === app.S.today ? t('today') : day === L.addDays(app.S.today, 1) ? t('tomorrow') : app.fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' }));
+const dayEvents = (app, day) => L.eventsOn(app.S.events, day).sort((a, b) => Number(!a.time) - Number(!b.time) || 0);
+
+function taskRows(app, day) {
   const S = app.S;
   const ticked = new Set(day === S.today ? S.done.map((d) => d.task) : []);
   const done = (x) => (x.repeat === 'none' || x.repeat === 'monthly' ? !!x.doneAt && (x.repeat === 'none' || L.dayOf(x.doneAt).slice(0, 7) === day.slice(0, 7)) : ticked.has(x.id));
-  const label = day === S.today ? t('today') : day === L.addDays(S.today, 1) ? t('tomorrow') : app.fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' });
-  const events = L.eventsOn(S.events, day).sort((a, b) => Number(!a.time) - Number(!b.time) || 0);
-  const rows = holidayRows(day) + events.map((e) => eventRow(app, e, day)).join('');
   const tasks = L.tasksOn(S.tasks, day);
-  return `<h2 class="dayname">${esc(label)}</h2>${rows || `<p class="card muted">${t('nothingOn')}</p>`}
-    ${tasks.length ? `<h3>${t('tasks')}</h3>${tasks.map((x) => `<div class="pillrow ${x.who ? shade(app, x.who) : 'p-none'} ${done(x) ? 'done' : ''}"><span class="pic">${taskPic(x.title)}</span><span class="title">${say(x.title)}</span>${done(x) ? '<span>✓</span>' : ''}${x.who ? initial(app, x.who) : ''}</div>`).join('')}` : ''}`;
+  return tasks.length ? `<h3>${t('tasks')}</h3>${tasks.map((x) => `<div class="pillrow ${x.who ? shade(app, x.who) : 'p-none'} ${done(x) ? 'done' : ''}"><span class="pic">${taskPic(x.title)}</span><span class="title">${say(x.title)}</span>${done(x) ? '<span>✓</span>' : ''}${x.who ? initial(app, x.who) : ''}</div>`).join('')}` : '';
+}
+
+function agenda(app, day) {
+  const rows = holidayRows(day) + dayEvents(app, day).map((e) => eventRow(app, e, day)).join('');
+  return `<h2 class="dayname">${esc(dayLabel(app, day))}</h2>${rows || `<p class="card muted">${t('nothingOn')}</p>`}
+    ${taskRows(app, day)}`;
+}
+
+// The whole week in one list: every day with something on, and the day picked above (with its tasks).
+// Something lasting several days is listed once, on its first day in this week.
+function weekList(app, from) {
+  const listed = new Set();
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = L.addDays(from, i);
+    const events = dayEvents(app, day).filter((e) => {
+      if (!L.eventDays(e)) return true;
+      const key = e.id + L.eventSpan(e, day).from;
+      return !listed.has(key) && !!listed.add(key);
+    });
+    const rows = holidayRows(day) + events.map((e) => eventRow(app, e, day)).join('');
+    const tasks = day === picked ? taskRows(app, day) : '';
+    if (!rows && !tasks && day !== picked) return '';
+    return `<section data-wday="${day}"><h2 class="dayname">${esc(dayLabel(app, day))}</h2>${rows || `<p class="card muted">${t('nothingOn')}</p>`}${tasks}</section>`;
+  }).join('');
 }
 
 function weekPage(app) {
@@ -149,7 +172,7 @@ function weekPage(app) {
   return `<div class="strip">${Array.from({ length: 7 }, (_, i) => {
     const d = L.addDays(from, i);
     return `<button type="button" class="stripday ${d === picked ? 'on' : ''} ${d === app.S.today ? 'today' : ''}" data-pick="${d}" aria-pressed="${d === picked}" aria-label="${esc(app.fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' }))}"><small>${esc(app.fmtDate(d, { weekday: 'short' }))}</small><b>${Number(d.slice(8))}</b><span class="dots">${dots(app, d)}</span></button>`;
-  }).join('')}</div>${agenda(app, picked)}`;
+  }).join('')}</div>${weekList(app, from)}`;
 }
 
 function monthPage(app) {
@@ -233,7 +256,13 @@ export function paintCalendar(app, box) {
   each('[data-step]', (b) => { const by = Number(b.dataset.step); if (by) step(by); else picked = S.today; repaint(); });
   each('[data-only]', (b) => { only = only === b.dataset.only ? '' : b.dataset.only; repaint(); });
   each('[data-day]', (b) => { picked = b.dataset.day; setView('day'); repaint(); });
-  each('[data-pick]', (b) => { picked = b.dataset.pick; if (wall()) setView('day'); repaint(); });
+  each('[data-pick]', (b) => {
+    picked = b.dataset.pick;
+    if (wall()) setView('day');
+    repaint();
+    // in the week list, bring the tapped day into view
+    if (b.classList.contains('stripday')) setTimeout(() => document.querySelector(`[data-wday="${picked}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
+  });
   each('[data-month]', (b) => { picked = b.dataset.month.slice(0, 7) === S.today.slice(0, 7) ? S.today : b.dataset.month; setView('month'); repaint(); });
   each('[data-ev]', (b, ev) => { ev.stopPropagation(); openEvent(app, b.dataset.ev, b.dataset.on); });
   // an empty part of the timeline adds something at that time
