@@ -1363,3 +1363,15 @@ main.from-left { animation: fromleft 0.18s ease-out; }
 @keyframes fromleft { from { opacity: 0.3; translate: -32px 0; } }
 @media (prefers-reduced-motion: reduce) { main.from-right, main.from-left { animation: none; } }
 html:not(.tv), html:not(.tv) body { overscroll-behavior-x: none; } /* a sideways swipe is the app's, not the browser's "back" */
+
+/* Settings: closed groups, one line each */
+.setlist { margin-top: 12px; background: var(--card); border-radius: 20px; padding: 0 14px; }
+.setgroup + .setgroup { border-top: 1px solid var(--line); }
+.setgroup > summary { display: flex; align-items: center; gap: 10px; min-height: 56px; cursor: pointer; list-style: none; font-weight: 700; }
+.setgroup > summary::-webkit-details-marker { display: none; }
+.setgroup > summary .name { flex: 1; }
+.setgroup > summary::after { content: '›'; font-size: 1.4rem; color: var(--muted); transition: rotate 0.15s; }
+.setgroup[open] > summary::after { rotate: 90deg; }
+.setgroup > .stack { padding-bottom: 14px; }
+.setgroup .card { background: var(--bg); }
+.setgroup .btn:not(.primary):not(.danger), .setgroup .chip:not(.on) { background: var(--bg); }
