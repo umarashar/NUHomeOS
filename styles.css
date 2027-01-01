@@ -1355,3 +1355,11 @@ body:has(.swipetray) .fab { visibility: hidden; }
 .pullmark.ready { background: var(--accent); color: #fff; }
 .pullmark.going { animation: pullspin 0.7s linear infinite; }
 @keyframes pullspin { from { rotate: 0deg; } to { rotate: 360deg; } }
+
+/* the page slides in after a sideways swipe */
+main.from-right { animation: fromright 0.18s ease-out; }
+main.from-left { animation: fromleft 0.18s ease-out; }
+@keyframes fromright { from { opacity: 0.3; translate: 32px 0; } }
+@keyframes fromleft { from { opacity: 0.3; translate: -32px 0; } }
+@media (prefers-reduced-motion: reduce) { main.from-right, main.from-left { animation: none; } }
+html:not(.tv), html:not(.tv) body { overscroll-behavior-x: none; } /* a sideways swipe is the app's, not the browser's "back" */
