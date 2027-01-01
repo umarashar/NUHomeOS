@@ -386,3 +386,9 @@ test('line icons and categories for typed and picked things', () => {
   for (const [icon, , , , names] of PICKS) for (const n of names) assert.ok(ART[pickOf(n).i], icon + ': ' + n);
   for (const n of ['Panadol', 'Something odd']) assert.match(itemIcon(n, 'groceries'), /^<svg /);
 });
+
+test('the version shown in Settings is the one the app is saved under', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { VERSION } = await import('./version.js');
+  assert.match(readFileSync('sw.js', 'utf8'), new RegExp(`homeos-v${VERSION}'`));
+});
