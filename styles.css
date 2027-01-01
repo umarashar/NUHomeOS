@@ -1345,3 +1345,7 @@ html.tv .nexts .swipetray button, html.tv .nexts .swipetray p { border-radius: 1
 .appver.shown { opacity: 1; }
 /* the round add button must not sit on top of Delete */
 body:has(.swipetray) .fab { visibility: hidden; }
+
+/* Salary: this year leads, the last twelve months sit quietly under it */
+.sal12 { display: flex; justify-content: space-between; gap: 12px; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.salyear { display: flex; justify-content: space-between; gap: 12px; }
