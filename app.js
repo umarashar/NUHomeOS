@@ -568,18 +568,18 @@ function buildShell() {
         <div id="funrow"></div>
       </section>
       <section id="scr-shopping">
-        <div id="shopgo"></div>
         <form id="additem" class="addbar" autocomplete="off">
           <div class="addrow">
+            <button type="button" class="browse" data-act="browseItems" aria-label="${t('pickOpen')}">${GRID}</button>
             <input name="item" autocapitalize="words" placeholder="${t('itemName')}" maxlength="80" enterkeyhint="done" aria-label="${t('itemName')}">
             <input name="qty" class="qty" placeholder="${t('qty')}" maxlength="40" aria-label="${t('qty')}">
             <button class="btn primary">${t('add')}</button>
           </div>
           <p class="muted small" id="goes" aria-live="polite"></p>
         </form>
-        <button type="button" class="btn wide" data-act="browseItems">${GRID}${t('pickOpen')}</button>
-        <div id="staples"></div>
+        <div id="shopgo"></div>
         <div id="need"></div>
+        <div id="staples"></div>
         <div id="boughtlist"></div>
       </section>
       <section id="scr-calendar" class="cal"></section>
@@ -597,6 +597,8 @@ function buildShell() {
     <button class="fab" data-act="plus" aria-label="${t('plus')}">＋</button>
     <nav class="tabs" id="tabs"></nav>`;
   $('#additem').addEventListener('submit', submitItem);
+  // the amount box appears once there is something to give an amount to
+  $('#additem').addEventListener('input', (e) => e.currentTarget.classList.toggle('typing', !!(e.currentTarget.item.value || e.currentTarget.qty.value)));
   $('#additem input[name=item]').addEventListener('input', (e) => {
     const name = e.target.value.trim();
     $('#goes').innerHTML = name.length > 1 ? itemIcon(name, guessCat(name)) + ' ' + esc(t('goesTo', { cat: t(guessCat(name)) })) : '';
@@ -652,6 +654,7 @@ function paintTab(tab) {
   else renderMoney();
   // the add button is for the house lists; on the salary page it only covers things up
   document.documentElement.classList.toggle('onsalary', tab === 'money' && !$('#salary').hidden);
+  document.documentElement.classList.toggle('onshopping', tab === 'shopping'); // its add bar does what + would
 }
 
 function status() {
@@ -845,7 +848,7 @@ function itemRow(i) {
 
 function renderShopping() {
   const items = [...S.shopping].sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent) || a.name.localeCompare(b.name));
-  $('#staples').innerHTML = S.shopping.some((i) => i.staple) ? `<div role="group" aria-label="${t('usuals')}">${usualTiles(false)}</div>` : `<h3>${t('usuals')}</h3>${usualTiles()}`;
+  $('#staples').innerHTML = `<h3>${t('usuals')}</h3><div role="group" aria-label="${t('usuals')}">${usualTiles(!S.shopping.some((i) => i.staple))}</div>`;
   const need = items.filter((i) => !i.gone && i.status === 'need');
   $('#shopgo').innerHTML = need.length ? `<button class="btn primary wide" data-act="goShopping">${lineIcon('Groceries')}${t('goShopping')}</button>` : '';
   $('#need').innerHTML = need.length ? byAisle(need).map(([c, group]) => `<h3 class="aisle">${aisleIcon(c)}${t(c)}</h3><ul class="pills">${group.map(itemRow).join('')}</ul>`).join('') : `<p class="card muted">${t('listEmpty')}</p>`;
@@ -908,6 +911,7 @@ function submitItem(e) {
   const qty = f.qty.value.trim();
   if (addByName(name, qty)) offerAsk(name);
   f.item.value = ''; f.qty.value = '';
+  f.classList.remove('typing');
   $('#goes').textContent = '';
   f.item.focus();
 }
@@ -1522,8 +1526,10 @@ const handlers = {
   },
   usual: (id) => {
     const i = byId(S.shopping, id);
-    if (!i.gone && i.status === 'need') { outbox.drop(i.id); act(actions.unlist(i)); }
-    else { act(actions.addAgain(i)); offerAsk(i.name); }
+    if (!i.gone && i.status === 'need') {
+      outbox.drop(i.id); act(actions.unlist(i));
+      toast(t('removedItem', { name: i.name }), () => act(actions.addAgain(i)));
+    } else { act(actions.addAgain(i)); offerAsk(i.name); }
   },
   newUsual: (name) => { if (addByName(name, '', true)) offerAsk(name); },
   addUsual: () => {

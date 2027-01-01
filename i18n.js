@@ -223,6 +223,7 @@ const S = {
   weatherHigh: ['High {n}°', 'Tinggi {n}°', 'Tertinggi {n}°'],
   weatherRain: ['Rain {n}%', 'Hujan {n}%', 'Hujan {n}%'],
   everyYear: ['Every Year', 'Setiap Tahun', 'Setiap Tahun'],
+  removedItem: ['Removed {name}', '{name} dibuang', '{name} dihapus'],
   nothingToday: ['Nothing on today.', 'Tiada apa-apa hari ini.', 'Tidak ada apa-apa hari ini.'],
   nextOn: ['Next: {day}', 'Seterusnya: {day}', 'Berikutnya: {day}'],
   nothingOn: ['Nothing planned.', 'Tiada rancangan.', 'Belum ada rencana.'],
