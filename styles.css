@@ -45,6 +45,8 @@ code { background: var(--bg); padding: 0 4px; border-radius: 4px; overflow-wrap:
 #app > main:not(.solo) { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: calc(env(safe-area-inset-top) + 16px); padding-bottom: 16px; }
 .banner { padding-top: calc(env(safe-area-inset-top) + 6px); padding-bottom: 6px; background: var(--warn-soft); color: var(--warn); font-size: 0.8rem; text-align: center; }
+/* a solid strip behind the phone's clock and battery, so the page does not run through them */
+html:not(.tv) body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--bg); z-index: 6; pointer-events: none; }
 .banner + .top { padding-top: 12px; }
 .topright { display: flex; align-items: center; gap: 8px; }
 .pill { font-size: 0.75rem; background: var(--warn-soft); color: var(--warn); padding: 4px 8px; border-radius: 99px; max-width: 130px; line-height: 1.2; }
