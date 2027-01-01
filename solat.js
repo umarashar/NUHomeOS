@@ -1,6 +1,6 @@
 // Prayer times for home. The official JAKIM times come from the sender on Cloudflare (it keeps a copy);
 // until they arrive, or if they cannot be reached, the times are worked out here from the sun, for our own coordinates.
-export const HOME = [3.1, 101.6];
+export const HOME = [3.1, 101.6]; // the district only: this code is public
 // 0 Subuh, 1 Syuruk (sunrise, not a prayer), 2 Zohor, 3 Asar, 4 Maghrib, 5 Isyak
 export const NAMES = ['Subuh', 'Syuruk', 'Zohor', 'Asar', 'Maghrib', 'Isyak'];
 export const FIVE = [0, 2, 3, 4, 5];
