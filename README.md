@@ -174,12 +174,9 @@ It needs the latest `notifications-worker.js` with the every-minute Cron Trigger
 
 ## Usage page (Super Admin only)
 
-Your initial → **Usage** shows today's Firebase and Cloudflare use against the free limits. It needs the latest `notifications-worker.js`, and:
+Your initial → **Usage** shows today's Cloudflare use against the free limits, with a button to Firebase's own usage page. (Google only hands Firebase figures to the app when billing is on.) It needs the latest `notifications-worker.js`, and:
 
-1. **Cloudflare:** My Profile → **API Tokens → Create Token → Custom token**, permission **Account → Account Analytics → Read**. In your Worker → **Settings → Variables and Secrets**, add two **Secrets**: `CF_API_TOKEN` (the token) and `CF_ACCOUNT_ID` (the Account ID shown on the Workers & Pages page).
-2. **Firebase:** [Google Cloud console](https://console.cloud.google.com) → project `nuhome-os` → **IAM & Admin → IAM**, give the `password-setter` service account the extra role **Monitoring Viewer**. Then **APIs & Services → Enable APIs → Cloud Monitoring API**. (This uses the `SERVICE_ACCOUNT` secret from the password setup below.)
-
-If Google asks for a billing account, do not add one: the page still shows Cloudflare.
+- **Cloudflare:** My Profile → **API Tokens → Create Token → Custom token**, permission **Account → Account Analytics → Read**. In your Worker → **Settings → Variables and Secrets**, add two **Secrets**: `CF_API_TOKEN` (the token) and `CF_ACCOUNT_ID` (the Account ID shown on the Workers & Pages page).
 
 ## Public holidays
 
