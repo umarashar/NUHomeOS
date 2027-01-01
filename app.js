@@ -785,7 +785,7 @@ function renderToday() {
   $('#tasks').innerHTML = (today || `<p class="card muted">${t('noTasks')}</p>`) +
     (upcoming.length ? `<h3>${t('comingUp')}</h3><ul class="pills">${upcoming.slice(0, 10).map((r) => row(r, true)).join('')}</ul>` : '');
   $('#taskadd').innerHTML = isParent() && !routinesTab ? `<button class="btn wide" data-act="addTask"><i class="em">＋</i>${t('addTask')}</button>` : '';
-  $('#funrow').innerHTML = `<div class="tiles two">
+  $('#funrow').innerHTML = `<div class="tiles row">
     <button class="tile" data-act="kids"><span class="pic">⭐</span><span>${t('stars')}</span></button>
     ${isAdmin() ? `<button class="tile" data-act="tonight"><span class="pic">🌙</span><span>${t('tonight')}</span></button>` : ''}
     <button class="tile" data-act="photos"><span class="pic">🖼️</span><span>${t('photoFrame')}</span></button>

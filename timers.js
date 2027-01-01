@@ -6,6 +6,7 @@ import { point } from './swipe.js';
 
 const KEY = 'homeos-timers';
 const PRESETS = [3, 5, 10, 15, 30, 60];
+const QUICK = [1, 5, 10, 30]; // one tap on the Timers page
 const load = () => { try { return JSON.parse(recall(KEY) || '[]').filter((x) => x.ends > 0); } catch { return []; } };
 const save = (list) => remember(KEY, list.length ? JSON.stringify(list) : null);
 export const clockOf = (ms) => {
@@ -61,6 +62,7 @@ export function timersPage(box) {
   const list = load().sort((a, b) => a.ends - b.ends);
   const clock = (ms) => new Intl.DateTimeFormat(locale(), { timeZone: 'Asia/Kuala_Lumpur', hour: 'numeric', minute: '2-digit' }).format(ms);
   const html = `<div class="wallhead"><h1>${t('timers')}</h1></div>
+    <div class="timerquick">${QUICK.map((n) => `<button type="button" data-quick="${n}">${t('minutes', { n })}</button>`).join('')}</div>
     <div class="timerlist" data-keep>${list.map((x) => `<div class="timerrow" data-timer="${esc(x.id)}">
       <button type="button" class="timerdel">${lineIcon('Rubbish bin')}<span>${t('remove')}</span></button>
       <div class="timercard"><span class="words"><b>${esc(nameOf(x))}</b><small>${esc(t('timerEnds', { time: clock(x.ends) }))}</small></span>
@@ -141,6 +143,8 @@ function swipes() {
   document.addEventListener('pointercancel', end);
   document.addEventListener('click', (e) => {
     if (e.target.closest?.('.timerplus')) return newTimer();
+    const quick = e.target.closest?.('[data-quick]');
+    if (quick) { wake(); return start(Number(quick.dataset.quick), ''); }
     const del = e.target.closest?.('.timerdel');
     if (del) stop(del.closest('.timerrow').dataset.timer);
   });

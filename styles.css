@@ -237,7 +237,7 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .personbtn.on { background: var(--pc); }
 .personbtn .nm { max-width: 100%; padding: 0 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ring { position: relative; width: 58px; height: 58px; display: grid; place-items: center; }
-.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ring circle { fill: none; stroke: var(--pc); stroke-width: 4; }
 .personbtn.on .ring circle { stroke: var(--bg); }
 .ring circle.go, .personbtn.on .ring circle.go { stroke: var(--ps); stroke-linecap: round; }
@@ -360,11 +360,11 @@ html.tv .ini.huge { width: 7.2rem; height: 7.2rem; font-size: 3.4rem; }
 .clock { font-size: 3.7rem !important; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
 .date { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
 .pillbox { display: inline-block; margin-top: 0.25rem; padding: 0.15rem 0.7rem; border-radius: 1rem; background: var(--hol-soft); font-size: 0.85rem; font-weight: 700; }
-.nexts { flex: none; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 0.8rem; height: 9.7rem; }
+.nexts { flex: none; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 0.8rem; height: 7.6rem; }
 .next { min-width: 0; border: 0; border-radius: 1.8rem; background: var(--pc); padding: 0.8rem 1.5rem; display: flex; align-items: center; gap: 1rem; text-align: left; overflow: hidden; }
 .next .pic { flex: none; font-size: 2.6rem; line-height: 1; }
 .next.big { gap: 1.3rem; }
-.next.big .pic { font-size: 5rem; }
+.next.big .pic { font-size: 4rem; }
 .next .words { flex: 1; }
 .next small { font-size: 0.9rem; }
 .next b { max-width: 100%; padding-bottom: 0.1em; font-size: 1.25rem; line-height: 1.18; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; }
@@ -376,11 +376,6 @@ html.tv .ini.huge { width: 7.2rem; height: 7.2rem; font-size: 3.4rem; }
 .person { min-width: 0; min-height: 0; background: var(--pc); border-radius: 1.5rem; padding: 0.7rem 0.6rem 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .person h2 { flex: none; display: flex; align-items: center; gap: 0.5rem; font-size: 1.05rem; }
 .many .ptask { gap: 0.3rem; padding: 0.35rem 0.4rem; }
-/* with only a task or two each, the cards open up: picture and tick on top, the words across the full width below */
-.few .ptask { min-height: 5.2rem; padding: 0.5rem 0.7rem 0.55rem; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; gap: 0.25rem; align-items: center; }
-.few .ptask .pic { font-size: 1.65rem; }
-.few .ptask .tick { width: 1.65rem; height: 1.65rem; font-size: 0.95rem; }
-.few .ptask .title { grid-row: 2; grid-column: 1 / -1; align-self: end; font-size: 0.92rem; }
 .many .ptask .title { font-size: 0.74rem; }
 html.tv .many .ptask .tick { width: 1.25rem; height: 1.25rem; }
 .many .person h2 { gap: 0.35rem; font-size: 0.92rem; }
@@ -389,7 +384,7 @@ html.tv .many .person .ini { width: 1.7rem; height: 1.7rem; font-size: 0.85rem; 
 .ptasks { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 0.4rem; padding-bottom: 0.6rem; }
 .ptasks::-webkit-scrollbar { display: none; }
 .pwhen { margin: 0.3rem 0 0; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
-.ptask { flex: none; width: 100%; min-height: 3.3rem; border: 0; border-radius: 1.1rem; background: var(--field); padding: 0.35rem 0.5rem; display: flex; align-items: center; gap: 0.45rem; text-align: left; }
+.ptask { flex: none; width: 100%; min-height: 2.75rem; border: 0; border-radius: 1.1rem; background: var(--field); padding: 0.35rem 0.5rem; display: flex; align-items: center; gap: 0.45rem; text-align: left; }
 .ptask .pic { flex: none; font-size: 1.3rem; line-height: 1; }
 .ptask .title { flex: 1; min-width: 0; font-size: 0.82rem; line-height: 1.22; overflow-wrap: break-word; }
 .ptask .title small { display: block; font-size: 0.7rem; }
@@ -597,6 +592,9 @@ html.tv.turned .confetti span { animation-name: fallturned; }
 .tlev.slim.short { grid-template-rows: 1fr; }
 html:not(.tv) .tlev.slim:not(.tall) .tlname { max-height: none; white-space: nowrap; text-overflow: ellipsis; }
 .nowline { position: absolute; left: 0; right: 0; top: calc(var(--f) * var(--hr)); height: 3px; margin-top: -1.5px; background: #b8443b; pointer-events: none; z-index: 1; }
+.tlev .tlname, .tlev .tlwhen, .tlev .inis { position: relative; z-index: 2; }
+/* the words sit on their own patch of the card, so the line stops short of them */
+.tlev .tlname, .tlev .tlwhen { justify-self: start; width: fit-content; max-width: 100%; background: var(--pc); box-shadow: 0 0 0 2px var(--pc); border-radius: 4px; }
 .nowline::before { content: ""; position: absolute; left: -5px; top: -4px; width: 11px; height: 11px; border-radius: 50%; background: #b8443b; }
 html:not(.tv) .v-day .tlscroll { height: calc(100dvh - 290px - env(safe-area-inset-bottom)); min-height: 320px; flex: none; }
 
@@ -1107,8 +1105,8 @@ html.night { color-scheme: dark; }
   html.tv .side { width: auto; flex-direction: row; align-items: center; padding: 0.4rem 0.6rem; }
   html.tv .sidefoot { flex-direction: row; margin: 0; }
   html.tv .nexts { grid-template-columns: minmax(0, 1fr); height: auto; }
-  html.tv .next { min-height: 6.5rem; }
-  html.tv .next.big { min-height: 9.5rem; }
+  html.tv .next { min-height: 5.5rem; }
+  html.tv .next.big { min-height: 7rem; }
   html.tv .persons { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
   html.tv .wallfoot { height: auto; flex-wrap: wrap; }
   html.tv .notecard { flex: 1 0 100%; min-height: 4.6rem; }
@@ -1153,8 +1151,6 @@ html.night { color-scheme: dark; }
   html.tv .mission .pic { flex: none; width: auto; padding: 0 0 0 0.9rem; font-size: 2.1rem; }
   html.tv .mfoot { padding: 0.3rem 0.8rem 0.3rem 0.7rem; }
   html.tv .mfoot .title { font-size: 0.98rem; }
-  html.tv .few .ptask { min-height: 3.3rem; padding: 0.35rem 0.5rem; display: flex; gap: 0.45rem; }
-  html.tv .few .ptask .title { align-self: center; font-size: 0.85rem; }
   html.tv .bedtask { gap: 0.7rem; padding: 0 0.9rem; }
   html.tv .bedtask .pic { font-size: 2.2rem; }
   html.tv .bedtask .title { font-size: 1.12rem; }
@@ -1166,8 +1162,8 @@ html.tv.turned .wallmain { height: 0; }
 html.tv.turned .side { width: auto; flex-direction: row; align-items: center; padding: 0.4rem 0.6rem; }
 html.tv.turned .sidefoot { flex-direction: row; margin: 0; }
 html.tv.turned .nexts { grid-template-columns: minmax(0, 1fr); height: auto; }
-html.tv.turned .next { min-height: 6.5rem; }
-html.tv.turned .next.big { min-height: 9.5rem; }
+html.tv.turned .next { min-height: 5.5rem; }
+html.tv.turned .next.big { min-height: 7rem; }
 html.tv.turned .persons { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
 html.tv.turned .wallfoot { height: auto; flex-wrap: wrap; }
 html.tv.turned .notecard { flex: 1 0 100%; min-height: 4.6rem; }
@@ -1212,8 +1208,6 @@ html.tv.turned .mission { min-height: 0; flex-direction: row; align-items: cente
 html.tv.turned .mission .pic { flex: none; width: auto; padding: 0 0 0 0.9rem; font-size: 2.1rem; }
 html.tv.turned .mfoot { padding: 0.3rem 0.8rem 0.3rem 0.7rem; }
 html.tv.turned .mfoot .title { font-size: 0.98rem; }
-html.tv.turned .few .ptask { min-height: 3.3rem; padding: 0.35rem 0.5rem; display: flex; gap: 0.45rem; }
-html.tv.turned .few .ptask .title { align-self: center; font-size: 0.85rem; }
 html.tv.turned .bedtask { gap: 0.7rem; padding: 0 0.9rem; }
 html.tv.turned .bedtask .pic { font-size: 2.2rem; }
 html.tv.turned .bedtask .title { font-size: 1.12rem; }
@@ -1394,9 +1388,10 @@ div.setlist > * + * { border-top: 1px solid var(--line); }
 
 /* the calendar's "earlier" and "later" pills */
 .tlwrap { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
-.tlmore { position: absolute; left: 0; right: 0; z-index: 2; display: grid; text-align: center; pointer-events: none; }
-.tlmore.up { top: 4px; }
-.tlmore.down { bottom: 4px; }
+.tlmore { flex: none; display: grid; text-align: center; pointer-events: none; }
+.tlmore:not(:has(button)) { display: none; }
+.tlmore.up { padding-bottom: 4px; }
+.tlmore.down { padding-top: 4px; }
 .tlmore button { pointer-events: auto; max-width: 100%; border: 0; border-radius: 2rem; background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 700; padding: 0.35rem 0.6rem; white-space: nowrap; }
 html.tv .tlmore button { font-size: 0.85rem; min-height: 2.4rem; padding: 0.4rem 0.9rem; }
 
@@ -1412,17 +1407,11 @@ html.tv .tlmore button { font-size: 0.85rem; min-height: 2.4rem; padding: 0.4rem
   html.tv .persons.n5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   html.tv .persons.n5 > .person { grid-column: span 2; }
   html.tv .persons.n5 > .person:nth-child(n+4) { grid-column: span 3; }
-  html.tv .persons .ptask { flex-wrap: wrap; }
-  html.tv .persons .ptask .title { order: 1; flex: 1 0 100%; }
-  html.tv .persons .ptask .tick { margin-left: auto; }
 }
 html.tv.turned .persons.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 html.tv.turned .persons.n5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 html.tv.turned .persons.n5 > .person { grid-column: span 2; }
 html.tv.turned .persons.n5 > .person:nth-child(n+4) { grid-column: span 3; }
-html.tv.turned .persons .ptask { flex-wrap: wrap; }
-html.tv.turned .persons .ptask .title { order: 1; flex: 1 0 100%; }
-html.tv.turned .persons .ptask .tick { margin-left: auto; }
 
 .evform .evcol { gap: 0.625rem; min-width: 0; }
 .evform input[type=time][hidden] { display: none; }
@@ -1497,3 +1486,46 @@ body.locked #timerpill { display: none; }
 .tbar { position: absolute; left: 32px; right: 32px; bottom: 16px; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .tbar i { display: block; height: 100%; background: var(--accent); }
 .timerplus { position: absolute; right: 12px; bottom: 44px; width: 88px; height: 88px; border: 0; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; padding: 0; line-height: 1; font-size: 2.8rem; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25); }
+
+/* a child reads the Routines page from a step back: big pictures and words when there is room for them */
+@media (orientation: landscape) and (min-height: 700px) {
+  html.tv:not(.turned) .missions.roomy .mission { flex-direction: column; align-items: stretch; justify-content: center; }
+  html.tv:not(.turned) .missions.roomy .mission .pic { flex: 1; width: 100%; padding: 0.6rem 0 0; font-size: 4.6rem; }
+  html.tv:not(.turned) .missions.roomy .mission .pic > .li { width: 4.6rem; height: 4.6rem; }
+  html.tv:not(.turned) .missions.roomy .mfoot { flex: none; padding: 0.4rem 0.9rem 0.8rem; }
+  html.tv:not(.turned) .missions.roomy .mfoot .title { font-size: 1.35rem; }
+}
+
+/* one tap starts the usual timers */
+.timerquick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem; margin-bottom: 1rem; }
+.timerquick button { min-height: 7rem; border: 0; border-radius: 1.6rem; background: var(--accent-soft); color: var(--ink); font-size: 1.8rem; font-weight: 800; }
+
+/* phone Home: the four shortcuts share one row */
+#funrow .tiles .tile { min-height: 78px; gap: 6px; padding: 8px 4px; font-size: 0.76rem; line-height: 1.2; }
+
+
+/* five or more columns are narrow: smaller picture and tick leave the words room */
+@media (orientation: landscape) {
+  html.tv:not(.turned) .persons:is(.n5, .n6) .ptask { gap: 0.3rem; padding: 0.35rem 0.4rem; }
+  html.tv:not(.turned) .persons:is(.n5, .n6) .ptask .pic { font-size: 1.05rem; }
+  html.tv:not(.turned) .persons:is(.n5, .n6) .ptask .pic > .li { width: 1.05rem; height: 1.05rem; }
+  html.tv:not(.turned) .persons:is(.n5, .n6) .ptask .title { font-size: 0.76rem; }
+  html.tv:not(.turned) .persons:is(.n5, .n6) .ptask .tick { width: 1.15rem; height: 1.15rem; font-size: 0.75rem; }
+}
+
+html.tv:not(.turned) .persons.n6 { gap: 0.45rem; }
+html.tv:not(.turned) .persons.n6 > .person { padding-left: 0.4rem; padding-right: 0.4rem; }
+
+/* standing upright: the two big cards share a row, so a child's whole routine fits underneath */
+@media (orientation: portrait) {
+  html.tv .nexts { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  html.tv .next, html.tv .next.big { min-height: 7rem; padding: 0.6rem 1rem; gap: 0.8rem; }
+  html.tv .next.big b { font-size: 1.6rem; }
+  html.tv .persons .ptask { min-height: 2.45rem; padding-top: 0.2rem; padding-bottom: 0.2rem; }
+  html.tv .persons .ptasks { gap: 0.25rem; }
+}
+html.tv.turned .nexts { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+html.tv.turned .next, html.tv.turned .next.big { min-height: 7rem; padding: 0.6rem 1rem; gap: 0.8rem; }
+html.tv.turned .next.big b { font-size: 1.6rem; }
+html.tv.turned .persons .ptask { min-height: 2.45rem; padding-top: 0.2rem; padding-bottom: 0.2rem; }
+html.tv.turned .persons .ptasks { gap: 0.25rem; }

@@ -179,7 +179,7 @@ const S = {
   tabRoutines: ['Routines', 'Rutin', 'Rutinitas'],
   needWho: ['Choose who it is for', 'Pilih untuk siapa', 'Pilih untuk siapa'],
   timerNew: ['New Timer', 'Pemasa Baharu', 'Timer Baru'],
-  timerNone: ['No timers running. Press ＋ to start one.', 'Tiada pemasa. Tekan ＋ untuk mula.', 'Belum ada timer. Tekan ＋ untuk mulai.'],
+  timerNone: ['No timers running. Tap a time above, or ＋ for another.', 'Tiada pemasa. Tekan masa di atas, atau ＋ untuk yang lain.', 'Belum ada timer. Ketuk waktu di atas, atau ＋ untuk yang lain.'],
   timerEnds: ['Ends {time}', 'Tamat {time}', 'Selesai {time}'],
   timerFor: ['What For (optional)', 'Untuk Apa (pilihan)', 'Untuk Apa (opsional)'],
   timerOther: ['Other Minutes', 'Minit Lain', 'Menit Lain'],

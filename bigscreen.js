@@ -113,7 +113,6 @@ function home(app) {
   const need = S.shopping.filter((i) => !i.gone && i.status === 'need').length;
   const { due } = L.tasksForToday(S.tasks, S.done, S.today);
   const routineOf = (id) => (id.startsWith('kid:') ? routineRows(app, id.slice(4)) : { part: '', now: [], anytime: [] });
-  let few = false;
   // one list for each person: the routine for this time of day, then everything for any time
   const column = (id, name, head) => {
     const rows = due.filter((r) => r.task.who === id), routine = routineOf(id);
@@ -123,7 +122,7 @@ function home(app) {
     const any = routine.anytime.map(step).join('') + rows.map((r) => row('toggleTask', r.task.id, taskPic(r.task.title), r.task.title, r.done, r.overdue)).join('');
     const all = [...routine.now, ...routine.anytime, ...rows];
     const label = (text) => `<h3 class="pwhen">${esc(text)}</h3>`;
-    return `<section class="person ${few && !first ? 'few' : ''} ${id ? shade(app, id) : 'p-none'}" aria-label="${esc(name)}"><h2>${head}<span>${esc(L.shortName(name))}</span></h2><div class="ptasks" data-keep>${first ? label(t('pd_' + routine.part)) + first : ''}${any ? (first ? label(t('anytime')) : '') + any : ''}
+    return `<section class="person ${id ? shade(app, id) : 'p-none'}" aria-label="${esc(name)}"><h2>${head}<span>${esc(L.shortName(name))}</span></h2><div class="ptasks" data-keep>${first ? label(t('pd_' + routine.part)) + first : ''}${any ? (first ? label(t('anytime')) : '') + any : ''}
       ${all.some((x) => !x.done) ? '' : `<p class="calm">${all.length ? '<i class="em">🎉</i>' + t('allDone') : t('freeToday')}</p>`}</div></section>`;
   };
   // people who left the house's list can still have tasks: those show under "Anyone"
@@ -131,8 +130,6 @@ function home(app) {
   const loose = due.some((r) => !known.has(r.task.who));
   if (loose) for (const r of due) if (!known.has(r.task.who)) r.task = { ...r.task, who: '' };
   const notes = [...S.notes].sort((a, b) => b.at - a.at);
-  // when nobody has much on, tasks are drawn as big tiles (a routine stays a list)
-  few = Math.max(0, ...[...known, ''].map((id) => due.filter((r) => r.task.who === id).length)) <= 2;
   return `<header class="walltop"><h1 class="clock">${bigClock(clock)}</h1><div><p class="date">${esc(app.fmtDate(S.today, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
       ${weatherChip()}${holiday || tomorrow ? `<span class="pillbox"><i class="em">🌴</i>${esc((holiday ? '' : t('tomorrow') + ': ') + (holiday || tomorrow).name)}</span>` : ''}${needsTouch() ? `<span class="pillbox plain"><i class="em">🔈</i>${t('touchSound')}</span>` : ''}</div>${strip(app, 'wallprayers')}</header>
     <div class="nexts">${cards[0] || `<button class="next big p-none" data-act="newEvent"><span class="pic">🌴</span><span class="words"><b>${t('nothingPlanned')}</b><span class="when">${t('tapToAdd')}</span></span></button>`}

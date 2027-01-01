@@ -121,7 +121,7 @@ function timeline(app, start, count) {
   return `<div class="tl" style="--n:${count}">
     ${count > 1 ? `<div class="tlhead"><span></span>${days.map((d) => `<button type="button" class="tlday ${d === S.today ? 'today' : ''}" data-day="${d}"><span>${esc(app.fmtDate(d, { weekday: 'short', day: 'numeric' }))}</span></button>`).join('')}</div>` : ''}
     ${bars.length ? `<div class="tlall"><span class="tllabel">${t('allDay')}</span><div class="tlbars">${bars.join('')}</div></div>` : ''}
-    <div class="tlwrap"><div class="tlmore up"></div><div class="tlmore down"></div><div class="tlscroll"><div class="tlbody"><div class="tlhours">${Array.from({ length: 24 }, (_, h) => `<span>${h ? esc(hour(h)) : ''}</span>`).join('')}</div>${days.map(col).join('')}</div></div></div></div>`;
+    <div class="tlwrap"><div class="tlmore up"></div><div class="tlscroll"><div class="tlbody"><div class="tlhours">${Array.from({ length: 24 }, (_, h) => `<span>${h ? esc(hour(h)) : ''}</span>`).join('')}</div>${days.map(col).join('')}</div></div><div class="tlmore down"></div></div></div>`;
 }
 
 // Events above or below the part of the day on show are counted at that edge, one pill for each day.
