@@ -32,6 +32,9 @@ export function applyDaylight(now = new Date()) {
   const { night, set } = coloursAt(nightLevel(minuteOfDay(now)));
   for (const [name, value] of Object.entries(set)) root.style.setProperty('--' + name, value);
   root.classList.toggle('night', night);
+  root.style.background = ''; // the stylesheet has it from here
+  root.style.colorScheme = '';
+  try { localStorage.setItem('homeos-bg', JSON.stringify([set.bg, night])); } catch { /* storage is off */ }
   if (!root.classList.contains('settled')) setTimeout(() => root.classList.add('settled'), 1500);
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', set.bg);
 }

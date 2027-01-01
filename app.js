@@ -27,7 +27,7 @@ import { dueList, holidayName, MOST } from './reminders.js';
 import { usageSheet } from './usage.js';
 import { VERSION } from './version.js';
 import { initPull } from './pull.js';
-import { initTabSwipe } from './tabswipe.js';
+import { initTabSwipe, placePill } from './tabswipe.js';
 import { initSwipe } from './swipe.js';
 import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, openHoliday, fmtClock, calTitle } from './calendar.js';
 
@@ -580,7 +580,7 @@ function render() {
   if (!$('#tabs')) return;
   watchHelp(ctx);
   $('#date').textContent = fmtDate(S.today, { weekday: 'long', day: 'numeric', month: 'long' });
-  $('#title').textContent = S.tab === 'today' ? t('hello', { name: L.shortName(S.me.name) }) : S.tab === 'calendar' ? calTitle(ctx) : t(S.tab);
+  $('#title').textContent = titleOf(S.tab);
   if (S.tab !== 'inbox') fresh.clear();
   const face = S.faces.find((x) => x.id === S.user)?.img, photo = String(face || '').startsWith('data:image/');
   $('#avatar').textContent = photo ? '' : S.me.name.slice(0, 1).toUpperCase();
@@ -591,12 +591,19 @@ function render() {
   $('#tabs').innerHTML = tabs.map((k) => `<button data-act="tab" data-id="${k}" class="${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''}>${svg(k)}<span>${t(k)}</span></button>`).join('');
   $('#bell').innerHTML = svg('bell') + (unread ? `<b class="count" aria-label="${unread}">${unread > 9 ? '9+' : unread}</b>` : '');
   $('#bell').classList.toggle('on', S.tab === 'inbox');
-  for (const k of ['today', 'shopping', 'calendar', 'meals', 'inbox', 'money']) $('#scr-' + k).hidden = S.tab !== k;
-  if (S.tab === 'today') renderToday();
-  else if (S.tab === 'shopping') renderShopping();
-  else if (S.tab === 'calendar') paintCalendar(ctx, $('#scr-calendar'));
-  else if (S.tab === 'meals') paintMeals(ctx, $('#scr-meals'));
-  else if (S.tab === 'inbox') renderInbox();
+  // a page being swiped into view stays on show
+  for (const k of ['today', 'shopping', 'calendar', 'meals', 'inbox', 'money']) $('#scr-' + k).hidden = S.tab !== k && !$('#scr-' + k).dataset.peek;
+  paintTab(S.tab);
+  if (!document.documentElement.classList.contains('swiping')) placePill();
+}
+
+const titleOf = (tab) => (tab === 'today' ? t('hello', { name: L.shortName(S.me.name) }) : tab === 'calendar' ? calTitle(ctx) : t(tab));
+function paintTab(tab) {
+  if (tab === 'today') renderToday();
+  else if (tab === 'shopping') renderShopping();
+  else if (tab === 'calendar') paintCalendar(ctx, $('#scr-calendar'));
+  else if (tab === 'meals') paintMeals(ctx, $('#scr-meals'));
+  else if (tab === 'inbox') renderInbox();
   else renderMoney();
 }
 
@@ -1620,7 +1627,22 @@ if (window.visualViewport) {
 
 initSwipe(ctx);
 initPull(() => outbox.flush());
-initTabSwipe(() => S.owner);
+initTabSwipe(() => !!S.me, {
+  peek(tab) {
+    const page = $('#scr-' + tab);
+    page.dataset.peek = '1';
+    page.hidden = false;
+    if (tab === 'calendar') resetCalendar(S.today);
+    paintTab(tab);
+    return titleOf(tab);
+  },
+  drop(tab) {
+    const page = $('#scr-' + tab);
+    delete page.dataset.peek;
+    page.hidden = S.tab !== tab;
+  },
+  go: (tab) => handlers.tab(tab),
+});
 
 // A start that fails is usually a passing hiccup just after an update or on a weak signal, and loading the page
 // again clears it. It is tried once by itself; if that fails too, say so and show what went wrong.

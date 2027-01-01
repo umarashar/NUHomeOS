@@ -1350,18 +1350,14 @@ body:has(.swipetray) .fab { visibility: hidden; }
 .sal12 { display: flex; justify-content: space-between; gap: 12px; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
 .salyear { display: flex; justify-content: space-between; gap: 12px; }
 
-/* pull down from the top to reload */
-.pullmark { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) - 30px); z-index: 20; width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--card); color: var(--muted); font-size: 1.5rem; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); pointer-events: none; }
+/* pull down from the top to reload: the page moves down and the arrow waits in the space it leaves */
+.pullmark { position: fixed; left: 50%; margin-left: -21px; top: calc(env(safe-area-inset-top) + 8px); z-index: 20; width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--card); color: var(--muted); font-size: 1.5rem; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); pointer-events: none; }
 .pullmark.ready { background: var(--accent); color: #fff; }
 .pullmark.going { animation: pullspin 0.7s linear infinite; }
+.pullmark.away { opacity: 0 !important; transition: opacity 0.2s; }
 @keyframes pullspin { from { rotate: 0deg; } to { rotate: 360deg; } }
 
 /* the page slides in after a sideways swipe */
-main.from-right { animation: fromright 0.18s ease-out; }
-main.from-left { animation: fromleft 0.18s ease-out; }
-@keyframes fromright { from { opacity: 0.3; translate: 32px 0; } }
-@keyframes fromleft { from { opacity: 0.3; translate: -32px 0; } }
-@media (prefers-reduced-motion: reduce) { main.from-right, main.from-left { animation: none; } }
 html:not(.tv), html:not(.tv) body { overscroll-behavior-x: none; } /* a sideways swipe is the app's, not the browser's "back" */
 
 /* Settings: closed groups, one line each */
@@ -1428,3 +1424,18 @@ html.tv.turned .persons .ptask .tick { margin-left: auto; }
   html.tv:not(.turned) .evform.evform { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem 1.6rem; align-items: start; }
   html.tv:not(.turned) .evform > :not(.evcol) { grid-column: 1 / -1; }
 }
+
+/* swiping between pages */
+/* clipped at the app's own edges: anything sticking out makes a phone zoom the page out */
+html.swiping #app { position: relative; overflow-x: clip; width: 100%; min-height: 100vh; min-height: 100dvh; }
+#app > main:not(.solo) { position: relative; }
+.swipeseam { --seam: #cfcfd6; position: fixed; top: 0; bottom: 0; width: 12px; background: var(--seam); z-index: 4; pointer-events: none; }
+html.night .swipeseam { --seam: #000; }
+/* the rounded corners of the two pages either side of it */
+.swipeseam::before, .swipeseam::after { content: ""; position: absolute; left: -22px; width: 56px; height: 22px; }
+.swipeseam::before { top: 0; background: radial-gradient(circle at 0 100%, transparent 21.5px, var(--seam) 22px) left / 22px 22px no-repeat, radial-gradient(circle at 100% 100%, transparent 21.5px, var(--seam) 22px) right / 22px 22px no-repeat; }
+.swipeseam::after { bottom: calc(68px + env(safe-area-inset-bottom)); background: radial-gradient(circle at 0 0, transparent 21.5px, var(--seam) 22px) left / 22px 22px no-repeat, radial-gradient(circle at 100% 0, transparent 21.5px, var(--seam) 22px) right / 22px 22px no-repeat; }
+.tabs::before { content: ""; position: absolute; top: 6px; left: 0; height: 56px; width: var(--pw, 0); translate: var(--px, 0) 0; border-radius: 20px; background: var(--accent-soft); transition: translate 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.28s; }
+.tabs.dragging::before { transition: none; }
+.tabs.nopill::before { display: none; }
+@media (prefers-reduced-motion: reduce) { .tabs::before { transition: none; } }
