@@ -39,13 +39,13 @@ function chart(app, s) {
     <span class="band" hidden></span><span class="dot" hidden></span><span class="tip" hidden></span>`;
 }
 
-export function loanView(app, loan, s, canEdit) {
-  if (!loan || !s) return canEdit ? `<button type="button" class="btn wide" id="loanset"><i class="em">＋</i>${t('loanAdd')}</button>` : '';
+export function loanView(app, loan, s) {
+  if (!loan || !s) return '';
   const total = loan.amountSen, pct = Math.floor(s.share * 100);
   const rows = [...s.rows].map((r) => `<li class="loanrow ${r.kind}"><span class="mark"></span><span class="main"><span class="title">${esc(long(app, r.month))}</span><span class="sub">${t('loanK_' + r.kind)}</span></span>
     <span class="amt">${r.sen ? L.fmtRM(r.sen) : '—'}<small>${esc(t('loanAtLeft', { amount: L.fmtRM(r.leftSen) }))}</small></span></li>`).join('');
   return `<section class="card loan">
-    <div class="loanhead"><h2>${t('loanTitle')}</h2>${canEdit ? `<button type="button" class="link" id="loanset">${t('loanEdit')}</button>` : ''}</div>
+    <div class="loanhead"><h2>${t('loanTitle')}</h2></div>
     <div class="loangauge"><svg viewBox="0 0 260 134" aria-hidden="true">${gauge(s.share)}</svg>
       <div><p class="muted small">${t('loanLeft')}</p><p class="loanbig">${L.fmtRM(s.leftSen)}</p><p class="muted small">${esc(t('loanOf', { pct, total: L.fmtRM(total) }))}</p></div></div>
     <div class="loanpills"><p><span class="muted small">${t('loanPaid')}</span><b>${L.fmtRM(s.paidSen)}</b></p><p><span class="muted small">${t('loanMonthly')}</span><b>${L.fmtRM(loan.monthlySen)}</b></p></div>
@@ -93,7 +93,7 @@ export function loanSheet(app, to, loan, salaries) {
   const money = (n, label, sen) => `<label>${label}<input name="${n}" inputmode="decimal" placeholder="0.00" autocomplete="off" value="${val(sen)}"></label>`;
   const recorded = new Map(salaries.map((e) => [e.month, e.deductSen || 0]));
   const ticked = new Set(loan?.before || []);
-  const s = openSheet(t(loan ? 'loanEdit' : 'loanAdd'), `<form class="stack" novalidate>
+  const s = openSheet(t('loanDetails'), `<form class="stack" novalidate>
     ${money('amount', t('loanAmount'), loan?.amountSen)}
     ${money('monthly', t('loanEach'), loan?.monthlySen)}
     <label>${t('loanFirst')}<input name="first" type="month" value="${loan?.first || now}"></label>

@@ -729,8 +729,7 @@ const S = {
   log_photo_remove: ['Removed Photo', 'Buang Gambar', 'Menghapus Foto'],
 
   loanTitle: ['Loan', 'Pinjaman', 'Pinjaman'],
-  loanAdd: ['Track a Loan', 'Jejak Pinjaman', 'Catat Pinjaman'],
-  loanEdit: ['Edit Loan', 'Ubah Pinjaman', 'Ubah Pinjaman'],
+  loanDetails: ['Loan Details', 'Butiran Pinjaman', 'Rincian Pinjaman'],
   loanLeft: ['Left to Pay', 'Baki Pinjaman', 'Sisa Pinjaman'],
   loanPaid: ['Paid Back', 'Sudah Dibayar', 'Sudah Dibayar'],
   loanMonthly: ['Each Month', 'Setiap Bulan', 'Setiap Bulan'],

@@ -18,6 +18,8 @@ export function salaryView(app) {
   const cfg = () => app.S.salaryCfg.find((c) => c.id === who()) || null;
   const loan = () => app.S.salaryLoans.find((c) => c.id === who()) || null;
   const owed = () => (loan() ? loanState(loan(), P.validSalaries(list()), app.S.today) : null);
+  // what comes off a month's salary for the loan: nothing if that month has already had it taken
+  const repay = (month) => (P.validSalaries(list()).some((e) => e.month === month && e.deductSen) ? 0 : dueSen(loan(), owed()));
   const monthName = (ym) => app.fmtDate(ym + '-01', { month: 'long', year: 'numeric' });
   const longDate = (d) => app.fmtDate(d, { day: 'numeric', month: 'long', year: 'numeric' });
   const methodName = (m) => (m === 'wise' ? 'Wise' : t(m === 'cash' ? 'salCash' : 'salBank'));
@@ -60,12 +62,13 @@ export function salaryView(app) {
         ${year.idr ? `<p class="small">${P.fmtIDR(year.idr)}</p>` : ''}
         <p class="sal12 small"><span class="muted">${t('salLast12')}</span><b>${L.fmtRM(last12.sen)}</b></p></div>
       ${quick}
-      ${app.S.loanDenied ? (admin() ? `<p class="card alert">${t('loanLocked')}</p>` : '') : loanView(app, loan(), owed(), admin() && !!who())}
+      ${app.S.loanDenied ? (admin() ? `<p class="card alert">${t('loanLocked')}</p>` : '') : loanView(app, loan(), owed())}
       <button class="btn ${admin() ? '' : 'primary '}wide" id="salpdf"><i class="em">📄</i>${t('salStatement')}</button>
       ${admin() ? `<details class="salmore"><summary>${t('salMore')}</summary><div class="stack">
         <button class="btn wide" id="saladd"><i class="em">＋</i>${t('salAdd')}</button>
         <button class="btn wide" id="salpast"><i class="em">🗓️</i>${t('salPast')}</button>
-        <button class="link" type="button" id="salcfg">${t('salDetails')}</button></div></details>` : ''}
+        <button class="link" type="button" id="salcfg">${t('salDetails')}</button>
+        ${app.S.loanDenied || !who() ? '' : `<button class="link" type="button" id="loanset">${t('loanDetails')}</button>`}</div></details>` : ''}
       ${body ? body + '</div>' : `<p class="card muted">${t('salNone')}</p>`}</div>`;
     $('#salpdf', box).onclick = pdfSheet;
     wireLoan(app, box, owed(), () => loanSheet(app, who(), loan(), P.validSalaries(list())));
@@ -125,12 +128,14 @@ export function salaryView(app) {
     const name = app.S.members.find((m) => m.id === to)?.name || '';
     const val = (sen) => (sen ? (sen / 100).toFixed(2) : '');
     const money = (n, label, sen) => `<label>${label}<input name="${n}" inputmode="decimal" placeholder="0.00" autocomplete="off" value="${val(sen)}"></label>`;
+    const deduct = money('deduct', t('salLoan'), loan() ? repay(month) : last?.deductSen);
     const s = openSheet(t('salFor', { month: monthName(month) }), `<form class="stack" novalidate>
       <dl id="summary"></dl>
-      ${money('deduct', t('salLoan'), loan() ? dueSen(loan(), owed()) : last?.deductSen)}
+      ${loan() ? '' : deduct}
       <dl id="topay" aria-live="polite"></dl>
       <label>${t('salIDR')}<input name="idr" inputmode="numeric" autocomplete="off"></label>
       <details class="salmore" ${last ? '' : 'open'}><summary>${t('salChange')}</summary><div class="stack">
+        ${loan() ? deduct : ''}
         ${money('basic', t('salBasic'), last?.basicSen)}
         ${money('extra', t('salExtra'), last?.extraSen)}
         <label>${t('salPaidOn')}<input name="date" type="date" value="${today}" max="${today}"></label></div></details>
@@ -142,8 +147,9 @@ export function salaryView(app) {
     const amounts = () => ({ basicSen: read(f.basic), extraSen: read(f.extra), deductSen: read(f.deduct) });
     const sum = () => {
       const a = amounts(), bad = Object.values(a).includes(null);
-      const line = (label, v) => `<dt>${esc(label.replace(' (RM)', ''))}</dt><dd>${esc(v)}</dd>`;
-      $('#summary', s).innerHTML = bad ? '' : line(t('salBasic'), L.fmtRM(a.basicSen)) + line(t('salExtra'), L.fmtRM(a.extraSen));
+      const line = (label, v) => `<dt>${esc(label.replace(/\s*\(RM\)/, ''))}</dt><dd>${esc(v)}</dd>`;
+      $('#summary', s).innerHTML = bad ? '' : line(t('salBasic'), L.fmtRM(a.basicSen)) + line(t('salExtra'), L.fmtRM(a.extraSen))
+        + (loan() && a.deductSen ? line(t('salLoan'), '− ' + L.fmtRM(a.deductSen)) : '');
       $('#topay', s).innerHTML = bad ? '' : line(t('salTotal'), L.fmtRM(P.salaryMoney(a)));
     };
     f.addEventListener('input', sum);
@@ -169,13 +175,14 @@ export function salaryView(app) {
   function addSheet() {
     const to = who(), today = app.S.today, last = P.validSalaries(list())[0];
     let img = null, busy = null, saving = false;
+    const val = (sen) => (sen ? (sen / 100).toFixed(2) : '');
     const money = (name, label, value = '') => `<label>${label}<input name="${name}" inputmode="decimal" placeholder="0.00" autocomplete="off" value="${value}"></label>`;
     const s = openSheet(t('salAdd'), `<form class="stack" novalidate>
       <label>${t('salPaidOn')}<input name="date" type="date" value="${today}" max="${today}"></label>
       <label>${t('salMonth')}<input name="month" type="month" value="${today.slice(0, 7)}"></label>
       ${money('basic', t('salBasic'), last ? (last.basicSen / 100).toFixed(2) : '')}
       ${money('extra', t('salExtra'), last?.extraSen ? (last.extraSen / 100).toFixed(2) : '')}
-      ${money('deduct', t('salDeduct'), (loan() ? dueSen(loan(), owed()) : last?.deductSen) ? ((loan() ? dueSen(loan(), owed()) : last.deductSen) / 100).toFixed(2) : '')}
+      ${money('deduct', t('salDeduct'), val(loan() ? repay(today.slice(0, 7)) : last?.deductSen))}
       <p class="card" id="saltotal" aria-live="polite"></p>
       <p class="label">${t('salMethod')}</p>${choice('method', [['wise', 'Wise'], ['bank', t('salBank')], ['cash', t('salCash')]], 'wise')}
       <label>${t('salIDR')}<input name="idr" inputmode="numeric" autocomplete="off"></label>
@@ -192,6 +199,9 @@ export function salaryView(app) {
     const total = () => { const a = amounts(); $('#saltotal', s).textContent = t('salTotal') + ': ' + (Object.values(a).includes(null) ? '—' : L.fmtRM(P.salaryMoney(a))); };
     f.addEventListener('input', total);
     total();
+    let typed = false;
+    f.deduct.addEventListener('input', () => { typed = true; });
+    f.month.addEventListener('input', () => { if (loan() && !typed) { f.deduct.value = val(repay(f.month.value)); total(); } });
     f.photo.addEventListener('change', (ev) => {
       const file = ev.target.files[0];
       if (!file) return;
@@ -233,8 +243,8 @@ export function salaryView(app) {
       ${month('until', t('salUntil'), today.slice(0, 7))}
       ${money('basic', t('salBasic'), last?.basicSen)}
       ${money('extra', t('salExtra'), last?.extraSen)}
-      ${money('deduct', t('salLoan'), last?.deductSen)}
-      ${month('loan', t('salLoanFrom'), '')}
+      ${money('deduct', t('salLoan'), loan() ? loan().monthlySen : last?.deductSen)}
+      ${month('loan', t('salLoanFrom'), loan()?.first || '')}
       <p class="muted small">${t('salPastHelp')}</p>
       ${payeeList()}<div id="months" class="stack"></div>
       <p class="error" role="alert"></p>
