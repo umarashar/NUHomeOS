@@ -26,6 +26,7 @@ import { createOutbox } from './outbox.js';
 import { dueList, holidayName, MOST } from './reminders.js';
 import { usageSheet } from './usage.js';
 import { VERSION } from './version.js';
+import { initPull } from './pull.js';
 import { initSwipe } from './swipe.js';
 import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, openHoliday, fmtClock, calTitle } from './calendar.js';
 
@@ -1586,6 +1587,7 @@ if (window.visualViewport) {
 }
 
 initSwipe(ctx);
+initPull(() => outbox.flush());
 
 // A start that fails is usually a passing hiccup just after an update or on a weak signal, and loading the page
 // again clears it. It is tried once by itself; if that fails too, say so and show what went wrong.
