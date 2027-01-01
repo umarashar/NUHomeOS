@@ -552,7 +552,7 @@ function buildShell() {
         <div id="countdowns"></div>
         <div id="schedule"></div>
         <div id="dinnertoday"></div>
-        <div class="sectionhead"><h2>${t('tasks')}</h2><div class="seg" id="filter"></div></div>
+        <div class="sectionhead"><h2 id="taskhead">${t('tasks')}</h2><div class="seg" id="filter"></div></div>
         <div id="house"></div>
         <div id="tasks"></div>
         <div id="taskadd"></div>
@@ -780,8 +780,11 @@ function renderToday() {
     }).join('');
     today = list(kidLines + visible.map((r) => row(r)).join(''));
   }
-  const back = who ? `<div class="backrow"><button type="button" class="btn small" data-act="filterBack">‹ ${t('everyone')}</button><b>${esc(nameOf(who))}</b></div>` : '';
-  $('#tasks').innerHTML = back + (today || `<p class="card muted">${t('noTasks')}</p>`) +
+  // one person's list is its own little page: the heading becomes the way back
+  $('#taskhead').innerHTML = who ? `<button type="button" class="backhead" data-act="filterBack" aria-label="${esc(t('everyone'))}"><span aria-hidden="true">‹</span>${esc(L.shortName(nameOf(who)))}</button>` : t('tasks');
+  $('#filter').hidden = !!who;
+  $('#house').hidden = !!who;
+  $('#tasks').innerHTML = (today || `<p class="card muted">${t('noTasks')}</p>`) +
     (upcoming.length ? `<h3>${t('comingUp')}</h3><ul class="pills">${upcoming.slice(0, 10).map((r) => row(r, true)).join('')}</ul>` : '');
   $('#taskadd').innerHTML = isParent() ? `<button class="btn wide" data-act="addTask"><i class="em">＋</i>${t('addTask')}</button>` : '';
   $('#funrow').innerHTML = `<div class="tiles two">
@@ -1479,7 +1482,7 @@ const handlers = {
   newEvent: () => eventSheet(ctx, null, isScreen() || S.tab === 'calendar' ? pickedDay(ctx) : S.today),
   olderNotices: () => { S.inboxLimit += 100; startData(); },
   // tapping a person shows just their tasks; tapping again shows everyone
-  filterBack: () => { S.filter = 'all'; schedule(); },
+  filterBack: () => { S.filter = null; schedule(); },
   filter: (id) => { S.filter = S.filter === id && id !== 'mine' ? 'all' : id; schedule(); },
   close: () => closeSheet(),
   settings: () => { versionShown = false; openGroups.clear(); settingsSheet(); },
