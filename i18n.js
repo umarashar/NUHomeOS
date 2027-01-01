@@ -762,6 +762,7 @@ const S = {
   salLastPay: ['Last Payment', 'Bayaran Terakhir', 'Pembayaran Terakhir'],
   salRecent: ['Recent Payments', 'Bayaran Terkini', 'Pembayaran Terbaru'],
   salShowAll: ['Show All', 'Tunjuk Semua', 'Lihat Semua'],
+  salShowLess: ['Show Less', 'Tunjuk Kurang', 'Tampilkan Ringkas'],
   salLoan: ['Loan Repayment (RM)', 'Bayaran Balik Pinjaman (RM)', 'Cicilan Pinjaman (RM)'],
   salChange: ['Change Pay or Date', 'Ubah Gaji atau Tarikh', 'Ubah Gaji atau Tanggal'],
   salSent: ['Saved and sent to {name}', 'Disimpan dan dihantar kepada {name}', 'Tersimpan dan dikirim ke {name}'],

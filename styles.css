@@ -1593,7 +1593,7 @@ html:not(.tv) #app > main:not(.solo) { padding-bottom: calc(178px + env(safe-are
 html.tv .sheet { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 .swipeseam { --seam: #e2d5c9; }
-html.night .swipeseam { --seam: #05080d; }
+html.night .swipeseam { --seam: #0b0807; }
 html:not(.tv) .swipeseam::after { bottom: 0; }
 
 /* sunrise and sunset: the whole screen dissolves from dark lettering to light, or back */
@@ -1673,3 +1673,10 @@ button.salnow { cursor: pointer; }
 .loansmall { display: flex; justify-content: space-between; gap: 12px; }
 .loanchart .tip { width: max-content; }
 .loanchart .tip > * { white-space: nowrap; }
+
+/* the dinner card on Meals is the same coral as tonight's dinner on Home */
+.mealhero { background: linear-gradient(150deg, var(--din1), var(--din2) 55%, var(--din3)); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 220 200 / 0.3), 0 12px 28px var(--shade); }
+.mealhero .mealmain, .mealhero .mealmain :is(small, b, .cook) { color: #fff; }
+.mealhero .buychips > span { color: var(--ink); }
+.mealhero :is(.btn, .btn .em) { color: var(--ink); }
+.mealhero :is(h3, .ready) { color: #fff; }

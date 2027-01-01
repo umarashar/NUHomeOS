@@ -64,7 +64,7 @@ export function salaryView(app) {
     const short = admin() && !all_ && shown.length > 3;
     let body = '', y = '';
     if (short) body = `<h3 class="salyear"><span>${t('salRecent')}</span></h3><div class="card">${shown.slice(0, 3).map((e) => row(e, off.has(e.id))).join('')}</div>
-      <button class="link" type="button" id="salall">${t('salShowAll')}</button>`;
+      <button class="link" type="button" data-all>${t('salShowAll')}</button>`;
     else {
       for (const e of shown) {
         if (e.date.slice(0, 4) !== y) { y = e.date.slice(0, 4);
@@ -73,6 +73,8 @@ export function salaryView(app) {
       }
       if (body) body += `</div>${last12.sen ? `<p class="sal12 small"><span class="muted">${t('salLast12')}</span><b>${L.fmtRM(last12.sen)}</b></p>` : ''}`;
     }
+    // opened out, there is a way back at the top and at the bottom, so nobody has to scroll for it
+    if (!short && admin() && shown.length > 3) { const less = `<button class="link" type="button" data-all>${t('salShowLess')}</button>`; body = less + body + less; }
     body ||= `<p class="card muted">${t('salNone')}</p>`;
 
     const debt = app.S.loanDenied ? (admin() ? `<p class="card alert">${t('loanLocked')}</p>` : '') : loanView(app, loan(), owed());
@@ -89,7 +91,7 @@ export function salaryView(app) {
       ${(admin() ? [debt, body, pdf, more] : [pdf, debt, body]).join('')}</div>`;
     $('#salpdf', box).onclick = pdfSheet;
     wireLoan(app, box, owed(), () => loanSheet(app, who(), loan(), P.validSalaries(list())));
-    if ($('#salall', box)) $('#salall', box).onclick = () => { all_ = true; app.repaint(); };
+    box.querySelectorAll('[data-all]').forEach((b) => { b.onclick = () => { all_ = !all_; app.repaint(); }; });
     if ($('#salquick', box)) $('#salquick', box).onclick = () => quickSheet(due);
     if (admin()) { $('#saladd', box).onclick = addSheet; $('#salpast', box).onclick = pastSheet; $('#salcfg', box).onclick = cfgSheet; }
     box.querySelectorAll('[data-helper]').forEach((b) => { b.onclick = () => { picked = b.dataset.helper; all_ = false; app.repaint(); }; });

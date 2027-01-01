@@ -13,8 +13,8 @@ export const DAY_COLOURS = {
 };
 // From sunset to sunrise: [just after and just before, the middle of the night]
 export const NIGHT_COLOURS = {
-  bg: ['#2b2c38', '#101620'], card: ['#383a49', '#1d2533'], field: ['#434557', '#273143'], line: ['#575a6e', '#333d50'], ink: ['#f8f4ee', '#ece6de'], muted: ['#d4d6de', '#b0b8c5'],
-  accent: ['#167a73', '#12655f'], link: ['#a9e5dd', '#7bcfc5'], 'accent-soft': ['#3c3f4f', '#242c3b'], side: ['#30323f', '#161d29'],
+  bg: ['#332c2b', '#191412'], card: ['#433a38', '#292221'], field: ['#4e4441', '#342c2a'], line: ['#6a5b55', '#453a36'], ink: ['#f8f4ee', '#ece6de'], muted: ['#ded4cc', '#c2b4aa'],
+  accent: ['#167a73', '#12655f'], link: ['#a9e5dd', '#7bcfc5'], 'accent-soft': ['#483c39', '#322927'], side: ['#3a3230', '#221c1a'],
   warn: ['#f2c879', '#eabd6b'], 'warn-soft': ['#544322', '#3d3117'], danger: ['#ffaaa5', '#ff938d'], 'hol-soft': ['#553135', '#3f2327'],
   blue: ['#344457', '#263341'], rose: ['#543440', '#3f2730'], green: ['#354b3b', '#27382c'], lavender: ['#443c5b', '#322c44'], teal: ['#2f514e', '#233d3b'], peach: ['#573f2f', '#412f23'], olive: ['#484c2d', '#363920'], sand: ['#574a2f', '#423823'],
 };
