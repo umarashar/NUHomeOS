@@ -280,6 +280,19 @@ test('notifications: anyone at home can leave one, only the reader sees it', asy
   await assertFails(d.a.keepNotices([{ ...note, body: 'x'.repeat(501) }]));
 });
 
+test('home info: parents write it, everyone at home reads it', async () => {
+  const d = as(DAD), h = as(HELPER), s = as(SCREEN), x = as('stranger@example.com');
+  const info = { guestSsid: 'Guest', guestPass: 'example', homeSsid: '', homePass: '', address: 'Example Street', unit: '1', parking: '2', guestParking: '3' };
+  await assertSucceeds(d.a.setHomeInfo(info));
+  await assertSucceeds(read(h, 'settings/info'));
+  await assertSucceeds(read(s, 'settings/info'));
+  await assertFails(read(x, 'settings/info'));
+  await assertFails(h.a.setHomeInfo(info));
+  await assertFails(s.a.setHomeInfo(info));
+  await assertFails(d.a.setHomeInfo({ ...info, address: 'x'.repeat(301) }));
+  await assertFails(write(d, 'settings/info', { ...info, extra: 'no' }));
+});
+
 test('monthly tasks', async () => {
   const d = as(DAD), h = as(HELPER);
   await assertFails(d.a.addTask({ title: 'bad', who: '', repeat: 'monthly', day: 40 }));

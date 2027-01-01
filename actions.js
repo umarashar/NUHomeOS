@@ -81,6 +81,7 @@ export function createActions(store, ctx) {
 
     setLow: (lowSen) => logged(['setting', '', lowSen], set('settings', 'home', { lowSen })),
     setKids: ({ kids, missions, rewards }) => logged(['setting', 'Star missions'], set('settings', 'kids', { kids, missions, rewards })),
+    setHomeInfo: (v) => logged(['setting', 'Home Info'], set('settings', 'info', v)),
     setColours: (people) => logged(['setting', 'Colours'], set('settings', 'colours', { people })),
     setHouse: (h) => logged(['setting', 'Big screen'], set('settings', 'house', h)),
     setTonight: (v) => logged(['tonight', v.guest ? 'Guest Mode' : v.skip ? 'Skip Tonight' : v.later ? '+' + v.later + ' min' : ''],

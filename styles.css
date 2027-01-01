@@ -1685,3 +1685,14 @@ button.salnow { cursor: pointer; }
 .swipetray.one { width: 72px; }
 html.tv .swipetray.one { width: 92px; }
 .clearall { display: block; margin-left: auto; }
+
+/* home info */
+#homebtn[hidden] { display: none; }
+.homeinfo { display: grid; gap: 12px; }
+.homeinfo .card { margin: 0; }
+.wificard { text-align: center; }
+.wificard .chips { justify-content: center; }
+.wificard .qr { width: min(240px, 70vw); margin: 12px auto 8px; padding: 6px; border-radius: 18px; background: #fff; }
+.wificard .qr svg { display: block; width: 100%; height: auto; }
+.wificard .ssid { font-size: 1.25rem; font-weight: 700; margin: 6px 0 2px; overflow-wrap: anywhere; }
+.homeinfo .addr { white-space: pre-line; font-weight: 600; margin: 4px 0 10px; user-select: text; -webkit-user-select: text; }

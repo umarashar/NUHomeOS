@@ -195,7 +195,7 @@ service cloud.firestore {
       allow read: if isMember();
       allow create, update: if (id == 'home' && lowCash())
         || (id == 'kids' && kidsSetup()) || (id == 'push' && sender())
-        || (id == 'colours' && colours())
+        || (id == 'colours' && colours()) || (id == 'info' && homeInfo())
         || (id == 'house' && bigScreen()) || (id == 'tonight' && tonight());
     }
     function lowCash() {
@@ -205,6 +205,14 @@ service cloud.firestore {
     // which colour stands for whom, on every phone and the big screen
     function colours() {
       return isParent() && exactly(['people']) && request.resource.data.people is map && request.resource.data.people.size() <= 20;
+    }
+    // Wi-Fi, address and parking: typed in by parents, seen by everyone at home
+    function homeInfo() {
+      let d = request.resource.data;
+      return isParent()
+        && exactly(['guestSsid', 'guestPass', 'homeSsid', 'homePass', 'address', 'unit', 'parking', 'guestParking'])
+        && text(d.guestSsid, 32) && text(d.guestPass, 63) && text(d.homeSsid, 32) && text(d.homePass, 63)
+        && text(d.address, 300) && text(d.unit, 40) && text(d.parking, 40) && text(d.guestParking, 80);
     }
     function isTime(v) { return v is string && v.matches('^[0-2][0-9]:[0-5][0-9]$'); }
     // bedtime, azan and photo frame: the usual settings

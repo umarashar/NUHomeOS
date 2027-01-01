@@ -5,6 +5,7 @@ import { createActions, SHOP_CATS, SPEND_CATS } from './actions.js';
 
 import { $, esc, say, facts, remember, recall, openSheet, closeSheet, onSubmit, choice, toast, armed, confetti, closeOverlay, paintOverlay, syncChips } from './ui.js';
 import { salaryView } from './salary-ui.js';
+import { homeSheet } from './homeinfo.js';
 import { itemPic, taskPic, guessCat, SPEND_PIC, aisleShade, byAisle, itemIcon, aisleIcon, lineIcon, GRID } from './pictures.js';
 import { openPicker } from './picker.js';
 import { watchIcons, iconFor } from './emoji-icons.js';
@@ -42,12 +43,12 @@ const logReady = () => demo || recall('homeos-logok') === '1';
 const S = {
   user: null, me: null, owner: false, tab: 'today', filter: null, today: L.todayStr(),
   members: [], tasks: [], done: [], shopping: [], notes: [], box: null, entries: [], counts: [], meta: {},
-  home: null, dinner: null, kidsCfg: null, pushCfg: null, colourCfg: null, houseCfg: null, tonightCfg: null, kidStats: [], stars: [], thanksIn: [], thanksOut: [],
+  home: null, dinner: null, kidsCfg: null, pushCfg: null, colourCfg: null, houseCfg: null, tonightCfg: null, homeInfo: null, kidStats: [], stars: [], thanksIn: [], thanksOut: [],
   recipes: [], meals: [], photos: [], faces: [],
   events: [], inbox: [], inboxLimit: 60,
 };
 const EMPTY = () => ({ members: [], tasks: [], done: [], shopping: [], notes: [], box: null, entries: [], counts: [], meta: {},
-  home: null, dinner: null, kidsCfg: null, pushCfg: null, colourCfg: null, houseCfg: null, tonightCfg: null, kidStats: [], stars: [], thanksIn: [], thanksOut: [],
+  home: null, dinner: null, kidsCfg: null, pushCfg: null, colourCfg: null, houseCfg: null, tonightCfg: null, homeInfo: null, kidStats: [], stars: [], thanksIn: [], thanksOut: [],
   recipes: [], meals: [], photos: [], faces: [], events: [], inbox: [], inboxLimit: 60,
   salaries: [], salaryCfg: [], salaryLoans: [], loanDenied: false, salaryDenied: false, moneyView: 'petty' });
 let store, actions, fb, auth;
@@ -362,6 +363,7 @@ function startData() {
   else if (photosWanted || isPeek()) listenPhotos();
   listen('kidsCfg', { col: 'settings', id: 'kids' });
   listen('colourCfg', { col: 'settings', id: 'colours' });
+  listen('homeInfo', { col: 'settings', id: 'info' });
   listen('pushCfg', { col: 'settings', id: 'push' }, (cfg) => {
     refreshTimes(ctx);
     tellSender();
@@ -545,6 +547,7 @@ function buildShell() {
     <header class="top">
       <div><p class="muted small" id="date"></p><h1 id="title"></h1></div>
       <div class="topright"><span class="pill" id="status" hidden></span>
+      <button class="bell" data-act="homeInfo" id="homebtn" aria-label="${t('homeInfo')}">${svg('today')}</button>
       <button class="bell" data-act="tab" data-id="inbox" id="bell" aria-label="${t('inbox')}"></button>
       <button class="avatar" data-act="settings" id="avatar" aria-label="${t('settings')}"></button></div>
     </header>
@@ -630,6 +633,7 @@ function render() {
   const tabs = ['today', 'shopping', 'calendar', 'meals', ...(canMoney() || S.me.role === 'helper' ? ['money'] : [])];
   const unread = S.tab === 'inbox' ? 0 : S.inbox.filter((x) => !x.seen).length;
   $('#tabs').innerHTML = tabs.map((k) => `<button data-act="tab" data-id="${k}" class="${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''}>${svg(k)}<span>${t(k)}</span></button>`).join('');
+  $('#homebtn').hidden = S.tab !== 'today';
   $('#bell').innerHTML = svg('bell') + (unread ? `<b class="dot" role="img" aria-label="${unread}"></b>` : '');
   $('#bell').classList.toggle('on', S.tab === 'inbox');
   // a page being swiped into view stays on show
@@ -1504,6 +1508,7 @@ const handlers = {
   filterBack: () => { S.filter = null; schedule(); },
   filter: (id) => { S.filter = S.filter === id && id !== 'mine' && id !== 'routines' ? null : id; schedule(); },
   close: () => closeSheet(),
+  homeInfo: () => homeSheet(ctx),
   settings: () => { versionShown = false; openGroups.clear(); settingsSheet(); },
   turn: () => turnScreen(),
   addNote: () => noteSheet(),
