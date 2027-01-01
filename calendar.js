@@ -24,7 +24,8 @@ function setView(v) { view = v; remember('homeos-calview', v); }
 export const fmtClock = (hm) => (hm ? new Intl.DateTimeFormat(locale(), { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' }).format(new Date('2000-01-01T' + hm + ':00Z')) : t('allDay'));
 export const fmtHours = (e) => fmtClock(e.time) + (L.toMin(e.until) > L.toMin(e.time) ? ' – ' + fmtClock(e.until) : '');
 const forWhom = (app, e) => (e.who?.length ? e.who.map(app.nameOf).join(', ') : t('wholeFamily'));
-const repeats = (e) => (e.repeat === 'week' ? t('weekly') : e.repeat === 'year' ? t('everyYear') : '');
+const REPEATS = [['none', 'once'], ['day', 'daily'], ['week', 'weekly'], ['fortnight', 'fortnightly'], ['month', 'monthly'], ['year', 'everyYear']];
+const repeats = (e) => (e.repeat && e.repeat !== 'none' ? t(REPEATS.find(([k]) => k === e.repeat)?.[1] || 'once') : '');
 export const canChange = (app, e) => app.isParent() || e.addedBy === app.S.user;
 const mine = (e) => !only || !e.who?.length || e.who.includes(only);
 
@@ -65,7 +66,7 @@ function eventCard(app, e, day) {
     <span class="pic">${eventPic(e.title)}</span><h3>${say(e.title)}</h3>
     ${line('📅', to > from ? full(from) + ' – ' + full(to) : full(from))}
     ${line('🕒', fmtHours(e))}
-    ${line('🔁', repeats(e))}
+    ${line('🔁', repeats(e) && e.ends ? repeats(e) + ' · ' + L.cap(t('until', { date: app.fmtDate(e.ends) })) : repeats(e))}
     ${line('🔔', remindOf(e) ? t('rm' + remindOf(e)) : '')}
     ${line('👥', forWhom(app, e))}
     ${line('📍', e.place)}
@@ -303,27 +304,32 @@ const lengthName = (min) => (!min ? t('notSure') : min < 60 ? t('minutes', { n: 
 
 // `use` receives the details instead of saving them, for events that are not on the calendar yet.
 export function eventSheet(app, item, day, at = '', use = null) {
+  // Opened from one date of a series: change just that one, or every time.
+  const span = item && !use && item.repeat && item.repeat !== 'none' ? L.eventSpan(item, day) : null;
   const time = item ? item.time : at;
   const lasts = item && L.toMin(item.until) > L.toMin(item.time) ? L.toMin(item.until) - L.toMin(item.time) : 0;
   const lengths = [...new Set([...LENGTHS, lasts])].sort((a, b) => a - b);
   const who = new Set(item?.who || []);
   const people = app.people();
   const s = openSheet(t(item ? 'editEvent' : 'addEvent'), `<form class="stack evform"><div class="stack evcol">
+    ${span ? `<p class="label">${t('changeWhich')}</p>${choice('scope', [['one', t('onlyDate', { date: shortDate(app, span.from) })], ['all', t('everyTime')]], 'one')}` : ''}
     <div class="chips">${PRESETS.map((k) => `<button type="button" class="chip add" data-preset="${esc(t(k))}"><i class="em">${eventPic(t(k))}</i>${t(k)}</button>`).join('')}</div>
     <label>${t('eventWhat')}<input name="title" autocapitalize="words" maxlength="80" value="${esc(item?.title || '')}" required></label>
-    <label>${t('startDate')}<input name="date" type="date" value="${esc(item ? item.day : day)}" required></label>
+    <label>${t('startDate')}<input name="date" type="date" value="${esc(span ? span.from : item ? item.day : day)}" required></label>
     </div><div class="stack evcol">
     <p class="label">${t('eventTime')}</p>${choice('time', [...TIMES.map((x) => [x, fmtClock(x)]), ['other', t('otherTime')]], TIMES.includes(time) ? time : 'other')}
     <input name="clock" type="time" value="${esc(TIMES.includes(time) ? '' : time)}" aria-label="${t('otherTime')}">
     <p class="label">${t('eventWho')}</p><div class="chips">${people.map((p) => `<label class="chip radio ${who.has(p.id) ? 'on' : ''}"><input type="checkbox" name="who" value="${esc(p.id)}" ${who.has(p.id) ? 'checked' : ''}><span>${esc(p.name)}</span></label>`).join('')}</div>
     <p class="muted small">${t('eventWhoHint')}</p>
-    <details class="evmore" ${item && (item.place || item.note || item.until || item.end > item.day || item.repeat !== 'none' || remindOf(item) !== USUAL) ? 'open' : ''}><summary>${t('evMore')}</summary><div class="stack">
+    <details class="evmore" ${item && (item.place || item.note || item.until || item.end > item.day || item.repeat !== 'none' || item.count || remindOf(item) !== USUAL) ? 'open' : ''}><summary>${t('evMore')}</summary><div class="stack">
     <label>${t('where')}<input name="place" maxlength="120" autocomplete="off" value="${esc(item?.place || '')}"></label>
     <label>${t('details')}<textarea name="note" rows="2" maxlength="300">${esc(item?.note || '')}</textarea></label>
-    <label>${t('endDate')}<input name="end" type="date" value="${esc(item ? (item.end > item.day ? item.end : item.day) : day)}"></label>
+    <label>${t('endDate')}<input name="end" type="date" value="${esc(span ? span.to : item ? (item.end > item.day ? item.end : item.day) : day)}"></label>
     <p class="muted small">${t('endHint')}</p>
     <div id="howlong"><p class="label">${t('howLong')}</p>${choice('lasts', lengths.map((n) => [String(n), n % 30 ? t('minutes', { n }) : lengthName(n)]), String(lasts))}</div>
-    <p class="label">${t('repeat')}</p>${choice('repeat', [['none', t('once')], ['week', t('weekly')], ['year', t('everyYear')]], item?.repeat || 'none')}
+    <div id="repeating" class="stack"><p class="label">${t('repeat')}</p>${choice('repeat', REPEATS.map(([k, n]) => [k, t(n)]), item?.repeat || 'none')}
+    <label id="until">${t('repeatEnds')}<input name="ends" type="date" value="${esc(item?.ends || '')}"></label></div>
+    <label class="chip radio ${item?.count ? 'on' : ''}" id="counting"><input type="checkbox" name="count" ${item?.count ? 'checked' : ''}><span><i class="em">⏳</i>${t('countDown')}</span></label>
     <p class="label">${t('remindMe')}</p>${choice('remind', CHOICES.map((n) => [String(n), t('rm' + n)]), String(item ? remindOf(item) : USUAL))}
     <p class="muted small">${t('remindHint')}</p>
     </div></details></div>
@@ -358,6 +364,18 @@ export function eventSheet(app, item, day, at = '', use = null) {
   form.addEventListener('change', showLength);
   form.elements.clock.addEventListener('input', showLength);
   showLength();
+  const one = () => !!span && form.scope.value === 'one';
+  const showRepeat = () => { $('#repeating', s).hidden = one(); $('#until', s).hidden = form.repeat.value === 'none'; };
+  form.addEventListener('change', (ev) => {
+    // the dates shown follow the choice: this one, or the first of the series
+    if (ev.target.name === 'scope') {
+      first.value = one() ? span.from : item.day;
+      last.value = one() ? span.to : item.end > item.day ? item.end : item.day;
+      length = L.eventDays(item);
+    }
+    showRepeat();
+  });
+  showRepeat();
   s.querySelectorAll('[data-preset]').forEach((b) => { b.onclick = () => { form.elements.title.value = b.dataset.preset; }; });
   onSubmit(s, (f) => {
     const title = L.cap(f.title.value);
@@ -374,12 +392,18 @@ export function eventSheet(app, item, day, at = '', use = null) {
       repeat: f.repeat.value, place: f.place.value.trim(), note: f.note.value.trim(),
       remind: Number(f.remind.value),
     };
+    const ends = f.repeat.value !== 'none' ? f.ends.value : '';
+    if (!one() && ends && ends < date) return toast(t('badEnd'));
+    if (ends) v.ends = ends;
+    // left unsaid unless it was ever chosen, so birthdays go on counting by themselves
+    if (f.count.checked || item?.count !== undefined) v.count = f.count.checked;
     if (use) { closeSheet(); return use(v); }
-    app.saveEvent(item, v);
+    if (one()) app.saveOccurrence(item, span.from, { ...v, repeat: 'none', ends: '' });
+    else app.saveEvent(item, v);
     picked = date;
     closeSheet();
     app.repaint();
   });
   const del = $('#del', s);
-  if (del) del.onclick = () => { if (!app.armed(del)) return; app.removeEvent(item); closeSheet(); };
+  if (del) del.onclick = () => { if (!app.armed(del)) return; if (one()) app.removeOccurrence(item, span.from); else app.removeEvent(item); closeSheet(); };
 }

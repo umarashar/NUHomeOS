@@ -4,6 +4,8 @@ import { t, locale, getLang } from './i18n.js';
 import { $, esc, say, remember, recall, bigClock } from './ui.js';
 import * as L from './logic.js';
 import { itemIcon, taskPic, eventPic, byAisle, aisleShade, AISLES, GRID } from './pictures.js';
+import { countdownRow } from './countdown.js';
+import { weatherChip } from './weather.js';
 import { paintCalendar, resetCalendar, fmtHours, fmtClock } from './calendar.js';
 import { holidaysOn } from './holidays.js';
 import { initial, initials, shade, shadeOf } from './people.js';
@@ -29,8 +31,8 @@ export function turnScreen() {
 }
 
 let page = 'home';
-const MENU = [['home', '🏠', 'home'], ['calendar', '📅', 'calendar'], ['shopping', '🛒', 'shopping'], ['meals', '🍲', 'meals'], ['stars', '⭐', 'stars_'], ['photos', '🖼️', 'photos_'], ['ping', '👋', 'ping'], ['tonight', '🌙', 'tonight']];
-const ACTS = { photos: 'showPhotos', tonight: 'tonight' }; // these open over the page instead of being one
+const MENU = [['home', '🏠', 'home'], ['calendar', '📅', 'calendar'], ['shopping', '🛒', 'shopping'], ['meals', '🍲', 'meals'], ['stars', '⭐', 'stars_'], ['photos', '🖼️', 'photos_'], ['timers', '⏱️', 'timers'], ['ping', '👋', 'ping'], ['tonight', '🌙', 'tonight']];
+const ACTS = { photos: 'showPhotos', tonight: 'tonight', timers: 'timers' }; // these open over the page instead of being one
 export function setPage(app, next) {
   if (next === 'calendar') resetCalendar(app.S.today);
   resetPing(); resetPeriod(); resetMeals();
@@ -121,12 +123,12 @@ function home(app) {
   if (loose) for (const r of due) if (!known.has(r.task.who)) r.task = { ...r.task, who: '' };
   const notes = [...S.notes].sort((a, b) => b.at - a.at);
   return `<header class="walltop"><h1 class="clock">${bigClock(clock)}</h1><div><p class="date">${esc(app.fmtDate(S.today, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
-      ${holiday || tomorrow ? `<span class="pillbox"><i class="em">🌴</i>${esc((holiday ? '' : t('tomorrow') + ': ') + (holiday || tomorrow).name)}</span>` : ''}${needsTouch() ? `<span class="pillbox plain"><i class="em">🔈</i>${t('touchSound')}</span>` : ''}</div>${strip(app, 'wallprayers')}</header>
+      ${weatherChip()}${holiday || tomorrow ? `<span class="pillbox"><i class="em">🌴</i>${esc((holiday ? '' : t('tomorrow') + ': ') + (holiday || tomorrow).name)}</span>` : ''}${needsTouch() ? `<span class="pillbox plain"><i class="em">🔈</i>${t('touchSound')}</span>` : ''}</div>${strip(app, 'wallprayers')}</header>
     <div class="nexts">${cards[0] || `<button class="next big p-none" data-act="newEvent"><span class="pic">🌴</span><span class="words"><b>${t('nothingPlanned')}</b><span class="when">${t('tapToAdd')}</span></span></button>`}
       ${cards[1] || `<button class="next p-none" data-act="page" data-id="shopping"><span class="pic">🛒</span><span class="words"><small>${t('shopping')}</small><b>${esc(need ? t('toBuyCount', { n: need }) : t('listEmpty'))}</b></span></button>`}</div>
     <div class="persons ${Math.max(0, ...[...known, ''].map((id) => due.filter((r) => r.task.who === id).length)) <= 2 ? 'few' : ''} ${people.length + Number(loose) > 6 ? 'many' : ''} n${people.length + Number(loose)}" style="--n:${people.length + Number(loose)}">${people.map((p) => column(p.id, p.name, initial(app, p.id, 'mid'))).join('')}${loose ? column('', t('anyone'), '<span class="ini p-none mid">👥</span>') : ''}</div>
     <footer class="wallfoot"><button class="notecard p-sand" data-act="${notes.length ? 'wallNotes' : 'addNote'}"><span class="pic">📌</span><span class="words"><small>${t('notes')}${notes.length > 1 ? ` (${notes.length})` : ''}</small><b>${say(notes[0]?.text || t('noNotes'))}</b></span></button>
-      <button class="footbtn" data-act="addNote"><span class="pic">📝</span>${t('addNote')}</button><button class="footbtn" data-act="addTask"><span class="pic">✅</span>${t('addTask')}</button><button class="footbtn" data-act="newEvent"><span class="pic">📅</span>${t('addEvent')}</button></footer>`;
+      ${countdownRow(app)}<button class="footbtn" data-act="addNote"><span class="pic">📝</span>${t('addNote')}</button><button class="footbtn" data-act="addTask"><span class="pic">✅</span>${t('addTask')}</button><button class="footbtn" data-act="newEvent"><span class="pic">📅</span>${t('addEvent')}</button></footer>`;
 }
 
 /* ---------- shopping ---------- */

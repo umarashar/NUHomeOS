@@ -245,6 +245,11 @@ test('calendar: anyone at home can add, only parents or the adder can change', a
   await assertSucceeds(h.a.removeEvent(await by('Day off')));
   await assertFails(d.a.addEvent({ ...dinner, time: 'soon' }));
   await assertFails(d.a.addEvent({ ...dinner, repeat: 'daily' }));
+  // longer choices of repeat, an end to the series, dates taken out of it and a countdown
+  await assertSucceeds(d.a.addEvent({ ...dinner, title: 'Swim', repeat: 'fortnight', ends: '2099-06-01', count: true }));
+  await assertSucceeds(d.a.skipDate(await by('Swim'), '2099-01-15'));
+  await assertSucceeds(d.a.unskipDate(await by('Swim'), '2099-01-15'));
+  await assertFails(d.a.addEvent({ ...dinner, repeat: 'month', ends: 'someday' }));
   // a location and notes can go on an event, but not endless ones
   const extra = { title: 'Lunch', day: TODAY, time: '', who: [], repeat: 'none', live: true, addedBy: DAD };
   await assertSucceeds(d.store.batch([{ op: 'set', col: 'events', id: 'placed', data: { ...extra, place: 'KLCC', note: 'Level 2', at: d.store.now() } }]));

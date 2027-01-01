@@ -126,9 +126,12 @@ export function createActions(store, ctx) {
       merge('kidStats', kid.id, { spent: store.inc(reward.cost) })),
 
     addEvent: (e) => logged(['event_add', e.title], set('events', e.id || store.newId('events'), {
-      title: e.title, day: e.day, end: e.end || '', time: e.time || '', ...(e.until ? { until: e.until } : {}), who: e.who || [], repeat: e.repeat || 'none', ...(e.place ? { place: e.place } : {}), ...(e.note ? { note: e.note } : {}), ...(e.remind !== undefined && e.remind !== 1440 ? { remind: e.remind } : {}), live: true, addedBy: me(), at: store.now(),
+      title: e.title, day: e.day, end: e.end || '', time: e.time || '', ...(e.until ? { until: e.until } : {}), who: e.who || [], repeat: e.repeat || 'none', ...(e.place ? { place: e.place } : {}), ...(e.note ? { note: e.note } : {}), ...(e.remind !== undefined && e.remind !== 1440 ? { remind: e.remind } : {}), ...(e.ends ? { ends: e.ends } : {}), ...(e.count !== undefined ? { count: e.count } : {}), live: true, addedBy: me(), at: store.now(),
     })),
-    editEvent: (ev, v) => logged(['event_edit', v.title], upd('events', ev.id, { title: v.title, day: v.day, end: v.end || '', time: v.time, ...(v.until || ev.until ? { until: v.until || '' } : {}), who: v.who, repeat: v.repeat, ...(v.place || ev.place ? { place: v.place || '' } : {}), ...(v.note || ev.note ? { note: v.note || '' } : {}), ...(v.remind !== undefined && (v.remind !== 1440 || ev.remind !== undefined) ? { remind: v.remind } : {}) })),
+    editEvent: (ev, v) => logged(['event_edit', v.title], upd('events', ev.id, { title: v.title, day: v.day, end: v.end || '', time: v.time, ...(v.until || ev.until ? { until: v.until || '' } : {}), who: v.who, repeat: v.repeat, ...(v.place || ev.place ? { place: v.place || '' } : {}), ...(v.note || ev.note ? { note: v.note || '' } : {}), ...(v.remind !== undefined && (v.remind !== 1440 || ev.remind !== undefined) ? { remind: v.remind } : {}), ...(v.ends || ev.ends ? { ends: v.ends || '' } : {}), ...(v.count !== undefined ? { count: v.count } : {}) })),
+    // one date of a series, taken out or put back
+    skipDate: (ev, day) => logged(['event_edit', ev.title], upd('events', ev.id, { skip: [...new Set([...(ev.skip || []), day])].slice(-200) })),
+    unskipDate: (ev, day) => logged(['event_edit', ev.title], upd('events', ev.id, { skip: (ev.skip || []).filter((d) => d !== day) })),
     removeEvent: (ev) => logged(['event_remove', ev.title], upd('events', ev.id, { live: false })),
     restoreEvent: (ev) => logged(['event_add', ev.title], upd('events', ev.id, { live: true })),
 

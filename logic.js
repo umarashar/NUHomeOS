@@ -114,11 +114,17 @@ export function minuteOfDay(date) {
   return h * 60 + m;
 }
 
-// The family calendar. Weekly events come round on the same weekday from their first day, yearly ones on the same date.
+// The family calendar. Events can come round every day, week, two weeks (all from their first day), month or year (same date).
+// 'ends' is the last day a new one may start; 'skip' lists the starting dates that were taken out of the series.
 // An event with an end date covers every day up to it, and so does each time it comes round.
 function startsOn(e, day) {
+  if (day < e.day || (e.repeat !== 'none' && e.skip?.includes(day))) return false;
   if (day === e.day) return true;
-  if (day < e.day) return false;
+  if (e.ends && day > e.ends) return false;
+  if (e.repeat === 'day') return true;
+  if (e.repeat === 'fortnight') return daysBetween(e.day, day) % 14 === 0;
+  // the 31st falls on the last day of a shorter month
+  if (e.repeat === 'month') return day === monthDue(day, Number(e.day.slice(8)));
   if (e.repeat === 'week') return weekday(day) === weekday(e.day);
   // a 29 February date falls on the 28th in other years
   if (e.repeat === 'year') return day.slice(5, 7) === e.day.slice(5, 7) && day === monthDue(day, Number(e.day.slice(8)));
@@ -141,6 +147,22 @@ export function eventSpan(e, day) {
 export const eventOn = (e, day) => !!eventSpan(e, day);
 export const eventsOn = (events, day) => events.filter((e) => eventOn(e, day))
   .sort((a, b) => (a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title));
+
+// Days to go to the things worth counting down to, soonest first. Birthdays count themselves for the last month.
+const BIRTHDAY = /birthday|hari jadi|hari lahir|ulang tahun/i;
+export function countdowns(events, today, { most = 3, birthdayWithin = 30 } = {}) {
+  const out = [];
+  for (const e of events) {
+    const asked = !!e.count;
+    if (!asked && !(e.count === undefined && e.repeat === 'year' && BIRTHDAY.test(e.title))) continue;
+    const within = asked ? 400 : birthdayWithin;
+    for (let i = 0; i <= within; i++) {
+      const day = addDays(today, i);
+      if (eventSpan(e, day)?.from === day) { out.push({ e, day, days: i }); break; }
+    }
+  }
+  return out.sort((a, b) => a.days - b.days || a.e.title.localeCompare(b.e.title)).slice(0, most);
+}
 
 // Every task that falls on a day, for the calendar.
 export function tasksOn(tasks, day) {

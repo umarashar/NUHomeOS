@@ -29,6 +29,9 @@ import { VERSION } from './version.js';
 import { initPull } from './pull.js';
 import { initTabSwipe, placePill } from './tabswipe.js';
 import { initSwipe } from './swipe.js';
+import { countdownRow } from './countdown.js';
+import { initTimers, openTimers } from './timers.js';
+import { weatherChip, refreshWeather } from './weather.js';
 import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, openHoliday, fmtClock, calTitle } from './calendar.js';
 
 const demo = !firebaseConfig;
@@ -211,6 +214,18 @@ function saveEvent(item, v) {
 function addEvents(list) {
   for (const e of list) { act(actions.addEvent(e)); tellFamily('event', e.id, e); }
   toast(t(list.length === 1 ? 'mgDoneOne' : 'mgDone', { n: list.length }), () => { for (const e of list) { act(actions.removeEvent(e)); outbox.drop(e.id); } });
+}
+// One date of a series becomes an event of its own, or goes altogether.
+function saveOccurrence(item, from, v) {
+  const id = store.newId('events');
+  act(actions.skipDate(item, from));
+  act(actions.addEvent({ ...v, id, repeat: 'none' }));
+  tellFamily('eventChange', id, v);
+  toast(t('saved'));
+}
+function removeOccurrence(item, from) {
+  act(actions.skipDate(item, from));
+  toast(item.title + ' ×', () => act(actions.unskipDate({ ...item, skip: [...(item.skip || []), from] }, from)));
 }
 function removeEvent(item) {
   act(actions.removeEvent(item));
@@ -514,8 +529,10 @@ function buildShell() {
       <section id="scr-today">
         <div id="people"></div>
         <div id="alerts"></div>
+        <div id="weather"></div>
         <div id="prayers"></div>
         <div id="notes"></div>
+        <div id="countdowns"></div>
         <div id="schedule"></div>
         <div id="dinnertoday"></div>
         <div class="sectionhead"><h2>${t('tasks')}</h2><div class="seg" id="filter"></div></div>
@@ -725,11 +742,14 @@ function renderToday() {
     <button class="tile" data-act="kids"><span class="pic">⭐</span><span>${t('stars')}</span></button>
     ${isAdmin() ? `<button class="tile" data-act="tonight"><span class="pic">🌙</span><span>${t('tonight')}</span></button>` : ''}
     <button class="tile" data-act="photos"><span class="pic">🖼️</span><span>${t('photoFrame')}</span></button>
-    <button class="tile" data-act="magic"><span class="pic">✨</span><span>${t('magic')}</span></button></div>
+    <button class="tile" data-act="magic"><span class="pic">✨</span><span>${t('magic')}</span></button>
+    <button class="tile" data-act="timers"><span class="pic">⏱️</span><span>${t('timers')}</span></button></div>
     ${isParent() && S.kidsCfg ? `<p class="center"><button class="link" data-act="kidsSetup"><i class="em">⚙︎</i>${t('manage')}</button></p>` : ''}`;
 }
 // What is on today, and the next thing after it when the day is quiet.
 function renderSchedule() {
+  $('#weather').innerHTML = weatherChip();
+  $('#countdowns').innerHTML = countdownRow(ctx);
   const today = L.eventsOn(S.events, S.today).sort((a, b) => Number(!a.time) - Number(!b.time));
   const later = today.length < 2 ? L.upcoming(S.events, S.today, 1440, { most: 6 }).filter((x) => x.day > S.today)[0] : null;
   const rows = holidayRows(S.today) + today.map((e) => eventRow(ctx, e, S.today)).join('');
@@ -1480,6 +1500,7 @@ const handlers = {
     setTimeout(() => { startNow(); saverTick(ctx, false); }, 400);
   },
   magic: () => { closeSheet(); openMagic(ctx); },
+  timers: () => { closeSheet(); openTimers(); },
   meal: (id) => mealSheet(ctx, id),
   planDinner: () => planSheet(ctx, S.today, 'dinner'),
   planWeek: () => openWeek(ctx),
@@ -1587,7 +1608,7 @@ document.addEventListener('click', (e) => {
 
 // What the other screens (shop mode, missions, dinner wheel, family screen) need from here.
 const ctx = {
-  S, isParent, canMoney, nameOf, fmtDate, fmtTime, act, armed, saveEvent, removeEvent, colours, family, toast,
+  S, isParent, canMoney, nameOf, fmtDate, fmtTime, act, armed, saveEvent, removeEvent, saveOccurrence, removeOccurrence, colours, family, toast,
   // notifications list and phone, the list alone, or the phone alone
   deliver: (messages) => deliver(messages),
   keep: (messages) => actions.keepNotices(messages).catch((err) => console.error('notice', err)),
@@ -1627,6 +1648,11 @@ if (window.visualViewport) {
 
 initSwipe(ctx);
 initPull(() => outbox.flush());
+initTimers();
+const lookOutside = () => { if (S.me) refreshWeather(() => schedule()); };
+setInterval(lookOutside, 60000);
+document.addEventListener('visibilitychange', lookOutside);
+setTimeout(lookOutside, 1500);
 initTabSwipe(() => !!S.me, {
   peek(tab) {
     const page = $('#scr-' + tab);

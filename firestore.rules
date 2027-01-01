@@ -66,7 +66,7 @@ service cloud.firestore {
     // the family calendar: anyone in the house can add, including at the family screen
     function goodEvent(d) {
       // 'end' is the last day of something longer than a day; events saved before it existed have none
-      return d.keys().hasOnly(['title', 'day', 'end', 'time', 'until', 'who', 'repeat', 'live', 'addedBy', 'at', 'place', 'note', 'remind'])
+      return d.keys().hasOnly(['title', 'day', 'end', 'time', 'until', 'who', 'repeat', 'live', 'addedBy', 'at', 'place', 'note', 'remind', 'ends', 'skip', 'count'])
         && d.keys().hasAll(['title', 'day', 'time', 'who', 'repeat', 'live', 'addedBy', 'at'])
         && filled(d.title, 80) && isDay(d.day)
         // where it is, and anything worth remembering; both optional
@@ -76,7 +76,12 @@ service cloud.firestore {
         // when it finishes; events saved before this existed have none
         && (d.get('until', '') == '' || (d.until is string && d.until.matches('^[0-2][0-9]:[0-5][0-9]$')))
         && d.who is list && d.who.size() <= 14
-        && d.repeat in ['none', 'week', 'year']
+        && d.repeat in ['none', 'day', 'week', 'fortnight', 'month', 'year']
+        // when a series stops, and the dates taken out of it; both optional
+        && (d.get('ends', '') == '' || isDay(d.get('ends', '')))
+        && d.get('skip', []) is list && d.get('skip', []).size() <= 200
+        // shown on Home with the days left
+        && d.get('count', false) is bool
         // minutes before to remind the people it is for; left out means one day
         && d.get('remind', 1440) in [0, 5, 30, 60, 1440, 2880]
         && d.live is bool;
@@ -90,7 +95,7 @@ service cloud.firestore {
       // parents, or whoever added it
       allow update: if isMember() && (isParent() || resource.data.addedBy == me())
         && goodEvent(request.resource.data)
-        && changed().hasOnly(['title', 'day', 'end', 'time', 'until', 'who', 'repeat', 'live', 'place', 'note', 'remind']);
+        && changed().hasOnly(['title', 'day', 'end', 'time', 'until', 'who', 'repeat', 'live', 'place', 'note', 'remind', 'ends', 'skip', 'count']);
     }
 
     // Each person's own list of notifications. Others can only drop a message in; only the reader sees it.

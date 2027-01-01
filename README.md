@@ -147,6 +147,15 @@ Events have a location with **Waze** and **Google Maps** buttons. Type the place
 
 After updating, **publish `firestore.rules` again**, or saving a location or note is refused.
 
+## Repeats, countdowns, timers and weather
+
+- Events can repeat every day, week, two weeks, month or year, with an optional last date. Open one date of a series to change or remove just that one.
+- **Count Down to This** shows the days left on Home. Yearly events named as birthdays show by themselves a month ahead.
+- Timers ring only on the device that started them, while the app is open.
+- The weather comes from Open-Meteo, which is sent the home coordinates rounded to about 1 km.
+
+After updating, **publish `firestore.rules` again**, or the new repeat choices, countdowns and single-date changes are refused.
+
 ## Magic Import
 
 Today → **Magic Import**: a photo, screenshot, PDF or pasted message becomes calendar events. Check them before adding. **Our Recipes → New Recipe → Read from a Photo** does the same for a recipe. It needs the Workers AI binding below. Reading is done by an AI model on your own Cloudflare account, and it can misread, so check dates and times. Do not send anything with IC numbers or bank details.

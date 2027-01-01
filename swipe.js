@@ -4,6 +4,7 @@ import { t } from './i18n.js';
 import { esc } from './ui.js';
 import { lineIcon } from './pictures.js';
 import { canChange, eventSheet } from './calendar.js';
+import * as L from './logic.js';
 
 const ITEM = '[data-ev], .next[data-act="event"]';
 const GAP = 8;
@@ -62,15 +63,18 @@ function build(el, armed) {
     const del = tray.querySelector('.swipedel');
     const arm = () => {
       del.dataset.armed = '1';
-      del.querySelector('span').textContent = t(event.repeat && event.repeat !== 'none' ? 'swipeAll' : 'swipeSure');
+      del.querySelector('span').textContent = t('swipeSure');
     };
     if (armed) arm();
-    tray.querySelector('.swipeedit').onclick = () => { close(); eventSheet(app, event, event.day); };
+    tray.querySelector('.swipeedit').onclick = () => { close(); eventSheet(app, event, el.dataset.on || el.dataset.id?.split('|')[1] || event.day); };
     // a second tap, as everywhere else in the app; the Undo message follows
     del.onclick = () => {
       if (!del.dataset.armed) return arm();
       close();
-      app.removeEvent(event);
+      // in a series only the date swiped goes; the whole series is removed from Edit
+      const on = el.dataset.on || el.dataset.id?.split('|')[1];
+      const span = event.repeat && event.repeat !== 'none' && on ? L.eventSpan(event, on) : null;
+      if (span) app.removeOccurrence(event, span.from); else app.removeEvent(event);
     };
   }
   return tray;

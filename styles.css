@@ -1439,3 +1439,25 @@ html.night .swipeseam { --seam: #000; }
 .tabs.dragging::before { transition: none; }
 .tabs.nopill::before { display: none; }
 @media (prefers-reduced-motion: reduce) { .tabs::before { transition: none; } }
+
+/* weather, countdowns and timers */
+.weather { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: var(--card); color: var(--muted); font-size: 0.9rem; }
+.weather b { color: var(--ink, inherit); font-size: 1.05rem; }
+#weather { text-align: center; margin: 0 0 10px; }
+#weather:empty, #countdowns:empty { display: none; }
+.countdowns { display: flex; gap: 10px; overflow-x: auto; margin: 10px 0; scrollbar-width: none; }
+.countdown { flex: 1 0 150px; max-width: 260px; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 14px; border: 0; border-radius: 18px; background: var(--card); color: inherit; font: inherit; }
+.countdown .pic { font-size: 1.6rem; }
+.countdown b, .countdown small { display: block; }
+.countdown small { opacity: 0.8; font-size: 0.85rem; }
+html.tv .wall .countdowns { margin: 0; flex: 0 1 auto; max-width: 42%; min-width: 0; }
+html.tv .wall .countdown { flex: 1 0 200px; }
+#timerpill { position: fixed; z-index: 19; left: 16px; bottom: calc(86px + env(safe-area-inset-bottom)); border: 0; border-radius: 999px; padding: 10px 16px; background: var(--accent); color: #fff; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
+html.tv #timerpill { left: auto; right: 24px; top: 24px; bottom: auto; font-size: 1.6rem; }
+body.locked #timerpill { display: none; }
+.timers .tleft { font-size: 1.3rem; font-variant-numeric: tabular-nums; margin-right: 12px; }
+.timers .chips .chip { flex: 1 0 28%; justify-content: center; }
+#timerring { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(0, 0, 0, 0.7); padding: 24px; }
+#timerring > div { background: var(--bg, #222); border-radius: 28px; padding: 32px 40px; text-align: center; min-width: min(340px, 100%); }
+#timerring .pic { font-size: 4rem; display: block; }
+#timerring .btn { min-width: 180px; min-height: 56px; font-size: 1.2rem; }

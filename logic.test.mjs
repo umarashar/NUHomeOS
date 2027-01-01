@@ -392,3 +392,25 @@ test('the version shown in Settings is the one the app is saved under', async ()
   const { VERSION } = await import('./version.js');
   assert.match(readFileSync('sw.js', 'utf8'), new RegExp(`homeos-v${VERSION}'`));
 });
+
+test('events can repeat more ways, stop, and lose single dates', () => {
+  const at = (repeat, extra = {}) => ({ day: '2027-01-31', title: 'x', repeat, ...extra });
+  assert.equal(L.eventOn(at('day'), '2027-02-03'), true);
+  assert.equal(L.eventOn(at('fortnight'), '2027-02-07'), false);
+  assert.equal(L.eventOn(at('fortnight'), '2027-02-14'), true);
+  assert.equal(L.eventOn(at('month'), '2027-02-28'), true); // a shorter month
+  assert.equal(L.eventOn(at('week', { ends: '2027-02-07' }), '2027-02-14'), false);
+  assert.equal(L.eventOn(at('week', { skip: ['2027-02-07'] }), '2027-02-07'), false);
+  assert.equal(L.eventOn(at('week', { skip: ['2027-01-31'] }), '2027-01-31'), false);
+  assert.equal(L.eventOn(at('none', { skip: ['2027-01-31'] }), '2027-01-31'), true); // no longer a series
+});
+
+test('countdowns show what was asked for, and birthdays a month ahead', () => {
+  const events = [
+    { id: 'a', title: 'Trip', day: '2027-03-20', repeat: 'none', count: true },
+    { id: 'b', title: 'Ali Birthday', day: '2020-01-12', repeat: 'year' },
+    { id: 'c', title: 'Mum Birthday', day: '2020-06-01', repeat: 'year' },
+    { id: 'd', title: 'Sam Birthday', day: '2020-01-05', repeat: 'year', count: false },
+  ];
+  assert.deepEqual(L.countdowns(events, '2027-01-01').map((x) => [x.e.id, x.days]), [['b', 11], ['a', 78]]);
+});
