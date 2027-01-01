@@ -10,7 +10,7 @@ import { fmtClock } from './calendar.js';
 
 const minuteNow = () => L.minuteOfDay(new Date());
 const clockOf = (min) => fmtClock(L.toHM(min)).replace(/ /g, '\u00a0');
-export const bedNow = (app) => (app.kids().length ? L.bedtimeAt(app.house(), app.tonight(), minuteNow()) : null);
+export const bedNow = (app) => (app.kids().some((k) => !k.off) ? L.bedtimeAt(app.house(), app.tonight(), minuteNow()) : null);
 
 // Everything not mentioned stays as it is; a choice made on an earlier evening is dropped.
 export function setTonight(app, change) {
@@ -82,7 +82,7 @@ export function bedChimes(app, bed) {
   chime({ on: [523, 659, 784, 1047], soon: [784, 659], night: [659, 523, 392] }[bed.stage]);
 }
 export function bedPage(app, box, bed) {
-  const kids = app.kids();
+  const kids = app.kids().filter((k) => !k.off);
   if (bed.stage === 'night') {
     const names = kids.map((k) => L.shortName(k.name));
     const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' ' + t('and') + ' ' + names.at(-1) : names[0];

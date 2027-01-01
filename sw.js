@@ -1,5 +1,5 @@
 // Keeps the app opening with no signal. Newest files when online, saved copy otherwise.
-const CACHE = 'homeos-v66';
+const CACHE = 'homeos-v67';
 const FILES = ['./', './index.html', './styles.css', './app.js', './boot.js', './timers.js', './weather.js', './countdown.js', './feed.js', './i18n.js', './logic.js', './actions.js',
   './store-firebase.js', './store-demo.js', './config.js', './firebase.js', './manifest.webmanifest',
   './ui.js', './salary.js', './salary-ui.js', './statement.js', './pdf.js', './pictures.js', './icons.js', './emoji-icons.js', './picker.js', './push.js', './fun.js', './shop.js', './kids.js', './bigscreen.js', './calendar.js', './swipe.js', './reminders.js', './usage.js', './version.js', './pull.js', './tabswipe.js', './daylight.js', './outbox.js', './holidays.js', './people.js', './ping.js', './solat.js', './prayers.js', './mealplan.js', './meals.js', './starters.js', './tonight.js', './saver.js', './film.js', './photos.js', './magic.js', './nunito.woff2', './emoji.woff2',

@@ -174,6 +174,8 @@ const S = {
   feedSubscribe: ['Subscribe', 'Langgan', 'Berlangganan'],
   feedFail: ['Could not get the link. Try again.', 'Pautan tidak dapat diambil. Cuba lagi.', 'Tautan tidak bisa diambil. Coba lagi.'],
   anytime: ['Anytime', 'Bila-bila Masa', 'Kapan Saja'],
+  routinesOn: ['Routines On', 'Rutin Hidup', 'Rutinitas Aktif'],
+  routinesOff: ['Routines Off', 'Rutin Mati', 'Rutinitas Mati'],
   timerNew: ['New Timer', 'Pemasa Baharu', 'Timer Baru'],
   timerNone: ['No timers running. Press ＋ to start one.', 'Tiada pemasa. Tekan ＋ untuk mula.', 'Belum ada timer. Tekan ＋ untuk mulai.'],
   timerEnds: ['Ends {time}', 'Tamat {time}', 'Selesai {time}'],

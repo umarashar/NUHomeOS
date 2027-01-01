@@ -85,7 +85,7 @@ const member = (id) => S.members.find((m) => m.id === id);
 const lowLimit = () => S.home?.lowSen ?? 5000;
 // Children have no login, so a task for one is filed as "kid:" and their id.
 const forKid = (id) => !!id && id.startsWith('kid:');
-const kids = () => (S.kidsCfg?.kids || []).map((k) => ({ id: 'kid:' + k.id, name: k.name }));
+const kids = () => (S.kidsCfg?.kids || []).map((k) => ({ id: 'kid:' + k.id, name: k.name, off: !!k.off }));
 const nameOf = (id) => member(id)?.name || (forKid(id) ? kids().find((k) => k.id === id)?.name || t('anyone') : (id || '').split('@')[0]);
 // The big screen is not a person: nobody can tell who tapped it.
 const byWhom = (key, id) => (member(id)?.role === 'screen' ? t(key + 'Screen') : t(key, { name: nameOf(id) }));
@@ -125,7 +125,7 @@ function deliver(messages) {
 function tellSender() {
   if (demo || !push.ready() || isPeek() || !(isAdmin() || isScreen())) return;
   const h = house(), n = S.tonightCfg;
-  const body = { bed: { on: h.bedOn && kids().length > 0, start: h.bedStart, end: h.bedEnd }, night: n ? { date: n.date, later: n.later || 0, off: !!(n.skip || n.guest) } : null };
+  const body = { bed: { on: h.bedOn && kids().some((k) => !k.off), start: h.bedStart, end: h.bedEnd }, night: n ? { date: n.date, later: n.later || 0, off: !!(n.skip || n.guest) } : null };
   const key = JSON.stringify(body);
   if (recall('homeos-sender') === key) return;
   push.call('/house', body).then(() => remember('homeos-sender', key)).catch((err) => console.error('sender', err));
@@ -780,7 +780,8 @@ function renderToday() {
     }).join('');
     today = list(kidLines + visible.map((r) => row(r)).join(''));
   }
-  $('#tasks').innerHTML = (today || `<p class="card muted">${t('noTasks')}</p>`) +
+  const back = who ? `<div class="backrow"><button type="button" class="btn small" data-act="filterBack">‹ ${t('everyone')}</button><b>${esc(nameOf(who))}</b></div>` : '';
+  $('#tasks').innerHTML = back + (today || `<p class="card muted">${t('noTasks')}</p>`) +
     (upcoming.length ? `<h3>${t('comingUp')}</h3><ul class="pills">${upcoming.slice(0, 10).map((r) => row(r, true)).join('')}</ul>` : '');
   $('#taskadd').innerHTML = isParent() ? `<button class="btn wide" data-act="addTask"><i class="em">＋</i>${t('addTask')}</button>` : '';
   $('#funrow').innerHTML = `<div class="tiles two">
@@ -1478,6 +1479,7 @@ const handlers = {
   newEvent: () => eventSheet(ctx, null, isScreen() || S.tab === 'calendar' ? pickedDay(ctx) : S.today),
   olderNotices: () => { S.inboxLimit += 100; startData(); },
   // tapping a person shows just their tasks; tapping again shows everyone
+  filterBack: () => { S.filter = 'all'; schedule(); },
   filter: (id) => { S.filter = S.filter === id && id !== 'mine' ? 'all' : id; schedule(); },
   close: () => closeSheet(),
   settings: () => { versionShown = false; openGroups.clear(); settingsSheet(); },

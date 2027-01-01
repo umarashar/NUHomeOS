@@ -31,6 +31,8 @@ export function config(app) {
   return { kids: saved.kids || [], rewards: saved.rewards || [], missions: sorted ? missions : [...ROUTINES.map(made), ...missions.filter((m) => m.id !== 'bed').map((m) => ({ ...m, when: 'chores' }))] };
 }
 export const PERIOD_PIC = { morning: '⛅', afternoon: '☀️', bed: '🌙', chores: '🧹' };
+// The children who do routines: a little one can be in the family before starting them.
+export const routineKids = (cfg) => cfg.kids.filter((k) => !k.off);
 const inPeriod = (cfg, p) => cfg.missions.filter((m) => periodOf(m) === p).sort((x, y) => (p === 'chores' ? (x.time || '99').localeCompare(y.time || '99') : 0));
 const gotSet = (app) => new Set(app.S.stars.map((x) => x.id));
 // One child's four bedtime steps, for the bedtime page.
@@ -43,7 +45,7 @@ export function bedList(app, kidId) {
 // A child's steps for this part of the day, then the chores: what sits beside their tasks on Home.
 export function routineRows(app, kidId) {
   const cfg = config(app), done = gotSet(app), kid = { id: kidId };
-  if (!cfg.kids.some((k) => k.id === kidId)) return { part: '', now: [], anytime: [] };
+  if (!routineKids(cfg).some((k) => k.id === kidId)) return { part: '', now: [], anytime: [] };
   const part = periodNow(minuteOfDay(new Date()));
   const rows = (p) => inPeriod(cfg, p).map((m) => ({ id: m.id, name: m.name, pic: m.pic || taskPic(m.name), done: done.has(starKey(app, kid, m)) }));
   return { part, now: rows(part), anytime: rows('chores') };
@@ -112,7 +114,8 @@ function wire(app, box, cfg) {
 // On the family screen: every child side by side.
 export function starsPage(app, box) {
   const cfg = config(app);
-  const html = cfg.kids.length ? `<div class="kidpanels" style="--n:${Math.min(cfg.kids.length, 3)}">${cfg.kids.map((k) => panel(app, cfg, k)).join('')}</div>` : `<p class="card calm"><i class="em">⭐</i>${t('kidsAsk')}</p>`;
+  const on = routineKids(cfg);
+  const html = on.length ? `<div class="kidpanels" style="--n:${Math.min(on.length, 3)}">${on.map((k) => panel(app, cfg, k)).join('')}</div>` : `<p class="card calm"><i class="em">⭐</i>${t('kidsAsk')}</p>`;
   if (box.lastHtml === html) return;
   const at = [...box.querySelectorAll('[data-keep]')].map((x) => x.scrollTop);
   box.innerHTML = html;
@@ -123,15 +126,17 @@ export function starsPage(app, box) {
 
 export function openKids(app) {
   resetPeriod();
-  if (!app.S.kidsCfg?.kids?.length) return app.isParent() ? kidsSheet(app) : toast(t('kidsAsk'));
+  if (!app.S.kidsCfg?.kids?.some((k) => !k.off)) return app.isParent() ? kidsSheet(app) : toast(t('kidsAsk'));
   let current = null;
   openOverlay('kids', (box) => {
     const cfg = config(app);
-    const kid = cfg.kids.find((k) => k.id === current) || cfg.kids[0];
+    const on = routineKids(cfg);
+    const kid = on.find((k) => k.id === current) || on[0];
+    if (!kid) return; // the last one was switched off on another phone
     if (!kid) return closeOverlay();
     const p = kidProgress(app.S.kidStats.find((x) => x.id === kid.id));
     box.innerHTML = `<div class="fullin ${shade(app, 'kid:' + kid.id)}">
-      <div class="fullhead"><div class="chips">${cfg.kids.length > 1 ? cfg.kids.map((k) => `<button class="chip ${shade(app, 'kid:' + k.id)} ${k.id === kid.id ? 'on' : ''}" data-kid="${esc(k.id)}" aria-pressed="${k.id === kid.id}">${esc(k.name)}</button>`).join('') : ''}</div>
+      <div class="fullhead"><div class="chips">${on.length > 1 ? on.map((k) => `<button class="chip ${shade(app, 'kid:' + k.id)} ${k.id === kid.id ? 'on' : ''}" data-kid="${esc(k.id)}" aria-pressed="${k.id === kid.id}">${esc(k.name)}</button>`).join('') : ''}</div>
         <button class="btn holdbtn" id="exit"><i class="em">🔒</i>${t('holdExit')}</button></div>
       ${panel(app, cfg, kid, `<div class="track" role="img" aria-label="${p.step} / 10"><span class="rocket" style="left:${p.step * 8.5}%">🚀</span><span class="moon">🌙</span></div><p class="center">${t('level', { n: p.level })}</p>
       <div class="badges">${BADGES.map(([k]) => `<span class="${p.badges.includes(k) ? 'got' : ''}"><i class="em">🏅</i>${t(k)}</span>`).join('')}</div>`)}
@@ -161,7 +166,7 @@ export function addKid(app, typed) {
 // Parents: names, missions, rewards, and handing a reward over.
 export function kidsSheet(app, draft) {
   const cfg = draft || config(app);
-  const line = (list, x, label) => `<li class="row"><div class="main"><span class="title">${label}</span></div><button class="iconbtn" data-drop="${list}" data-id="${esc(x.id)}" aria-label="${t('remove')}: ${esc(x.name)}">×</button></li>`;
+  const line = (list, x, label, extra = '') => `<li class="row"><div class="main"><span class="title">${label}</span></div>${extra}<button class="iconbtn" data-drop="${list}" data-id="${esc(x.id)}" aria-label="${t('remove')}: ${esc(x.name)}">×</button></li>`;
   const adder = (list, hint, extra = '') => `<form class="addrow" data-list="${list}" autocomplete="off"><input name="name" autocapitalize="words" maxlength="40" placeholder="${t(hint)}" aria-label="${t(hint)}">${extra}<button class="btn">${t('add')}</button></form>`;
   const give = cfg.kids.map((kid) => {
     const p = kidProgress(app.S.kidStats.find((x) => x.id === kid.id));
@@ -170,13 +175,13 @@ export function kidsSheet(app, draft) {
       <div class="chips">${can.map((r) => `<button class="chip add" data-give="${esc(r.id)}" data-kid="${esc(kid.id)}"><i class="em">🎁</i>${t('giveReward')}: ${esc(r.name)} (${r.cost} <i class="em">⭐</i>)</button>`).join('')}</div></div>`;
   }).join('');
   const s = openSheet(t('stars'), `${give}
-    <h3>${t('kidNames')}</h3><ul class="card list">${cfg.kids.map((k) => line('kids', k, esc(k.name))).join('')}</ul>${adder('kids', 'kidNameHint')}
+    <h3>${t('kidNames')}</h3><ul class="card list">${cfg.kids.map((k) => line('kids', k, esc(k.name), `<button class="chip ${k.off ? '' : 'on'}" data-routines="${esc(k.id)}" aria-pressed="${!k.off}">${t(k.off ? 'routinesOff' : 'routinesOn')}</button>`)).join('')}</ul>${adder('kids', 'kidNameHint')}
     <h3>${t('stars')}</h3>${PERIODS.map((p) => { const list = inPeriod(cfg, p); return list.length ? `<p class="label partname"><i class="em">${PERIOD_PIC[p]}</i>${t('pd_' + p)}</p><ul class="card list">${list.map((m) => line('missions', m, `<i class="em">${esc(m.pic || taskPic(m.name))}</i>${esc(m.name)}${m.time ? ` · ${esc(fmtClock(m.time))}` : ''}`)).join('')}</ul>` : ''; }).join('')}
     <form class="stack card" data-list="missions" autocomplete="off"><input name="name" autocapitalize="words" maxlength="40" placeholder="${t('missionHint')}" aria-label="${t('missionHint')}">
       ${choice('when', PERIODS.map((p) => [p, t('pd_' + p)]), 'morning')}<label id="mtime" hidden>${t('timeOptional')}<input type="time" name="time"></label><button class="btn primary">${t('add')}</button></form>
     <h3>${t('rewards')}</h3><ul class="card list">${cfg.rewards.map((r) => line('rewards', r, `${esc(r.name)} · ${r.cost} <i class="em">⭐</i>`)).join('')}</ul>
     ${adder('rewards', 'rewardHint', `<input name="cost" class="qty" inputmode="numeric" placeholder="${t('cost')}" aria-label="${t('cost')}">`)}
-    ${cfg.kids.length ? `<button class="btn primary wide" id="play"><i class="em">⭐</i>${t('play')}</button>` : ''}`);
+    ${routineKids(cfg).length ? `<button class="btn primary wide" id="play"><i class="em">⭐</i>${t('play')}</button>` : ''}`);
   const save = (next) => { app.act(app.actions().setKids(next)); kidsSheet(app, next); };
   const room = { kids: 6, missions: 40, rewards: 12 };
   $('form[data-list=missions]', s).addEventListener('change', (e) => { if (e.target.name === 'when') $('#mtime', s).hidden = e.target.value !== 'chores'; });
@@ -199,6 +204,9 @@ export function kidsSheet(app, draft) {
       save({ ...cfg, [list]: cfg[list].filter((x) => x !== gone) });
       toast(gone.name + ' ×', () => save(cfg));
     };
+  });
+  s.querySelectorAll('[data-routines]').forEach((b) => {
+    b.onclick = () => save({ ...cfg, kids: cfg.kids.map((k) => (k.id === b.dataset.routines ? { ...k, off: !k.off } : k)) });
   });
   s.querySelectorAll('[data-give]').forEach((b) => {
     b.onclick = () => {
