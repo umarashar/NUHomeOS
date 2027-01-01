@@ -22,12 +22,12 @@ export const NIGHT_COLOURS = {
 // Eight digits are a colour and how solid it is.
 const GLOW_NAMES = ['glow-warm', 'glow-soft', 'glow-cool', 'edge', 'shade', 'din1', 'din2', 'din3'];
 const look = (...v) => Object.fromEntries(GLOW_NAMES.map((name, i) => [name, v[i]]));
-const DIM = look('#cf8f7a8c', '#d3a09099', '#6aa29c73', '#ffffffb3', '#5e382c24', '#a25a45', '#8a4a43', '#69404b');
-const MORNING = look('#eea48073', '#efc0a68c', '#6cc3ba80', '#ffffffd9', '#5e382c1c', '#ac614a', '#975249', '#764751');
-const NOON = look('#eea48066', '#efc0a680', '#70c2b986', '#ffffffd9', '#5e382c1c', '#ac614a', '#975249', '#764751');
-const AFTERNOON = look('#ec9c7a8c', '#efbba099', '#78bdb46b', '#ffffffd9', '#5e382c1c', '#ac614a', '#975249', '#764751');
-const TWILIGHT = look('#a05c4c8c', '#7c4c4980', '#22706e6b', '#dce8ff29', '#0000004d', '#93573f', '#774746', '#573848');
-const MIDNIGHT = look('#7a43396b', '#563a3c66', '#1d5c5e61', '#dce8ff21', '#00000052', '#84493a', '#673d40', '#4a2f40');
+const DIM = look('#cf8f7ac4', '#d3a090d6', '#6aa29ca1', '#ffffffb3', '#5e382c24', '#a25a45', '#8a4a43', '#69404b');
+const MORNING = look('#eea480a1', '#efc0a6c4', '#6cc3bab3', '#ffffffd9', '#5e382c1c', '#ac614a', '#975249', '#764751');
+const NOON = look('#eea4808f', '#efc0a6b3', '#70c2b9bc', '#ffffffd9', '#5e382c1c', '#ac614a', '#975249', '#764751');
+const AFTERNOON = look('#ec9c7ac4', '#efbba0d6', '#78bdb496', '#ffffffd9', '#5e382c1c', '#ac614a', '#975249', '#764751');
+const TWILIGHT = look('#a05c4cc4', '#7c4c49b3', '#22706e96', '#dce8ff29', '#0000004d', '#93573f', '#774746', '#573848');
+const MIDNIGHT = look('#7a433996', '#563a3c8f', '#1d5c5e88', '#dce8ff21', '#00000052', '#84493a', '#673d40', '#4a2f40');
 
 export const mix = (a, b, k) => '#' + Array.from({ length: (a.length - 1) / 2 }, (_, i) => i * 2 + 1).map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 const blend = (a, b, k) => Object.fromEntries(Object.keys(a).map((name) => [name, mix(a[name], b[name], k)]));

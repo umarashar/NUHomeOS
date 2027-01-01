@@ -1539,20 +1539,29 @@ html.tv.turned .persons .ptasks { gap: 0.25rem; }
 /* Soft patches of colour behind the page, see-through surfaces with a bright edge over them, and one warm card.
    Only the few things that float over the page are blurred: blur is costly, and the big screen gets none. */
 :root {
-  --glow-warm: rgb(238 164 128 / 0.55); --glow-soft: rgb(239 192 166 / 0.6); --glow-cool: rgb(120 190 180 / 0.45);
+  --glow-warm: rgb(238 164 128 / 0.77); --glow-soft: rgb(239 192 166 / 0.84); --glow-cool: rgb(120 190 180 / 0.63);
   --edge: rgb(255 255 255 / 0.85); --shade: rgb(94 56 44 / 0.11);
   --din1: #ac614a; --din2: #975249; --din3: #764751;
 }
-html.night { --glow-warm: rgb(150 82 64 / 0.5); --glow-soft: rgb(110 66 62 / 0.5); --glow-cool: rgb(34 112 110 / 0.42); --edge: rgb(220 232 255 / 0.14); --shade: rgb(0 0 0 / 0.3); }
+html.night { --glow-warm: rgb(150 82 64 / 0.7); --glow-soft: rgb(110 66 62 / 0.7); --glow-cool: rgb(34 112 110 / 0.59); --edge: rgb(220 232 255 / 0.14); --shade: rgb(0 0 0 / 0.3); }
 html { background: var(--bg); }
 html:not(.tv) body { background: none; }
-html:not(.tv) body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
-  linear-gradient(var(--bg) env(safe-area-inset-top), transparent calc(env(safe-area-inset-top) + 150px)),
-  radial-gradient(120% 46% at 8% 0%, var(--glow-warm), transparent 70%),
-  radial-gradient(70% 34% at 108% 12%, var(--glow-soft), transparent 72%),
-  radial-gradient(80% 36% at -12% 58%, var(--glow-cool), transparent 72%),
-  radial-gradient(85% 38% at 112% 80%, var(--glow-soft), transparent 72%),
-  radial-gradient(75% 30% at 0% 104%, var(--glow-cool), transparent 72%); }
+/* the background: two sheets of glow drifting slowly past each other. Each is bigger than the screen so no edge ever comes into view */
+html:not(.tv)::before, html:not(.tv) body::after { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-events: none; will-change: transform; animation: drift-warm 22s ease-in-out infinite alternate; }
+html:not(.tv)::before { background:
+  radial-gradient(70% 34% at 28% 20%, var(--glow-warm), transparent 70%),
+  radial-gradient(48% 24% at 82% 30%, var(--glow-soft), transparent 72%),
+  radial-gradient(60% 28% at 70% 74%, var(--glow-warm), transparent 72%); }
+html:not(.tv) body::after { animation-name: drift-cool; animation-duration: 29s; background:
+  radial-gradient(56% 26% at 18% 54%, var(--glow-cool), transparent 72%),
+  radial-gradient(52% 24% at 80% 62%, var(--glow-soft), transparent 72%),
+  radial-gradient(54% 22% at 30% 84%, var(--glow-cool), transparent 72%),
+  radial-gradient(44% 18% at 78% 18%, var(--glow-cool), transparent 72%); }
+/* this one stays still, on top of the glows, so the top always meets the status bar in the plain page colour */
+html:not(.tv)::after { content: ""; position: fixed; z-index: -1; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 150px); pointer-events: none; background: linear-gradient(var(--bg) env(safe-area-inset-top), transparent); }
+@keyframes drift-warm { from { transform: translate3d(-9%, -5%, 0) scale(1); } 50% { transform: translate3d(8%, 3%, 0) scale(1.14); } to { transform: translate3d(2%, 10%, 0) scale(0.96); } }
+@keyframes drift-cool { from { transform: translate3d(10%, 6%, 0) scale(1.08); } 50% { transform: translate3d(-9%, -2%, 0) scale(0.94); } to { transform: translate3d(-3%, -10%, 0) scale(1.16); } }
+@media (prefers-reduced-motion: reduce) { html:not(.tv)::before, html:not(.tv) body::after { animation: none; } }
 html.tv body { background:
   radial-gradient(70% 70% at 6% 0%, var(--glow-warm), transparent 68%),
   radial-gradient(55% 65% at 103% 96%, var(--glow-cool), transparent 70%),
