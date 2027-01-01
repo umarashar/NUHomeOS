@@ -33,11 +33,15 @@ export function salaryView(app) {
   function paint(box) {
     const all = list(), off = P.cancelledIds(all), shown = all.filter((e) => e.kind === 'salary'), valid = P.validSalaries(all);
     const today = app.S.today;
-    const year = P.totals(P.inPeriod(valid, P.monthsBack(today, 12), today));
+    const thisYear = today.slice(0, 4);
+    const inYear = (yr) => P.totals(valid.filter((e) => e.date.slice(0, 4) === yr));
+    const year = inYear(thisYear), last12 = P.totals(P.inPeriod(valid, P.monthsBack(today, 12), today));
     const c = cfg();
     let body = '', y = '';
     for (const e of shown) {
-      if (e.date.slice(0, 4) !== y) { body += `${y ? '</div>' : ''}<h3>${e.date.slice(0, 4)}</h3><div class="card">`; y = e.date.slice(0, 4); }
+      if (e.date.slice(0, 4) !== y) { y = e.date.slice(0, 4);
+        // earlier years carry their total on the heading; this year's is already the headline
+        body += `${body ? '</div>' : ''}<h3 class="salyear"><span>${y}</span>${y === thisYear ? '' : `<span>${L.fmtRM(inYear(y).sen)}</span>`}</h3><div class="card">`; }
       body += row(e, off.has(e.id));
     }
     const due = P.dueMonth(today, valid), done = valid.find((e) => e.month === due);
@@ -48,8 +52,9 @@ export function salaryView(app) {
     box.innerHTML = `<div class="stack">
       ${admin() && helpers().length > 1 ? `<div class="chips">${helpers().map((h) => `<button type="button" class="chip ${h.id === who() ? 'on' : ''}" data-helper="${esc(h.id)}">${esc(h.name)}</button>`).join('')}</div>` : ''}
       ${app.S.salaryDenied ? `<p class="card alert">${t('salLocked')}</p>` : ''}
-      <div class="card balance"><p class="muted small">${t('salYear')}</p><h2>${L.fmtRM(year.sen)}</h2>
-        <p class="small">${facts([year.idr ? P.fmtIDR(year.idr) : '', c?.holder])}</p></div>
+      <div class="card balance"><p class="muted small">${t('salThisYear', { year: thisYear })}</p><h2 class="big">${L.fmtRM(year.sen)}</h2>
+        ${year.idr ? `<p class="small">${P.fmtIDR(year.idr)}</p>` : ''}
+        <p class="sal12 small"><span class="muted">${t('salLast12')}</span><b>${L.fmtRM(last12.sen)}</b></p></div>
       ${quick}
       <button class="btn ${admin() ? '' : 'primary '}wide" id="salpdf"><i class="em">📄</i>${t('salStatement')}</button>
       ${admin() ? `<details class="salmore"><summary>${t('salMore')}</summary><div class="stack">
