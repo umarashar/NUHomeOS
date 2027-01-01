@@ -1222,18 +1222,16 @@ function settingsSheet() {
     <button class="btn wide" data-act="person" data-id=""><i class="em">＋</i>${t('addPerson')}</button>` : '';
   const looks = isScreen() ? '' : `<p class="label">${t('facePhotos')}</p><div class="faces">${(isParent() ? ctx.people() : [S.me]).map((p) => `<label class="face"><input type="file" accept="image/*" data-face="${esc(p.id)}">${initial(ctx, p.id, 'big')}<span>${esc(L.shortName(p.name))}</span></label>`).join('')}</div><p class="muted small">${t('faceHint')}</p>
     ${isParent() ? `<p class="label">${t('colours')}</p><div id="colourpick"></div>` : ''}`;
-  // one tap opens these, so they are plain rows and not groups
-  const row = (act, name) => `<button type="button" class="setrowlink" data-act="${act}"><span class="name">${name}</span></button>`;
-  const admin = S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>${isScreen() ? '' : `<button class="btn" data-act="usage">${t('usage')}</button><div id="senderbox"></div>`}` : '';
+  const house = isAdmin() ? `<button class="btn" data-act="house">${t('usualTimes')}</button>` : '';
+  const admin = `${isParent() && !isPeek() ? `<button class="btn" data-act="peek">${t('peek')}</button>` : ''}
+    ${S.owner ? `<button class="btn" data-act="log">${t('activityLog')}</button>${isScreen() ? '' : `<button class="btn" data-act="usage">${t('usage')}</button><div id="senderbox"></div>`}` : ''}`;
   openSheet(t('settings'), `<div class="whoami"><p><b>${esc(S.me.name)}</b> · ${t('role_' + S.me.role)}<br><span class="muted small">${esc(S.user)}</span></p>
     <button type="button" id="appver" class="appver muted small ${versionShown ? 'shown' : ''}">v${VERSION}</button></div>
-    <div class="setlist">${isScreen() ? '' : group('notif', t('notif'), '<div id="notif" class="stack"></div>')}
+    <div class="setlist">${isScreen() ? '' : group('notif', t('notif'), `<div id="notif" class="stack"></div>${house}`)}
     ${group('lang', t('language'), langs, LANGS.find(([k]) => k === getLang())?.[1])}
     ${people ? group('family', t('family'), people, String(S.members.length)) : ''}
     ${looks ? group('looks', t(isParent() ? 'setLooks' : 'facePhotos'), looks) : ''}
-    ${isAdmin() ? row('house', t('usualTimes')) : ''}
-    ${isParent() && !isPeek() ? row('peek', t('peek')) : ''}
-    ${admin ? group('admin', t('setAdmin'), admin) : ''}</div>
+    ${admin.trim() ? group('admin', t('setAdmin'), admin) : ''}</div>
     <button class="btn wide gap" data-act="signOut">${t(demo ? 'switchPerson' : 'signOut')}</button>
     ${demo ? `<button class="btn danger wide" data-act="resetSample">${t('resetSample')}</button>` : ''}
     ${standalone ? '' : `<p class="muted small center">${t('install')}</p>`}`);

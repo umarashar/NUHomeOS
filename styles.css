@@ -1370,9 +1370,7 @@ div.setlist > * + * { border-top: 1px solid var(--line); }
 .setgroup > summary { display: flex; align-items: center; gap: 10px; min-height: 56px; cursor: pointer; list-style: none; font-weight: 700; }
 .setgroup > summary::-webkit-details-marker { display: none; }
 .setgroup > summary .name { flex: 1; }
-.setrowlink { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 0; border-width: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; }
-.setrowlink .name { flex: 1; }
-.setrowlink::after, .setgroup > summary::after { content: '›'; font-size: 1.4rem; color: var(--muted); transition: rotate 0.15s; }
+.setgroup > summary::after { content: '›'; font-size: 1.4rem; color: var(--muted); transition: rotate 0.15s; }
 .setgroup[open] > summary::after { rotate: 90deg; }
 .setgroup > .stack { padding-bottom: 14px; }
 .setgroup .card { background: var(--bg); }
