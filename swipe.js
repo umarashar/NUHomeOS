@@ -15,7 +15,7 @@ const turned = () => {
   return !c.contains('turned') ? 0 : c.contains('turn-cw') ? 1 : -1;
 };
 // where the finger is in the app's own directions, also when the Family screen is turned on its side
-const point = (e) => {
+export const point = (e) => {
   const way = turned();
   return way ? { x: way * e.clientY, y: -way * e.clientX } : { x: e.clientX, y: e.clientY };
 };

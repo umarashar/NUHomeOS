@@ -151,7 +151,7 @@ After updating, **publish `firestore.rules` again**, or saving a location or not
 
 - Events can repeat every day, week, two weeks, month or year, with an optional last date. Open one date of a series to change or remove just that one.
 - **Count Down to This** shows the days left on Home. Yearly events named as birthdays show by themselves a month ahead.
-- Timers ring only on the device that started them, while the app is open.
+- Timers are on the Family screen only, and ring there while the app is open.
 - The weather comes from Open-Meteo, which is sent the home coordinates rounded to about 1 km.
 
 After updating, **publish `firestore.rules` again**, or the new repeat choices, countdowns and single-date changes are refused.

@@ -30,8 +30,8 @@ import { initPull } from './pull.js';
 import { initTabSwipe, placePill } from './tabswipe.js';
 import { initSwipe } from './swipe.js';
 import { countdownRow } from './countdown.js';
-import { initTimers, openTimers } from './timers.js';
-import { weatherChip, refreshWeather } from './weather.js';
+import { initTimers } from './timers.js';
+import { weatherChip, refreshWeather, openWeather } from './weather.js';
 import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, openHoliday, fmtClock, calTitle } from './calendar.js';
 
 const demo = !firebaseConfig;
@@ -742,8 +742,7 @@ function renderToday() {
     <button class="tile" data-act="kids"><span class="pic">⭐</span><span>${t('stars')}</span></button>
     ${isAdmin() ? `<button class="tile" data-act="tonight"><span class="pic">🌙</span><span>${t('tonight')}</span></button>` : ''}
     <button class="tile" data-act="photos"><span class="pic">🖼️</span><span>${t('photoFrame')}</span></button>
-    <button class="tile" data-act="magic"><span class="pic">✨</span><span>${t('magic')}</span></button>
-    <button class="tile" data-act="timers"><span class="pic">⏱️</span><span>${t('timers')}</span></button></div>
+    <button class="tile" data-act="magic"><span class="pic">✨</span><span>${t('magic')}</span></button></div>
     ${isParent() && S.kidsCfg ? `<p class="center"><button class="link" data-act="kidsSetup"><i class="em">⚙︎</i>${t('manage')}</button></p>` : ''}`;
 }
 // What is on today, and the next thing after it when the day is quiet.
@@ -1500,7 +1499,7 @@ const handlers = {
     setTimeout(() => { startNow(); saverTick(ctx, false); }, 400);
   },
   magic: () => { closeSheet(); openMagic(ctx); },
-  timers: () => { closeSheet(); openTimers(); },
+  weather: () => openWeather(),
   meal: (id) => mealSheet(ctx, id),
   planDinner: () => planSheet(ctx, S.today, 'dinner'),
   planWeek: () => openWeek(ctx),

@@ -6,6 +6,7 @@ import * as L from './logic.js';
 import { itemIcon, taskPic, eventPic, byAisle, aisleShade, AISLES, GRID } from './pictures.js';
 import { countdownRow } from './countdown.js';
 import { weatherChip } from './weather.js';
+import { timersPage } from './timers.js';
 import { paintCalendar, resetCalendar, fmtHours, fmtClock } from './calendar.js';
 import { holidaysOn } from './holidays.js';
 import { initial, initials, shade, shadeOf } from './people.js';
@@ -32,7 +33,7 @@ export function turnScreen() {
 
 let page = 'home';
 const MENU = [['home', '🏠', 'home'], ['calendar', '📅', 'calendar'], ['shopping', '🛒', 'shopping'], ['meals', '🍲', 'meals'], ['stars', '⭐', 'stars_'], ['photos', '🖼️', 'photos_'], ['timers', '⏱️', 'timers'], ['ping', '👋', 'ping'], ['tonight', '🌙', 'tonight']];
-const ACTS = { photos: 'showPhotos', tonight: 'tonight', timers: 'timers' }; // these open over the page instead of being one
+const ACTS = { photos: 'showPhotos', tonight: 'tonight' }; // these open over the page instead of being one
 export function setPage(app, next) {
   if (next === 'calendar') resetCalendar(app.S.today);
   resetPing(); resetPeriod(); resetMeals();
@@ -78,6 +79,7 @@ export function renderBig(app) {
   else if (show === 'shopping') draw(box, shopping(app));
   else if (show === 'stars') starsPage(app, box);
   else if (show === 'ping') pingPage(app, box);
+  else if (show === 'timers') timersPage(box);
   else draw(box, home(app));
 }
 
