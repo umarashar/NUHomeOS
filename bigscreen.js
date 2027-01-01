@@ -7,7 +7,7 @@ import { itemIcon, taskPic, eventPic, byAisle, aisleShade, AISLES, GRID } from '
 import { paintCalendar, resetCalendar, fmtHours, fmtClock } from './calendar.js';
 import { holidaysOn } from './holidays.js';
 import { initial, initials, shade, shadeOf } from './people.js';
-import { starsPage, resetPeriod } from './kids.js';
+import { starsPage, resetPeriod, routineNow } from './kids.js';
 import { mealsPage, resetMeals, dinnerCard, mealOn } from './meals.js';
 import { strip, needsTouch } from './prayers.js';
 import { bedNow, bedPage, bedChimes } from './tonight.js';
@@ -110,8 +110,10 @@ function home(app) {
   const column = (id, name, head) => {
     const rows = due.filter((r) => r.task.who === id);
     const left = rows.filter((r) => !r.done).length;
-    return `<section class="person ${id ? shade(app, id) : 'p-none'}" aria-label="${esc(name)}"><h2>${head}<span>${esc(L.shortName(name))}</span></h2><div class="ptasks" data-keep>${rows.map((r) => `<button class="ptask ${r.done ? 'done' : ''}" data-act="toggleTask" data-id="${esc(r.task.id)}" aria-pressed="${r.done}"><span class="pic">${taskPic(r.task.title)}</span><span class="title">${say(r.task.title)}${r.overdue ? `<small class="late">${t('overdue')}</small>` : ''}</span><span class="tick">${r.done ? '✓' : ''}</span></button>`).join('')}
-      ${left ? '' : `<p class="calm">${rows.length ? '<i class="em">🎉</i>' + t('allDone') : t('freeToday')}</p>`}</div></section>`;
+    const routine = id.startsWith('kid:') ? routineNow(app, id.slice(4)) : null;
+    const step = routine ? `<button class="proutine" data-act="page" data-id="stars"><small>${esc(t('pd_' + routine.part))} · ${esc(t('doneOf', { done: routine.done, total: routine.total }))}</small><span class="now"><span class="pic">${routine.next ? esc(routine.next.pic || taskPic(routine.next.name)) : '⭐'}</span><b>${routine.next ? say(routine.next.name) : t('allDone')}</b></span><span class="prog"><i style="width:${(routine.done / routine.total) * 100}%"></i></span></button>` : '';
+    return `<section class="person ${id ? shade(app, id) : 'p-none'}" aria-label="${esc(name)}"><h2>${head}<span>${esc(L.shortName(name))}</span></h2><div class="ptasks" data-keep>${step}${rows.map((r) => `<button class="ptask ${r.done ? 'done' : ''}" data-act="toggleTask" data-id="${esc(r.task.id)}" aria-pressed="${r.done}"><span class="pic">${taskPic(r.task.title)}</span><span class="title">${say(r.task.title)}${r.overdue ? `<small class="late">${t('overdue')}</small>` : ''}</span><span class="tick">${r.done ? '✓' : ''}</span></button>`).join('')}
+      ${left || (routine && !rows.length) ? '' : `<p class="calm">${rows.length ? '<i class="em">🎉</i>' + t('allDone') : t('freeToday')}</p>`}</div></section>`;
   };
   // people who left the house's list can still have tasks: those show under "Anyone"
   const people = app.people(), known = new Set(people.map((p) => p.id));
@@ -122,7 +124,7 @@ function home(app) {
       ${holiday || tomorrow ? `<span class="pillbox"><i class="em">🌴</i>${esc((holiday ? '' : t('tomorrow') + ': ') + (holiday || tomorrow).name)}</span>` : ''}${needsTouch() ? `<span class="pillbox plain"><i class="em">🔈</i>${t('touchSound')}</span>` : ''}</div>${strip(app, 'wallprayers')}</header>
     <div class="nexts">${cards[0] || `<button class="next big p-none" data-act="newEvent"><span class="pic">🌴</span><span class="words"><b>${t('nothingPlanned')}</b><span class="when">${t('tapToAdd')}</span></span></button>`}
       ${cards[1] || `<button class="next p-none" data-act="page" data-id="shopping"><span class="pic">🛒</span><span class="words"><small>${t('shopping')}</small><b>${esc(need ? t('toBuyCount', { n: need }) : t('listEmpty'))}</b></span></button>`}</div>
-    <div class="persons ${Math.max(0, ...[...known, ''].map((id) => due.filter((r) => r.task.who === id).length)) <= 2 ? 'few' : ''} ${people.length + Number(loose) > 6 ? 'many' : ''}" style="--n:${people.length + Number(loose)}">${people.map((p) => column(p.id, p.name, initial(app, p.id, 'mid'))).join('')}${loose ? column('', t('anyone'), '<span class="ini p-none mid">👥</span>') : ''}</div>
+    <div class="persons ${Math.max(0, ...[...known, ''].map((id) => due.filter((r) => r.task.who === id).length)) <= 2 ? 'few' : ''} ${people.length + Number(loose) > 6 ? 'many' : ''} n${people.length + Number(loose)}" style="--n:${people.length + Number(loose)}">${people.map((p) => column(p.id, p.name, initial(app, p.id, 'mid'))).join('')}${loose ? column('', t('anyone'), '<span class="ini p-none mid">👥</span>') : ''}</div>
     <footer class="wallfoot"><button class="notecard p-sand" data-act="${notes.length ? 'wallNotes' : 'addNote'}"><span class="pic">📌</span><span class="words"><small>${t('notes')}${notes.length > 1 ? ` (${notes.length})` : ''}</small><b>${say(notes[0]?.text || t('noNotes'))}</b></span></button>
       <button class="footbtn" data-act="addNote"><span class="pic">📝</span>${t('addNote')}</button><button class="footbtn" data-act="addTask"><span class="pic">✅</span>${t('addTask')}</button><button class="footbtn" data-act="newEvent"><span class="pic">📅</span>${t('addEvent')}</button></footer>`;
 }

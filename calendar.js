@@ -120,7 +120,25 @@ function timeline(app, start, count) {
   return `<div class="tl" style="--n:${count}">
     ${count > 1 ? `<div class="tlhead"><span></span>${days.map((d) => `<button type="button" class="tlday ${d === S.today ? 'today' : ''}" data-day="${d}"><span>${esc(app.fmtDate(d, { weekday: 'short', day: 'numeric' }))}</span></button>`).join('')}</div>` : ''}
     ${bars.length ? `<div class="tlall"><span class="tllabel">${t('allDay')}</span><div class="tlbars">${bars.join('')}</div></div>` : ''}
-    <div class="tlscroll"><div class="tlbody"><div class="tlhours">${Array.from({ length: 24 }, (_, h) => `<span>${h ? esc(hour(h)) : ''}</span>`).join('')}</div>${days.map(col).join('')}</div></div></div>`;
+    <div class="tlwrap"><div class="tlmore up"></div><div class="tlmore down"></div><div class="tlscroll"><div class="tlbody"><div class="tlhours">${Array.from({ length: 24 }, (_, h) => `<span>${h ? esc(hour(h)) : ''}</span>`).join('')}</div>${days.map(col).join('')}</div></div></div></div>`;
+}
+
+// Events above or below the part of the day on show are counted at that edge, one pill for each day.
+function markHidden(scroller) {
+  const wrap = scroller.parentElement, hours = $('.tlhours', scroller);
+  const top = scroller.scrollTop, bottom = top + scroller.clientHeight;
+  const cols = [...scroller.querySelectorAll('.tlcol')];
+  for (const edge of ['up', 'down']) {
+    const box = $('.tlmore.' + edge, wrap);
+    box.style.gridTemplateColumns = `${hours.offsetWidth}px repeat(${cols.length}, minmax(0, 1fr))`;
+    box.innerHTML = '<span></span>' + cols.map((col) => {
+      const out = [...col.querySelectorAll('.tlev')].filter((e) => (edge === 'up' ? e.offsetTop + e.offsetHeight <= top + 8 : e.offsetTop >= bottom - 8));
+      if (!out.length) return '<span></span>';
+      const to = edge === 'up' ? Math.min(...out.map((e) => e.offsetTop)) : Math.max(...out.map((e) => e.offsetTop));
+      return `<span><button type="button" data-to="${to}">${edge === 'up' ? '↑' : '↓'} ${esc(t(edge === 'up' ? 'calEarlier' : 'calLater', { n: out.length }))}</button></span>`;
+    }).join('');
+    box.querySelectorAll('[data-to]').forEach((b) => { b.onclick = () => { scroller.scrollTop = Number(b.dataset.to) - 12; markHidden(scroller); }; });
+  }
 }
 
 /* ---------- week (phone), month and year ---------- */
@@ -248,6 +266,8 @@ export function paintCalendar(app, box) {
   if (tl) {
     const from = picked === S.today ? Math.max(0, Math.min(Math.floor(L.minuteOfDay(new Date()) / 60) - 2, 15)) : 8;
     tl.scrollTop = top ?? Math.max(0, (tl.scrollHeight / 24) * from - 12); // the hour's own label stays whole
+    markHidden(tl);
+    tl.onscroll = () => markHidden(tl);
   }
 
   const repaint = () => { paintCalendar(app, box); if (!wall()) app.repaint(); };
@@ -288,23 +308,26 @@ export function eventSheet(app, item, day, at = '', use = null) {
   const lengths = [...new Set([...LENGTHS, lasts])].sort((a, b) => a - b);
   const who = new Set(item?.who || []);
   const people = app.people();
-  const s = openSheet(t(item ? 'editEvent' : 'addEvent'), `<form class="stack">
+  const s = openSheet(t(item ? 'editEvent' : 'addEvent'), `<form class="stack evform"><div class="stack evcol">
     <div class="chips">${PRESETS.map((k) => `<button type="button" class="chip add" data-preset="${esc(t(k))}"><i class="em">${eventPic(t(k))}</i>${t(k)}</button>`).join('')}</div>
     <label>${t('eventWhat')}<input name="title" autocapitalize="words" maxlength="80" value="${esc(item?.title || '')}" required></label>
-    <label>${t('where')}<input name="place" maxlength="120" autocomplete="off" value="${esc(item?.place || '')}"></label>
-    <label>${t('details')}<textarea name="note" rows="2" maxlength="300">${esc(item?.note || '')}</textarea></label>
     <label>${t('startDate')}<input name="date" type="date" value="${esc(item ? item.day : day)}" required></label>
-    <label>${t('endDate')}<input name="end" type="date" value="${esc(item ? (item.end > item.day ? item.end : item.day) : day)}"></label>
-    <p class="muted small">${t('endHint')}</p>
+    </div><div class="stack evcol">
     <p class="label">${t('eventTime')}</p>${choice('time', [...TIMES.map((x) => [x, fmtClock(x)]), ['other', t('otherTime')]], TIMES.includes(time) ? time : 'other')}
     <input name="clock" type="time" value="${esc(TIMES.includes(time) ? '' : time)}" aria-label="${t('otherTime')}">
-    <div id="howlong"><p class="label">${t('howLong')}</p>${choice('lasts', lengths.map((n) => [String(n), n % 30 ? t('minutes', { n }) : lengthName(n)]), String(lasts))}</div>
     <p class="label">${t('eventWho')}</p><div class="chips">${people.map((p) => `<label class="chip radio ${who.has(p.id) ? 'on' : ''}"><input type="checkbox" name="who" value="${esc(p.id)}" ${who.has(p.id) ? 'checked' : ''}><span>${esc(p.name)}</span></label>`).join('')}</div>
     <p class="muted small">${t('eventWhoHint')}</p>
+    <details class="evmore" ${item && (item.place || item.note || item.until || item.end > item.day || item.repeat !== 'none' || remindOf(item) !== USUAL) ? 'open' : ''}><summary>${t('evMore')}</summary><div class="stack">
+    <label>${t('where')}<input name="place" maxlength="120" autocomplete="off" value="${esc(item?.place || '')}"></label>
+    <label>${t('details')}<textarea name="note" rows="2" maxlength="300">${esc(item?.note || '')}</textarea></label>
+    <label>${t('endDate')}<input name="end" type="date" value="${esc(item ? (item.end > item.day ? item.end : item.day) : day)}"></label>
+    <p class="muted small">${t('endHint')}</p>
+    <div id="howlong"><p class="label">${t('howLong')}</p>${choice('lasts', lengths.map((n) => [String(n), n % 30 ? t('minutes', { n }) : lengthName(n)]), String(lasts))}</div>
     <p class="label">${t('repeat')}</p>${choice('repeat', [['none', t('once')], ['week', t('weekly')], ['year', t('everyYear')]], item?.repeat || 'none')}
     <p class="label">${t('remindMe')}</p>${choice('remind', CHOICES.map((n) => [String(n), t('rm' + n)]), String(item ? remindOf(item) : USUAL))}
     <p class="muted small">${t('remindHint')}</p>
-    <button class="btn primary">${t('save')}</button>
+    </div></details></div>
+    <button class="btn primary evsave">${t('save')}</button>
     ${item && !use ? `<button class="btn danger" type="button" id="del">${t('remove')}</button>` : ''}</form>`);
   const form = $('form', s);
   const pickTime = (value) => { form.querySelector(`input[name=time][value="${value}"]`).checked = true; syncChips(form); };
@@ -315,6 +338,9 @@ export function eventSheet(app, item, day, at = '', use = null) {
   last.addEventListener('change', () => { if (last.value >= first.value) length = L.eventDays({ day: first.value, end: last.value }); });
   form.elements.clock.addEventListener('input', (e) => { if (e.target.value) pickTime('other'); });
   // a length only makes sense once there is a time
+  const showClock = () => { form.elements.clock.hidden = form.time.value !== 'other'; };
+  form.addEventListener('change', showClock);
+  showClock();
   const showLength = () => { $('#howlong', s).hidden = form.time.value === '' || (form.time.value === 'other' && !form.elements.clock.value); };
   // without a time there is nothing to count minutes back from
   const showReminders = () => {

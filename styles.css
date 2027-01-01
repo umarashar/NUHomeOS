@@ -1378,3 +1378,53 @@ div.setlist > * + * { border-top: 1px solid var(--line); }
 
 /* a note's or task's words are tapped to correct them */
 .pillrow button.main { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; }
+
+/* a child's routine, on the big screen's Home */
+.proutine { flex: none; width: 100%; border: 0; border-radius: 1.1rem; background: var(--field); padding: 0.55rem 0.6rem; display: flex; flex-direction: column; gap: 0.4rem; text-align: left; }
+.proutine small { font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+.proutine .now { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.45rem; }
+.proutine .pic { font-size: 1.65rem; line-height: 1; }
+.proutine b { font-size: 0.92rem; line-height: 1.22; }
+.proutine .prog { display: block; height: 0.4rem; border-radius: 1rem; background: var(--pc); overflow: hidden; }
+.proutine .prog i { display: block; height: 100%; background: var(--ps); }
+
+/* the calendar's "earlier" and "later" pills */
+.tlwrap { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.tlmore { position: absolute; left: 0; right: 0; z-index: 2; display: grid; text-align: center; pointer-events: none; }
+.tlmore.up { top: 4px; }
+.tlmore.down { bottom: 4px; }
+.tlmore button { pointer-events: auto; max-width: 100%; border: 0; border-radius: 2rem; background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 700; padding: 0.35rem 0.6rem; white-space: nowrap; }
+html.tv .tlmore button { font-size: 0.85rem; min-height: 2.4rem; padding: 0.4rem 0.9rem; }
+
+.evmore > summary { cursor: pointer; font-weight: 700; color: var(--link); min-height: 44px; display: flex; align-items: center; }
+.evmore[open] > summary { margin-bottom: 10px; }
+
+/* the + button sits bottom right, so the Mine / Everyone switch stays by its title */
+.sectionhead:has(> #filter) { justify-content: flex-start; gap: 14px; }
+
+/* standing upright: four columns pair up, five share two rows, and a task's words get the full width */
+@media (orientation: portrait) {
+  html.tv .persons.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.tv .persons.n5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  html.tv .persons.n5 > .person { grid-column: span 2; }
+  html.tv .persons.n5 > .person:nth-child(n+4) { grid-column: span 3; }
+  html.tv .persons .ptask { flex-wrap: wrap; }
+  html.tv .persons .ptask .title { order: 1; flex: 1 0 100%; }
+  html.tv .persons .ptask .tick { margin-left: auto; }
+}
+html.tv.turned .persons.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.tv.turned .persons.n5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+html.tv.turned .persons.n5 > .person { grid-column: span 2; }
+html.tv.turned .persons.n5 > .person:nth-child(n+4) { grid-column: span 3; }
+html.tv.turned .persons .ptask { flex-wrap: wrap; }
+html.tv.turned .persons .ptask .title { order: 1; flex: 1 0 100%; }
+html.tv.turned .persons .ptask .tick { margin-left: auto; }
+
+.evform .evcol { gap: 0.625rem; min-width: 0; }
+.evform input[type=time][hidden] { display: none; }
+.sheet .evsave { position: sticky; bottom: 0; z-index: 2; flex: none; box-shadow: 0 0 0 8px var(--bg); }
+@media (orientation: landscape) {
+  html.tv:not(.turned) .sheet:has(.evform) { max-width: 66rem; }
+  html.tv:not(.turned) .evform.evform { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem 1.6rem; align-items: start; }
+  html.tv:not(.turned) .evform > :not(.evcol) { grid-column: 1 / -1; }
+}

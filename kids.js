@@ -40,6 +40,16 @@ export function bedList(app, kidId) {
   return { rows, done: rows.filter((r) => r.done).length };
 }
 
+// Where one child is in this part of the day, for their column on the big screen's Home.
+export function routineNow(app, kidId) {
+  const cfg = config(app), done = gotSet(app), kid = { id: kidId };
+  const part = periodNow(minuteOfDay(new Date()));
+  const rows = inPeriod(cfg, part);
+  if (!rows.length) return null;
+  const left = rows.filter((m) => !done.has(starKey(app, kid, m)));
+  return { part, total: rows.length, done: rows.length - left.length, next: left[0] || null };
+}
+
 // Which part of the day each page is showing: the present one, until someone taps another.
 let chosen = '';
 export const resetPeriod = () => { chosen = ''; };
