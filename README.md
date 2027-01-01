@@ -246,4 +246,4 @@ Shows who did what and when, from the day it is switched on. To switch it on, pu
 - **Free limits:** 1 GB of data, 50,000 reads and 20,000 writes a day, per project. Three people should use a small part of this. Receipt photos are shrunk and kept in the database (room for a few thousand).
 - **Backups:** the free plan does not back up for you. Now and then, use **Money → Export records**.
 - **Lost phone:** open your initial → the person → untick **Can use the app**.
-- **Not in this version:** editing a task (delete it and add it again).
+- **Correcting things:** tap a task's or a note's words to edit it (tasks: parents; notes: whoever wrote it, or a parent).

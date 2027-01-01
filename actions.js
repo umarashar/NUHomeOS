@@ -45,6 +45,10 @@ export function createActions(store, ctx) {
       day: t.repeat === 'weekly' || t.repeat === 'monthly' ? t.day : null, date: t.repeat === 'none' ? t.date : null,
       doneAt: null, doneBy: null, live: true, createdBy: me(), createdAt: store.now(),
     })),
+    editTask: (task, t) => logged(['task_edit', t.title], upd('tasks', task.id, {
+      title: t.title, who: t.who || '', repeat: t.repeat,
+      day: t.repeat === 'weekly' || t.repeat === 'monthly' ? t.day : null, date: t.repeat === 'none' ? t.date : null,
+    })),
     removeTask: (task) => logged(['task_remove', task.title], upd('tasks', task.id, { live: false })),
     setDone: (task, done) => {
       const line = [done ? 'task_done' : 'task_undone', task.title];
@@ -136,6 +140,7 @@ export function createActions(store, ctx) {
     notePassword: (name) => run(...logLine(['password', name])), // never the password itself
 
     addNote: (text) => logged(['note_add', text], set('notes', store.newId('notes'), { text, by: me(), at: store.now(), live: true })),
+    editNote: (note, text) => logged(['note_edit', text], upd('notes', note.id, { text })),
     hideNote: (note) => logged(['note_remove', note.text], upd('notes', note.id, { live: false })),
 
     startBox: () => run(set('cash', 'box', { balanceSen: 0, last: '' })),

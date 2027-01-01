@@ -1375,3 +1375,6 @@ div.setlist > * + * { border-top: 1px solid var(--line); }
 .setgroup > .stack { padding-bottom: 14px; }
 .setgroup .card { background: var(--bg); }
 .setgroup .btn:not(.primary):not(.danger), .setgroup .chip:not(.on) { background: var(--bg); }
+
+/* a note's or task's words are tapped to correct them */
+.pillrow button.main { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; }

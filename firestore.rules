@@ -120,6 +120,14 @@ service cloud.firestore {
         && request.resource.data.createdBy == me()
         && request.resource.data.createdAt == request.time;
       allow update: if isParent() && changed().hasOnly(['live']) && request.resource.data.live == false;
+      // parents can correct a task
+      allow update: if isParent() && resource.data.live == true
+        && changed().hasOnly(['title', 'who', 'repeat', 'day', 'date'])
+        && filled(request.resource.data.title, 120)
+        && text(request.resource.data.who, 100)
+        && request.resource.data.repeat in ['none', 'daily', 'weekly', 'monthly']
+        && (request.resource.data.repeat != 'monthly'
+            || (request.resource.data.day is int && request.resource.data.day >= 1 && request.resource.data.day <= 31));
       // ticking a one-off or monthly task
       allow update: if isMember() && resource.data.repeat in ['none', 'monthly'] && changed().hasOnly(['doneAt', 'doneBy'])
         && (isParent() || isScreen() || resource.data.who in ['', me()] || forChild(resource.data.who))
@@ -172,6 +180,9 @@ service cloud.firestore {
         && request.resource.data.live == true;
       allow update: if isMember() && changed().hasOnly(['live']) && request.resource.data.live == false
         && (isParent() || resource.data.by == me());
+      // whoever wrote a note, or a parent, can correct its words
+      allow update: if isMember() && (isParent() || resource.data.by == me()) && resource.data.live == true
+        && changed().hasOnly(['text']) && filled(request.resource.data.text, 300);
     }
 
     // ---------- household settings, one document each ----------
