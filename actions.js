@@ -138,6 +138,7 @@ export function createActions(store, ctx) {
     // each person's own record of what they were told
     keepNotices: (list) => Promise.all(list.map((m) => run(set(`inbox/${m.to}/items`, store.newId(`inbox/${m.to}/items`),
       { from: me(), title: m.title, body: m.body, at: store.now(), seen: false })))),
+    dropNotices: (items) => Promise.all(items.map((x) => run(del(`inbox/${me()}/items`, x.id)))),
     seenNotices: (items) => Promise.all(items.map((x) => run(upd(`inbox/${me()}/items`, x.id, { seen: true })))),
 
     notePassword: (name) => run(...logLine(['password', name])), // never the password itself

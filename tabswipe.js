@@ -4,7 +4,7 @@
 const GAP = 12; // the dark seam between two pages
 const EDGE = 24; // the screen's very edges belong to the phone
 const OWN = '.loanchart, .swipetray, .tlscroll, input, textarea, select';
-const EVENT = '[data-ev], .next[data-act="event"]';
+const EVENT = '[data-ev], .next[data-act="event"], .notice[data-nid]';
 const EASE = '0.28s cubic-bezier(0.2, 0.8, 0.2, 1)';
 
 const scrolled = () => document.querySelector('#app').scrollTop; // on a phone the app scrolls, not the window

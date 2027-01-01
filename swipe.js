@@ -6,7 +6,7 @@ import { lineIcon } from './pictures.js';
 import { canChange, eventSheet } from './calendar.js';
 import * as L from './logic.js';
 
-const ITEM = '[data-ev], .next[data-act="event"]';
+const ITEM = '[data-ev], .next[data-act="event"], .notice[data-nid]';
 const GAP = 8;
 let app, open = null, drag = null, swallow = false;
 
@@ -19,11 +19,11 @@ export const point = (e) => {
   const way = turned();
   return way ? { x: way * e.clientY, y: -way * e.clientX } : { x: e.clientX, y: e.clientY };
 };
-const idOf = (el) => (el.dataset.ev ? [el.dataset.ev, el.dataset.on] : el.dataset.id.split('|'));
+const idOf = (el) => (el.dataset.nid ? [el.dataset.nid] : el.dataset.ev ? [el.dataset.ev, el.dataset.on] : el.dataset.id.split('|'));
 // enough to find the same event again after the screen repaints itself
 const keyOf = (el) => {
   const [id, day] = idOf(el);
-  const kind = ['next', 'evrow', 'tlev', 'bar'].find((c) => el.classList.contains(c));
+  const kind = ['notice', 'next', 'evrow', 'tlev', 'bar'].find((c) => el.classList.contains(c));
   return { id, day, kind };
 };
 const find = (key) => [...document.querySelectorAll(ITEM)].find((el) => {
@@ -34,12 +34,15 @@ const find = (key) => [...document.querySelectorAll(ITEM)].find((el) => {
 // Builds the buttons just behind the item, in its own parent, so they scroll along with it.
 function build(el, armed) {
   const [id] = idOf(el);
-  const event = app.S.events.find((x) => x.id === id);
-  if (!event) return null;
-  const may = canChange(app, event);
+  // a notification has one button; an event has two
+  const notice = el.dataset.nid ? app.S.inbox.find((x) => x.id === id) : null;
+  const event = notice ? null : app.S.events.find((x) => x.id === id);
+  if (!notice && !event) return null;
+  const may = !notice && canChange(app, event);
   const tray = document.createElement('div');
-  tray.className = `swipetray ${may ? '' : 'locked'}`;
-  tray.innerHTML = may
+  tray.className = `swipetray ${notice ? 'one' : may ? '' : 'locked'}`;
+  tray.innerHTML = notice ? `<button type="button" class="swipedel">${lineIcon('Rubbish bin')}<span>${t('remove')}</span></button>`
+    : may
     ? `<button type="button" class="swipeedit">${lineIcon('Edit')}<span>${t('swipeEdit')}</span></button>
        <button type="button" class="swipedel">${lineIcon('Rubbish bin')}<span>${t('remove')}</span></button>`
     : `<p>${lineIcon('Lock')}<span>${esc(t('swipeBy', { name: app.nameOf(event.addedBy) }))}</span></p>`;
@@ -59,6 +62,8 @@ function build(el, armed) {
   tray.style.left = left + 'px';
   tray.dataset.reach = Math.max(0, right - left + GAP);
 
+  // swiping and then tapping is already two steps, so no second question
+  if (notice) tray.querySelector('.swipedel').onclick = () => { close(); app.removeNotice(notice); };
   if (may) {
     const del = tray.querySelector('.swipedel');
     const arm = () => {

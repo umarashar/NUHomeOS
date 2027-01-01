@@ -661,7 +661,7 @@ h2.gap { margin: 22px 4px 10px; }
 .words small { color: inherit; font-size: 0.85rem; line-height: 1.3; }
 .bell { position: relative; width: 44px; height: 44px; flex: none; padding: 0; border: 0; border-radius: 50%; background: var(--card); display: grid; place-items: center; }
 .bell.on { background: var(--accent-soft); color: var(--link); }
-.bell .count { position: absolute; top: -3px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: #b3352f; color: #fff; font-size: 0.72rem; font-weight: 700; line-height: 20px; }
+.bell .dot { position: absolute; top: 8px; right: 9px; width: 11px; height: 11px; border-radius: 50%; background: #e0352b; box-shadow: 0 0 0 2px var(--card); }
 .avatar { background-size: cover; background-position: center; }
 .ini.face { background-size: cover; background-position: center; background-color: var(--ps); }
 .faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 12px 10px; }
@@ -1310,9 +1310,9 @@ html.tv .headbtns .btn > .li { width: 1.25em; height: 1.25em; margin-right: 8px;
 .prayers .ampm { font-size: 0.68em; margin-left: 0.12em; }
 
 /* slide an event to the right: Edit and Delete */
-[data-ev], .next[data-act="event"] { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-html.tv.turned :is([data-ev], .next[data-act="event"]) { touch-action: pan-x; }
-:is([data-ev], .next).swiped { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), margin-right 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+[data-ev], .next[data-act="event"], .notice[data-nid] { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.tv.turned :is([data-ev], .next[data-act="event"], .notice[data-nid]) { touch-action: pan-x; }
+:is([data-ev], .next, .notice).swiped { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), margin-right 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 :is([data-ev], .next).swiping { transition: none; }
 .tlev:is(.swiped, .swiping) { z-index: 3; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16); }
 .tlcol.swipehost { z-index: 2; }
@@ -1328,7 +1328,7 @@ html.tv .swipetray { width: 184px; }
 html.tv .swipetray button, html.tv .swipetray p { font-size: 0.9rem; }
 html.tv .nexts .swipetray button, html.tv .nexts .swipetray p { border-radius: 1.8rem; font-size: 1rem; }
 @keyframes swipein { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .swipetray { animation: none; } :is([data-ev], .next).swiped { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .swipetray { animation: none; } :is([data-ev], .next, .notice).swiped { transition: none; } }
 
 /* usage against the free limits */
 .usage { margin-bottom: 14px; }
@@ -1680,3 +1680,8 @@ button.salnow { cursor: pointer; }
 .mealhero .buychips > span { color: var(--ink); }
 .mealhero :is(.btn, .btn .em) { color: var(--ink); }
 .mealhero :is(h3, .ready) { color: #fff; }
+
+/* notifications: swipe one away, or clear the lot */
+.swipetray.one { width: 72px; }
+html.tv .swipetray.one { width: 92px; }
+.clearall { display: block; margin-left: auto; }

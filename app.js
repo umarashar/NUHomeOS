@@ -54,6 +54,8 @@ let store, actions, fb, auth;
 let unsubs = [], meUnsub = null, dataKey = '', queued = false, refreshed = false, restored = false, openInbox = location.hash === '#inbox';
 const inboxCol = () => 'inbox/' + S.user + '/items';
 const fresh = new Set(); // notifications not yet seen when the tab was opened
+let clearedAt = 0; // when "Delete All" was pressed
+const dropping = new Set(); // notifications already asked to be deleted
 
 const isAdmin = () => S.me?.role === 'admin';
 const isParent = () => S.me && (S.me.role === 'admin' || S.me.role === 'adult');
@@ -620,6 +622,7 @@ function render() {
   $('#date').textContent = fmtDate(S.today, { weekday: 'long', day: 'numeric', month: 'long' });
   $('#title').textContent = titleOf(S.tab);
   if (S.tab !== 'inbox') fresh.clear();
+  if (clearedAt) clearNotices();
   const face = S.faces.find((x) => x.id === S.user)?.img, photo = String(face || '').startsWith('data:image/');
   $('#avatar').textContent = photo ? '' : S.me.name.slice(0, 1).toUpperCase();
   $('#avatar').style.backgroundImage = photo ? `url(${face})` : '';
@@ -627,7 +630,7 @@ function render() {
   const tabs = ['today', 'shopping', 'calendar', 'meals', ...(canMoney() || S.me.role === 'helper' ? ['money'] : [])];
   const unread = S.tab === 'inbox' ? 0 : S.inbox.filter((x) => !x.seen).length;
   $('#tabs').innerHTML = tabs.map((k) => `<button data-act="tab" data-id="${k}" class="${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''}>${svg(k)}<span>${t(k)}</span></button>`).join('');
-  $('#bell').innerHTML = svg('bell') + (unread ? `<b class="count" aria-label="${unread}">${unread > 9 ? '9+' : unread}</b>` : '');
+  $('#bell').innerHTML = svg('bell') + (unread ? `<b class="dot" role="img" aria-label="${unread}"></b>` : '');
   $('#bell').classList.toggle('on', S.tab === 'inbox');
   // a page being swiped into view stays on show
   for (const k of ['today', 'shopping', 'calendar', 'meals', 'inbox', 'money']) $('#scr-' + k).hidden = S.tab !== k && !$('#scr-' + k).dataset.peek;
@@ -667,6 +670,14 @@ const noticeText = (body = '') => {
   const [first, ...rest] = body.split(' ');
   return rest.length && iconFor(first) ? `<i class="em">${first}</i>${say(rest.join(' '))}` : say(body);
 };
+// only a screenful is loaded at a time, so older ones arrive as these go: keep going until none from before the press are left
+function clearNotices() {
+  const old = S.inbox.filter((n) => n.at && n.at <= clearedAt && !dropping.has(n.id));
+  if (!old.length) return;
+  old.forEach((n) => dropping.add(n.id));
+  actions.dropNotices(old).catch((err) => { console.error('notice', err); clearedAt = 0; dropping.clear(); });
+}
+
 function renderInbox() {
   const unseen = S.inbox.filter((x) => !x.seen);
   if (unseen.length && !document.hidden) {
@@ -682,10 +693,13 @@ function renderInbox() {
   }
   const off = push.ready() && recall('homeos-push') !== '1';
   $('#scr-inbox').innerHTML = (off ? `<div class="card alert"><span>${t('notifHint')}</span><button class="btn small primary" data-act="settings">${t('settings')}</button></div>` : '') +
-    (days.map((d) => `<h3>${esc(dayLabel(d.day))}</h3><ul class="pills">${d.rows.map((n) => `<li class="pillrow notice ${fresh.has(n.id) ? 'new' : 'p-none'}">
+    (S.inbox.length ? '<button type="button" class="link clearall" id="clearall">' + t('clearAll') + '</button>' : '') +
+    (days.map((d) => `<h3>${esc(dayLabel(d.day))}</h3><ul class="pills">${d.rows.map((n) => `<li class="pillrow notice ${fresh.has(n.id) ? 'new' : 'p-none'}" data-nid="${esc(n.id)}">
       <span class="pic">${esc((n.title || '').split(' ')[0])}</span><div class="main"><span class="title">${noticeText(n.body)}</span>${replyRow(ctx, n)}<span class="sub">${facts([...fromName(n).split(' · '), n.at ? fmtTime(n.at) : ''])}</span></div></li>`).join('')}</ul>`).join('')
     || `<p class="card muted">${t('noNotices')}</p>`) +
     (S.inbox.length >= S.inboxLimit ? `<button class="btn wide" data-act="olderNotices">${t('showMore')}</button>` : '');
+  const all = $('#clearall');
+  if (all) all.onclick = () => { if (armed(all)) { clearedAt = Date.now(); clearNotices(); } };
 }
 
 /* ---------- today ---------- */
@@ -1671,6 +1685,7 @@ const ctx = {
   deliver: (messages) => deliver(messages),
   keep: (messages) => actions.keepNotices(messages).catch((err) => console.error('notice', err)),
   ring: (messages) => { if (push.ready()) push.send(messages).catch((err) => console.error('notify', err)); },
+  removeNotice: (n) => act(actions.dropNotices([n])),
   seen: (list) => actions.seenNotices(list).catch((err) => console.error('notice', err)),
   usuals: () => usualTiles(false),
   people: () => L.household(S.members, kids()),

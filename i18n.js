@@ -144,6 +144,7 @@ const S = {
   editEvent: ['Edit Event', 'Ubah Acara', 'Ubah Acara'],
   swipeEdit: ['Edit', 'Ubah', 'Ubah'],
   swipeSure: ['Confirm', 'Sahkan', 'Yakin'],
+  clearAll: ['Delete All', 'Padam Semua', 'Hapus Semua'],
   swipeAll: ['Delete All', 'Padam Semua', 'Hapus Semua'],
   swipeBy: ['Added by {name}', 'Ditambah oleh {name}', 'Ditambah oleh {name}'],
   event: ['Event', 'Acara', 'Acara'],
@@ -366,7 +367,7 @@ const S = {
   ok: ['OK', 'OK', 'OK'],
 
 
-  stars: ['Routines and Stars', 'Rutin dan Bintang', 'Rutinitas dan Bintang'],
+  stars: ['Kids’ Routines', 'Rutin Anak', 'Rutinitas Anak'],
   manage: ['Parents’ Set-Up', 'Tetapan Ibu Bapa', 'Pengaturan Orang Tua'],
   play: ['Open Routines', 'Buka Rutin', 'Buka Rutinitas'],
   kidsAsk: ['Ask a parent to set this up.', 'Minta ibu atau ayah tetapkan dahulu.', 'Minta orang tua mengaturnya dulu.'],

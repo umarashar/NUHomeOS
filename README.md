@@ -82,7 +82,7 @@ Then, on your own phones: record a test top-up, have your helper tap **Received*
 - **Who should buy it:** after adding to the list, tap a name in the bar at the bottom. Add several first and choose once.
 - **Calendar:** events for the whole family or chosen people, for one day or several (set an end date), once, weekly or yearly, with public holidays and tasks. Daily tasks show in the day's list only, not in the squares.
 - **Notifications:** shopping, tasks and calendar changes wait about 30 seconds (or until you put the app away), then go as **one** message per person. The **Notifications** tab keeps them all, even if a phone did not ring.
-- **Children:** add them under **Routines and Stars** (or **Add task → Add child**); they can then be given tasks. Any grown-up can tick a child's task.
+- **Children:** add them under **Kids’ Routines** (or **Add task → Add child**); they can then be given tasks. Any grown-up can tick a child's task.
 - **Evening:** from 6 pm the colours warm and dim, and by 8 pm it is night colours. Daylight returns between 6:30 and 7:30 am.
 - **Usuals:** tap a picture to put it on the list, tap again to take it off. The app picks the aisle from the name.
 - **Start shopping:** big rows and the screen stays on. Bought things drop to the bottom.
