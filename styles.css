@@ -1489,7 +1489,7 @@ body.locked #timerpill { display: none; }
 
 /* a child reads the Routines page from a step back: big pictures and words when there is room for them */
 @media (orientation: landscape) and (min-height: 700px) {
-  html.tv:not(.turned) .missions.roomy .mission { flex-direction: column; align-items: stretch; justify-content: center; }
+  html.tv:not(.turned) .missions.roomy .mission { min-height: 9rem; flex-direction: column; align-items: stretch; justify-content: center; }
   html.tv:not(.turned) .missions.roomy .mission .pic { flex: 1; width: 100%; padding: 0.6rem 0 0; font-size: 4.6rem; }
   html.tv:not(.turned) .missions.roomy .mission .pic > .li { width: 4.6rem; height: 4.6rem; }
   html.tv:not(.turned) .missions.roomy .mfoot { flex: none; padding: 0.4rem 0.9rem 0.8rem; }
@@ -1529,3 +1529,8 @@ html.tv.turned .next, html.tv.turned .next.big { min-height: 7rem; padding: 0.6r
 html.tv.turned .next.big b { font-size: 1.6rem; }
 html.tv.turned .persons .ptask { min-height: 2.45rem; padding-top: 0.2rem; padding-bottom: 0.2rem; }
 html.tv.turned .persons .ptasks { gap: 0.25rem; }
+
+/* the weather and the holiday beside the date are the same size and sit on one line */
+.walltop .weather, .walltop .pillbox { display: inline-flex; align-items: center; gap: 0.4rem; height: 2rem; margin: 0.35rem 0.4rem 0 0; padding: 0 0.8rem; border-radius: 2rem; font-size: 0.9rem; line-height: 1; vertical-align: top; white-space: nowrap; }
+.walltop .pillbox + .pillbox { margin-left: 0; }
+.walltop .weather b, .walltop .weather .more { font-size: 0.9rem; }
