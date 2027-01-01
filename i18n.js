@@ -176,6 +176,7 @@ const S = {
   anytime: ['Anytime', 'Bila-bila Masa', 'Kapan Saja'],
   routinesOn: ['Routines On', 'Rutin Hidup', 'Rutinitas Aktif'],
   routinesOff: ['Routines Off', 'Rutin Mati', 'Rutinitas Mati'],
+  tabRoutines: ['Routines', 'Rutin', 'Rutinitas'],
   timerNew: ['New Timer', 'Pemasa Baharu', 'Timer Baru'],
   timerNone: ['No timers running. Press ＋ to start one.', 'Tiada pemasa. Tekan ＋ untuk mula.', 'Belum ada timer. Tekan ＋ untuk mulai.'],
   timerEnds: ['Ends {time}', 'Tamat {time}', 'Selesai {time}'],

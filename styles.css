@@ -66,6 +66,7 @@ html:not(.tv) body::before { content: ""; position: fixed; top: 0; left: 0; righ
 .backhead { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
 .backhead > span { width: 44px; height: 44px; border-radius: 50%; background: var(--card); display: grid; place-items: center; padding-bottom: 4px; box-sizing: border-box; font-size: 1.7rem; font-weight: 400; line-height: 1; }
 .seg[hidden] { display: none; }
+.kidhead { display: flex; align-items: center; gap: 10px; margin: 18px 4px 4px; font-size: 1.1rem; }
 .alert { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--warn-soft); }
 .note { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0 0; }
 .note + .note { border-top: 1px solid var(--line); margin-top: 10px; }

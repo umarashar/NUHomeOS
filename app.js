@@ -730,7 +730,10 @@ function renderToday() {
 
   const filter = S.filter || (S.me.role === 'helper' ? 'mine' : 'all');
   const who = ctx.people().some((p) => p.id === filter) ? filter : '';
-  $('#filter').innerHTML = [['mine', t('mine')], ['all', t('everyone')]].map(([k, label]) =>
+  // children's routines have their own tab, so an unfinished one never sits among the tasks
+  const routineKids = ctx.people().filter((p) => forKid(p.id) && (({ now, anytime }) => now.length + anytime.length)(routineRows(ctx, p.id.slice(4))));
+  const routinesTab = !who && filter === 'routines' && routineKids.length > 0;
+  $('#filter').innerHTML = [['mine', t('mine')], ['all', t('everyone')], ...(routineKids.length ? [['routines', t('tabRoutines')]] : [])].map(([k, label]) =>
     `<button data-act="filter" data-id="${k}" class="${filter === k ? 'on' : ''}" aria-pressed="${filter === k}">${label}</button>`).join('');
   const { due, later } = L.tasksForToday(S.tasks, S.done, S.today);
   const routineOf = (id) => (forKid(id) ? routineRows(ctx, id.slice(4)) : { part: '', now: [], anytime: [] });
@@ -759,34 +762,29 @@ function renderToday() {
       ${isParent() ? `<button class="iconbtn" data-act="taskMenu" data-id="${esc(tk.id)}" aria-label="${t('remove')}">⋯</button>` : ''}</li>`;
   };
   const visible = due.filter(show);
-  const upcoming = later.filter(show);
+  const upcoming = routinesTab ? [] : later.filter(show);
   const stepRow = (kid, m) => `<li class="pillrow ${shade(ctx, kid)} ${m.done ? 'done' : ''}"><span class="pic">${esc(m.pic)}</span>
     <button class="check" data-act="toggleStar" data-id="${esc(kid.slice(4) + '|' + m.id)}" aria-pressed="${m.done}" aria-label="${esc(m.name)}"></button>
     <div class="main"><span class="title">${say(m.name)}</span><span class="sub"><i class="em">⭐</i>1</span></div></li>`;
   const list = (rows) => (rows ? `<ul class="pills">${rows}</ul>` : '');
+  // a child's steps for this time of day, then everything for any time
+  const childList = (id, extra = '') => {
+    const routine = routineOf(id);
+    const first = routine.now.map((m) => stepRow(id, m)).join('');
+    const any = routine.anytime.map((m) => stepRow(id, m)).join('') + extra;
+    return (first ? `<h3>${t('pd_' + routine.part)}</h3>` + list(first) : '') + (any ? (first ? `<h3>${t('anytime')}</h3>` : '') + list(any) : '');
+  };
   let today = '';
-  if (who && forKid(who)) {
-    // one child: the routine for this time of day, then everything for any time
-    const routine = routineOf(who);
-    const first = routine.now.map((m) => stepRow(who, m)).join('');
-    const any = routine.anytime.map((m) => stepRow(who, m)).join('') + visible.map((r) => row(r)).join('');
-    today = (first ? `<h3>${t('pd_' + routine.part)}</h3>` + list(first) : '') + (any ? (first ? `<h3>${t('anytime')}</h3>` : '') + list(any) : '');
-  } else {
-    // everyone: each child's routine is one line, which opens their list
-    const kidLines = who || filter !== 'all' ? '' : ctx.people().filter((p) => forKid(p.id)).map((p) => {
-      const routine = routineOf(p.id), rows = [...routine.now, ...routine.anytime];
-      if (!rows.length) return '';
-      return `<li class="pillrow ${shade(ctx, p.id)}"><span class="pic">⭐</span><button type="button" class="main" data-act="filter" data-id="${esc(p.id)}"><span class="title">${esc(p.name)}</span><span class="sub">${facts([t('pd_' + routine.part), t('doneOf', { done: rows.filter((m) => m.done).length, total: rows.length })])}</span></button></li>`;
-    }).join('');
-    today = list(kidLines + visible.map((r) => row(r)).join(''));
-  }
+  if (who && forKid(who)) today = childList(who, visible.map((r) => row(r)).join(''));
+  else if (routinesTab) today = routineKids.map((p) => `<div class="kidhead">${initial(ctx, p.id)}<b>${esc(L.shortName(p.name))}</b></div>${childList(p.id)}`).join('');
+  else today = list(visible.map((r) => row(r)).join(''));
   // one person's list is its own little page: the heading becomes the way back
   $('#taskhead').innerHTML = who ? `<button type="button" class="backhead" data-act="filterBack" aria-label="${esc(t('everyone'))}"><span aria-hidden="true">‹</span>${esc(L.shortName(nameOf(who)))}</button>` : t('tasks');
   $('#filter').hidden = !!who;
-  $('#house').hidden = !!who;
+  $('#house').hidden = !!who || routinesTab;
   $('#tasks').innerHTML = (today || `<p class="card muted">${t('noTasks')}</p>`) +
     (upcoming.length ? `<h3>${t('comingUp')}</h3><ul class="pills">${upcoming.slice(0, 10).map((r) => row(r, true)).join('')}</ul>` : '');
-  $('#taskadd').innerHTML = isParent() ? `<button class="btn wide" data-act="addTask"><i class="em">＋</i>${t('addTask')}</button>` : '';
+  $('#taskadd').innerHTML = isParent() && !routinesTab ? `<button class="btn wide" data-act="addTask"><i class="em">＋</i>${t('addTask')}</button>` : '';
   $('#funrow').innerHTML = `<div class="tiles two">
     <button class="tile" data-act="kids"><span class="pic">⭐</span><span>${t('stars')}</span></button>
     ${isAdmin() ? `<button class="tile" data-act="tonight"><span class="pic">🌙</span><span>${t('tonight')}</span></button>` : ''}
@@ -971,7 +969,7 @@ function taskSheet(date, task) {
   const days = Array.from({ length: 7 }, (_, i) => [String(i), new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + i)))]);
   const bills = [1, 2, 3, 4].map((i) => t('tpl_' + i));
   // on Today, a new task starts with whoever's tasks are showing: yours under Mine, or the face that was tapped
-  const people = L.household(S.members, kids()), showing = S.tab === 'today' && !isScreen() ? (S.filter === 'mine' ? S.user : S.filter) : '';
+  const people = L.household(S.members, kids()), showing = S.tab === 'today' && !isScreen() ? (S.filter === 'mine' ? S.user : S.filter === 'routines' ? '' : S.filter) : '';
   const forWhom = task ? task.who || '' : people.some((m) => m.id === showing) ? showing : '';
   date = task?.date || date;
   const s = openSheet(t(task ? 'editTask' : 'addTask'), `<form class="stack">
@@ -1483,7 +1481,7 @@ const handlers = {
   olderNotices: () => { S.inboxLimit += 100; startData(); },
   // tapping a person shows just their tasks; tapping again shows everyone
   filterBack: () => { S.filter = null; schedule(); },
-  filter: (id) => { S.filter = S.filter === id && id !== 'mine' ? 'all' : id; schedule(); },
+  filter: (id) => { S.filter = S.filter === id && id !== 'mine' && id !== 'routines' ? 'all' : id; schedule(); },
   close: () => closeSheet(),
   settings: () => { versionShown = false; openGroups.clear(); settingsSheet(); },
   turn: () => turnScreen(),
