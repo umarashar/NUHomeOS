@@ -728,7 +728,7 @@ function renderToday() {
   $('#notes').innerHTML = notes.map((n) => `<div class="pillrow p-sand noterow"><span class="pic">📌</span><${isParent() || n.by === S.user ? `button type="button" data-act="editNote" data-id="${esc(n.id)}"` : 'div'} class="main"><span class="title">${say(n.text)}</span><span class="sub">${facts([nameOf(n.by), fmtDate(L.dayOf(n.at))])}</span></${isParent() || n.by === S.user ? 'button' : 'div'}>
       ${isParent() || n.by === S.user ? `<button class="iconbtn" data-act="hideNote" data-id="${esc(n.id)}" aria-label="${t('remove')}">×</button>` : ''}</div>`).join('');
 
-  const filter = S.filter || (S.me.role === 'helper' ? 'mine' : 'all');
+  const filter = S.filter || 'mine';
   const who = ctx.people().some((p) => p.id === filter) ? filter : '';
   // children's routines have their own tab, so an unfinished one never sits among the tasks
   const routineKids = ctx.people().filter((p) => forKid(p.id) && (({ now, anytime }) => now.length + anytime.length)(routineRows(ctx, p.id.slice(4))));
@@ -744,7 +744,7 @@ function renderToday() {
   }).join('')}</div>`;
   $('#house').innerHTML = due.length ? houseCard(due.filter((r) => r.done).length, due.length) : '';
   const thanked = new Set(S.thanksOut.map((x) => x.id));
-  const show = (r) => (who ? r.task.who === who : filter === 'all' || r.task.who === S.user || r.task.who === '');
+  const show = (r) => (who ? r.task.who === who : filter === 'all' || r.task.who === S.user);
   const row = (r, future) => {
     const tk = r.task;
     const allowed = (!future || r.early) && (isParent() || tk.who === '' || tk.who === S.user || forKid(tk.who));
@@ -969,8 +969,8 @@ function taskSheet(date, task) {
   const days = Array.from({ length: 7 }, (_, i) => [String(i), new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + i)))]);
   const bills = [1, 2, 3, 4].map((i) => t('tpl_' + i));
   // on Today, a new task starts with whoever's tasks are showing: yours under Mine, or the face that was tapped
-  const people = L.household(S.members, kids()), showing = S.tab === 'today' && !isScreen() ? (S.filter === 'mine' ? S.user : S.filter === 'routines' ? '' : S.filter) : '';
-  const forWhom = task ? task.who || '' : people.some((m) => m.id === showing) ? showing : '';
+  const people = L.household(S.members, kids()), showing = S.tab === 'today' && !isScreen() ? (!S.filter || S.filter === 'mine' ? S.user : S.filter) : '';
+  const forWhom = task ? task.who || '' : people.some((m) => m.id === showing) ? showing : null; // null: nothing is picked yet
   date = task?.date || date;
   const s = openSheet(t(task ? 'editTask' : 'addTask'), `<form class="stack">
     ${task ? '' : `<p class="label">${t('quickBills')}</p><div class="chips">${bills.map((b) => `<button type="button" class="chip add" data-bill="${esc(b)}"><i class="em">${taskPic(b)}</i>${esc(b)}</button>`).join('')}</div>`}
@@ -1026,6 +1026,7 @@ function taskSheet(date, task) {
   onSubmit(s, (f) => {
     const title = L.cap(f.title.value);
     if (!title) return;
+    if (!s.querySelector('input[name=who]:checked')) return toast(t('needWho')); // a person, or Anyone, chosen on purpose
     const day = f.repeat.value === 'monthly' ? Math.min(31, Math.max(1, parseInt(f.mday.value, 10) || 1)) : Number(f.day.value);
     const id = task?.id || store.newId('tasks');
     const v = { id, title, who: f.who.value, repeat: f.repeat.value, day, date: f.date.value || S.today };
@@ -1481,7 +1482,7 @@ const handlers = {
   olderNotices: () => { S.inboxLimit += 100; startData(); },
   // tapping a person shows just their tasks; tapping again shows everyone
   filterBack: () => { S.filter = null; schedule(); },
-  filter: (id) => { S.filter = S.filter === id && id !== 'mine' && id !== 'routines' ? 'all' : id; schedule(); },
+  filter: (id) => { S.filter = S.filter === id && id !== 'mine' && id !== 'routines' ? null : id; schedule(); },
   close: () => closeSheet(),
   settings: () => { versionShown = false; openGroups.clear(); settingsSheet(); },
   turn: () => turnScreen(),
