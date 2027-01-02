@@ -30,6 +30,8 @@ export function config(app) {
   const missions = saved.missions || [], sorted = missions.some((m) => m.when);
   return { kids: saved.kids || [], rewards: saved.rewards || [], missions: sorted ? missions : [...ROUTINES.map(made), ...missions.filter((m) => m.id !== 'bed').map((m) => ({ ...m, when: 'chores' }))] };
 }
+// A step saved with the plain pin gets its own picture once there is one for its name.
+const picOf = (m) => (m.pic && m.pic !== '📌' ? m.pic : taskPic(m.name));
 export const PERIOD_PIC = { morning: '⛅', afternoon: '☀️', bed: '🌙', chores: '🧹' };
 // The children who do routines: a little one can be in the family before starting them.
 export const routineKids = (cfg) => cfg.kids.filter((k) => !k.off);
@@ -38,7 +40,7 @@ const gotSet = (app) => new Set(app.S.stars.map((x) => x.id));
 // One child's four bedtime steps, for the bedtime page.
 export function bedList(app, kidId) {
   const cfg = config(app), done = gotSet(app);
-  const rows = inPeriod(cfg, 'bed').map((m) => ({ ...m, pic: m.pic || taskPic(m.name), done: done.has(starKey(app, { id: kidId }, m)) }));
+  const rows = inPeriod(cfg, 'bed').map((m) => ({ ...m, pic: picOf(m), done: done.has(starKey(app, { id: kidId }, m)) }));
   return { rows, done: rows.filter((r) => r.done).length };
 }
 
@@ -47,7 +49,7 @@ export function routineRows(app, kidId) {
   const cfg = config(app), done = gotSet(app), kid = { id: kidId };
   if (!routineKids(cfg).some((k) => k.id === kidId)) return { part: '', now: [], anytime: [] };
   const part = periodNow(minuteOfDay(new Date()));
-  const rows = (p) => inPeriod(cfg, p).map((m) => ({ id: m.id, name: m.name, pic: m.pic || taskPic(m.name), done: done.has(starKey(app, kid, m)) }));
+  const rows = (p) => inPeriod(cfg, p).map((m) => ({ id: m.id, name: m.name, pic: picOf(m), done: done.has(starKey(app, kid, m)) }));
   return { part, now: rows(part), anytime: rows('chores') };
 }
 export function toggleStar(app, kidId, missionId) {
@@ -94,8 +96,8 @@ function panel(app, cfg, kid, more = '') {
   return `<section class="kidpanel ${shade(app, id)}" aria-label="${esc(kid.name)}">
     <header>${initial(app, id, 'big')}<div><h1>${esc(shortName(kid.name))}</h1><div class="kidbar"><span class="prog"><i style="width:${cfg.missions.length ? (count / cfg.missions.length) * 100 : 0}%"></i><b>${t('doneOf', { done: count, total: cfg.missions.length })}</b></span><span class="starpill"><i class="em">⭐</i>${p.balance}</span></div></div></header>
     <div class="parts">${PERIODS.map(ring).join('')}</div>
-    <div class="missions ${cards.length > 3 || cfg.kids.length > 2 ? 'compact' : ''} ${cfg.kids.length <= 2 && cards.length <= 4 && !chores.length ? 'roomy' : ''}" style="--m:${cfg.kids.length > 2 ? 1 : cards.length === 3 || cards.length > 6 ? 3 : cards.length === 1 ? 1 : 2}" data-keep>${cards.map((m) => `<button class="mission ${got(m) ? 'on' : ''}" ${attrs(m)}><span class="pic">${esc(m.pic || taskPic(m.name))}</span><span class="mfoot"><span class="title">${esc(m.name)}<small><i class="em">⭐</i>1${m.time ? `<i class="dotsep">·</i>${esc(fmtClock(m.time).replace(/ /g, '\u00a0'))}` : ''}</small></span><span class="tick">${got(m) ? '✓' : ''}</span></span></button>`).join('')}</div>
-    ${chores.length ? `<div class="chores ${cfg.kids.length > 2 ? 'one' : ''}"><h2>${t('pd_chores')}</h2><div class="chorelist" data-keep>${chores.map((m) => `<button class="chore ${got(m) ? 'on' : ''}" ${attrs(m)}><span class="pic">${esc(m.pic || taskPic(m.name))}</span><span class="title">${esc(m.name)}${m.time ? `<small>${esc(fmtClock(m.time).replace(/ /g, '\u00a0'))}</small>` : ''}</span><span class="tick">${got(m) ? '✓' : ''}</span></button>`).join('')}</div></div>` : ''}
+    <div class="missions ${cards.length > 3 || cfg.kids.length > 2 ? 'compact' : ''} ${cfg.kids.length <= 2 && cards.length <= 4 && !chores.length ? 'roomy' : ''}" style="--m:${cfg.kids.length > 2 ? 1 : cards.length === 3 || cards.length > 6 ? 3 : cards.length === 1 ? 1 : 2}" data-keep>${cards.map((m) => `<button class="mission ${got(m) ? 'on' : ''}" ${attrs(m)}><span class="pic">${esc(picOf(m))}</span><span class="mfoot"><span class="title">${esc(m.name)}<small><i class="em">⭐</i>1${m.time ? `<i class="dotsep">·</i>${esc(fmtClock(m.time).replace(/ /g, '\u00a0'))}` : ''}</small></span><span class="tick">${got(m) ? '✓' : ''}</span></span></button>`).join('')}</div>
+    ${chores.length ? `<div class="chores ${cfg.kids.length > 2 ? 'one' : ''}"><h2>${t('pd_chores')}</h2><div class="chorelist" data-keep>${chores.map((m) => `<button class="chore ${got(m) ? 'on' : ''}" ${attrs(m)}><span class="pic">${esc(picOf(m))}</span><span class="title">${esc(m.name)}${m.time ? `<small>${esc(fmtClock(m.time).replace(/ /g, '\u00a0'))}</small>` : ''}</span><span class="tick">${got(m) ? '✓' : ''}</span></button>`).join('')}</div></div>` : ''}
     <div class="goals">${ready ? `<p><i class="em">🎁</i>${esc(t('starsReady', { reward: ready.name }))}</p>` : ''}${next && !(ready && chores.length) ? `<p><i class="em">🎯</i>${esc(t('starsReward', { reward: next.name, cost: next.cost, n: next.cost - p.balance }))}</p>` : ''}</div>${more}</section>`;
 }
 function starKey(app, kid, m) { return kid.id + '__' + m.id + '__' + app.S.today; }
@@ -176,7 +178,7 @@ export function kidsSheet(app, draft) {
   }).join('');
   const s = openSheet(t('stars'), `${give}
     <h3>${t('kidNames')}</h3><ul class="card list">${cfg.kids.map((k) => line('kids', k, esc(k.name), `<button class="chip ${k.off ? '' : 'on'}" data-routines="${esc(k.id)}" aria-pressed="${!k.off}">${t(k.off ? 'routinesOff' : 'routinesOn')}</button>`)).join('')}</ul>${adder('kids', 'kidNameHint')}
-    <h3>${t('stars')}</h3>${PERIODS.map((p) => { const list = inPeriod(cfg, p); return list.length ? `<p class="label partname"><i class="em">${PERIOD_PIC[p]}</i>${t('pd_' + p)}</p><ul class="card list">${list.map((m) => line('missions', m, `<i class="em">${esc(m.pic || taskPic(m.name))}</i>${esc(m.name)}${m.time ? ` · ${esc(fmtClock(m.time))}` : ''}`)).join('')}</ul>` : ''; }).join('')}
+    <h3>${t('stars')}</h3>${PERIODS.map((p) => { const list = inPeriod(cfg, p); return list.length ? `<p class="label partname"><i class="em">${PERIOD_PIC[p]}</i>${t('pd_' + p)}</p><ul class="card list">${list.map((m) => line('missions', m, `<i class="em">${esc(picOf(m))}</i>${esc(m.name)}${m.time ? ` · ${esc(fmtClock(m.time))}` : ''}`)).join('')}</ul>` : ''; }).join('')}
     <form class="stack card" data-list="missions" autocomplete="off"><input name="name" autocapitalize="words" maxlength="40" placeholder="${t('missionHint')}" aria-label="${t('missionHint')}">
       ${choice('when', PERIODS.map((p) => [p, t('pd_' + p)]), 'morning')}<label id="mtime" hidden>${t('timeOptional')}<input type="time" name="time"></label><button class="btn primary">${t('add')}</button></form>
     <h3>${t('rewards')}</h3><ul class="card list">${cfg.rewards.map((r) => line('rewards', r, `${esc(r.name)} · ${r.cost} <i class="em">⭐</i>`)).join('')}</ul>

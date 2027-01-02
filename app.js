@@ -373,6 +373,10 @@ function tidy(what, data) {
 // So an empty list is never shown as "nothing there" before it has arrived, or when it could not.
 const MAIN = ['events', 'tasks', 'done', 'shopping', 'notes', 'meals'];
 const got = new Set(), failed = new Set();
+// An empty list says so, and is itself the way to add the first thing. While loading, or for someone who may not add, just the words.
+const emptyCard = (names, otherwise, act, label) => (act && names.every((n) => got.has(n) && !failed.has(n))
+  ? `<button type="button" class="card emptyadd" data-act="${act}"><span class="muted">${t(otherwise)}</span><b><i class="em">＋</i>${t(label)}</b></button>`
+  : `<p class="card muted">${emptyText(names, otherwise)}</p>`);
 const emptyText = (names, otherwise) => t(names.some((n) => failed.has(n)) ? 'loadFailed' : names.every((n) => got.has(n)) ? otherwise : 'loading');
 function startData() {
   const key = [S.user, S.me.role, S.me.money, S.today, S.inboxLimit].join('|');
@@ -885,7 +889,7 @@ function renderToday() {
   let today = '';
   if (routinesTab) today = routineKids.map((p) => `<div class="kidhead">${initial(ctx, p.id)}<b>${esc(L.shortName(p.name))}</b></div>${childList(p.id)}`).join('');
   else today = list(visible.map((r) => row(r)).join(''));
-  $('#tasks').innerHTML = (today || `<p class="card muted">${emptyText(['tasks', 'done'], 'noTasks')}</p>`) +
+  $('#tasks').innerHTML = (today || emptyCard(['tasks', 'done'], 'noTasks', isParent() && 'addTask', 'addTask')) +
     (upcoming.length ? `<h3>${t('comingUp')}</h3><ul class="pills">${upcoming.slice(0, 10).map((r) => row(r, true)).join('')}</ul>` : '');
   $('#funrow').innerHTML = `<div class="tiles row">
     <button class="tile" data-act="kids"><span class="pic">⭐</span><span>${t('stars')}</span></button>
@@ -902,7 +906,7 @@ function renderSchedule() {
   const rows = holidayRows(S.today) + today.map((e) => eventRow(ctx, e, S.today)).join('');
   const when = later && (later.day === L.addDays(S.today, 1) ? t('tomorrow') : fmtDate(later.day, { weekday: 'long', day: 'numeric', month: 'short' }));
   $('#schedule').innerHTML = `<div class="sectionhead"><h2>${t('schedule')}</h2><button class="link" data-act="calendar">${t('calendar')}</button></div>
-    ${rows || (twin ? '' : `<p class="card muted">${emptyText(['events'], 'nothingToday')}</p>`)}${later ? `<h3>${esc(rows ? when : t('nextOn', { day: when }))}</h3>${eventRow(ctx, later.e, later.day)}` : ''}`;
+    ${rows || (twin ? '' : emptyCard(['events'], 'nothingToday', 'newEvent', 'addEvent'))}${later ? `<h3>${esc(rows ? when : t('nextOn', { day: when }))}</h3>${eventRow(ctx, later.e, later.day)}` : ''}`;
 }
 const thankId = (taskId) => taskId + '_' + S.today + '_' + S.user;
 
