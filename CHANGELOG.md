@@ -8,6 +8,9 @@ Versions 1 to 101 were written up on 2 January 2027 from the Git history. Early 
 
 ---
 
+## v102 (2 Jan 2027)
+- A very faint film grain over every screen, for texture. It does not move.
+
 ## v101 (2 Jan 2027)
 - Tapping the bell a second time closes Notifications and returns you to the page you were on.
 
