@@ -15,7 +15,7 @@ const S = {
   winOpen: ['Open NUHomeOS', 'Buka NUHomeOS', 'Buka NUHomeOS'],
   winHow: ['Drag to move the sun, or lift an ear', 'Gerakkan matahari, atau angkat telinga', 'Gerakkan matahari, atau angkat telinga'],
   winPage: ['Window Page', 'Halaman Tingkap', 'Halaman Jendela'],
-  winHint: ['Shown when you open the app after 10 minutes away. This choice is for this phone only.', 'Dipaparkan apabila anda membuka aplikasi selepas 10 minit. Pilihan ini untuk telefon ini sahaja.', 'Muncul saat Anda membuka aplikasi setelah 10 menit. Pilihan ini hanya untuk ponsel ini.'],
+  winHint: ['Shown the first time you open the app each day. This choice is for this phone only.', 'Dipaparkan kali pertama anda membuka aplikasi setiap hari. Pilihan ini untuk telefon ini sahaja.', 'Muncul saat pertama kali Anda membuka aplikasi setiap hari. Pilihan ini hanya untuk ponsel ini.'],
   winOn: ['On', 'Hidup', 'Aktif'],
   winOff: ['Off', 'Tutup', 'Mati'],
   winNow: ['See It Now', 'Lihat Sekarang', 'Lihat Sekarang'],
