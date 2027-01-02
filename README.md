@@ -149,7 +149,7 @@ After updating, **publish `firestore.rules` again**, or saving a location or not
 
 ## Window page
 
-Opening the app after 10 minutes or more away shows sunlight through a window, at the real time of day. Tap **Open NUHomeOS** to go in. The rabbit's ears can be lifted and the toys pressed.
+The first time you open the app each day shows sunlight through a window, at the real time of day. Tap **Open NUHomeOS** to go in. The rabbit's ears can be lifted and the toys pressed.
 
 - Your initial → **Window Page**: On or Off, for that phone only. **See It Now** shows it straight away, and there you can drag to move the sun.
 - It never shows on the big screen, after tapping a notification, or during a call for help. If a phone cannot draw it, the app opens without it.
