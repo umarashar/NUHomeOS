@@ -7,10 +7,11 @@ import { minuteOfDay, todayStr, TZ } from './logic.js';
 import { sunFor } from './daylight.js';
 
 export const windowOn = () => recall('homeos-window') !== 'off';
-// Shown on the first opening of the day only: after that, straight in.
+// Back within five minutes of last having the app open: straight in, without the page.
+const AWAY = 300000;
 export const stillHere = () => remember('homeos-window-left', String(Date.now()));
 // `stumbled`: the last time it was opened it never got going, so this once the app opens without it
-export const windowDue = ({ on, left, now, stumbled }) => on && !stumbled && todayStr(new Date(left)) !== todayStr(new Date(now));
+export const windowDue = ({ on, left, now, stumbled }) => on && !stumbled && !(now >= left && now - left < AWAY);
 export const greetKey = (hour) => (hour >= 5 && hour < 12 ? 'winMorning' : hour >= 12 && hour < 14 ? 'winNoon' : hour >= 14 && hour < 18.5 ? 'winAfternoon' : 'winEvening');
 
 export function shouldOpenWindow() {

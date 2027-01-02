@@ -394,13 +394,13 @@ test('the version shown in Settings is the one the app is saved under', async ()
   assert.match(readFileSync('sw.js', 'utf8'), new RegExp(`homeos-v${VERSION}'`));
 });
 
-test('the window page shows on the first opening of the day, and steps aside after a bad start', async () => {
+test('the window page shows after five minutes away, and steps aside after a bad start', async () => {
   const { windowDue, greetKey } = await import('./windowpage.js');
   const { readFileSync } = await import('node:fs');
-  const now = Date.parse('2027-01-02T09:00:00+08:00'), at = (minutes, v) => windowDue({ on: true, left: now - minutes * 60000, now, stumbled: false, ...v });
-  assert.equal(at(10), false);
-  assert.equal(at(8 * 60), false); // 1 am the same day
-  assert.equal(at(10 * 60), true); // last night
+  const now = 1800000000000, at = (minutes, v) => windowDue({ on: true, left: now - minutes * 60000, now, stumbled: false, ...v });
+  assert.equal(at(4.9), false);
+  assert.equal(at(5), true);
+  assert.equal(at(-5), true); // the phone's clock was moved
   assert.equal(at(0, { left: 0 }), true); // never opened before
   assert.equal(at(60, { on: false }), false);
   assert.equal(at(60, { stumbled: true }), false);

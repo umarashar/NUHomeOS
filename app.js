@@ -256,14 +256,20 @@ function greet() {
 }
 // signed out, or the big screen: the page has no business here
 function noWindow() { remember('homeos-window-ok', null); closeWindow(); }
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (S.me) stillHere(); return; }
-  // back to an app the phone had kept open. Something half typed is left alone, and a tapped notification says so a moment later.
+// Back to an app the phone had kept open. Something half typed is left alone, and a tapped notification says so a moment later.
+function cameBack() {
   if (!S.me || isScreen() || $('#full') || $('#sheet .sheet') || !shouldOpenWindow()) return;
   const back = Date.now();
+  stillHere();
   setTimeout(() => { if (lastNotice < back && !document.hidden) openWindow(); }, 250);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (S.me) stillHere(); return; }
+  cameBack();
 });
-setInterval(() => { if (S.me && !document.hidden) stillHere(); }, 30000); // in case the phone closes the app without a word
+// Notes that the app is open, in case the phone closes it without a word. A phone waking the app can run this before
+// it says the app is showing again, so look for a long absence first, or the note would hide it.
+setInterval(() => { if (S.me && !document.hidden) { cameBack(); stillHere(); } }, 30000);
 
 /* ---------- start-up ---------- */
 

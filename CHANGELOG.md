@@ -8,6 +8,10 @@ Versions 1 to 101 were written up on 2 January 2027 from the Git history. Early 
 
 ---
 
+## v103 (2 Jan 2027)
+- The window page shows whenever you open the app after 5 minutes or more away, not just the first time each day.
+- Fixed the timing: when a phone woke the app, it could forget how long you had been away and skip the window page.
+
 ## v102 (2 Jan 2027)
 - A very faint film grain over every screen, for texture. It does not move.
 
