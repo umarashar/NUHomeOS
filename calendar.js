@@ -239,7 +239,7 @@ function step(by) {
 // The month, year or day being looked at. On a phone this is the page's own title.
 export function calTitle(app) {
   if (!picked) resetCalendar(app.S.today);
-  const v = currentView(), month = app.fmtDate(picked, { month: 'long', year: 'numeric' });
+  const v = currentView(), month = app.fmtDate(picked, { month: wall() ? 'long' : 'short', year: 'numeric' }); // short on a phone, to stay on one line beside the buttons
   return v === 'year' ? picked.slice(0, 4) : v === 'day' ? app.fmtDate(picked, wall() ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' })
     : v === 'days' ? app.fmtDate(picked, { day: 'numeric', month: 'short' }) + ' – ' + app.fmtDate(L.addDays(picked, across() - 1), { day: 'numeric', month: 'short' }) : month;
 }

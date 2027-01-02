@@ -1685,6 +1685,7 @@ html.tv .swipetray.one { width: 92px; }
 
 /* home info */
 #homebtn[hidden] { display: none; }
+@media (max-width: 374px) { html:not(.tv) .top h1 { font-size: 1.6rem; } }
 .homeinfo { display: grid; gap: 12px; }
 .homeinfo .card { margin: 0; }
 .wificard { text-align: center; }
