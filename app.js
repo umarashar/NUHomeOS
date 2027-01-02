@@ -34,6 +34,7 @@ import { feedOn, feedLink, sendFeed, forgetFeed } from './feed.js';
 import { routineRows, toggleStar } from './kids.js';
 import { countdownRow } from './countdown.js';
 import { initTimers } from './timers.js';
+import { openWindow, closeWindow, shouldOpenWindow, windowOn, stillHere } from './windowpage.js';
 import { weatherChip, refreshWeather, openWeather } from './weather.js';
 import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, openHoliday, fmtClock, calTitle } from './calendar.js';
 
@@ -244,6 +245,27 @@ function removeEvent(item) {
   });
 }
 
+/* ---------- the page by the window, before the app ---------- */
+
+// On phones only, and never in the way of a notification that was tapped. It goes up at once if this phone was
+// signed in last time; otherwise it waits until it is known who this is.
+let windowAsked = openInbox || peeking, lastNotice = 0;
+function greet() {
+  if (windowAsked) return;
+  windowAsked = true;
+  if (shouldOpenWindow()) openWindow();
+}
+// signed out, or the big screen: the page has no business here
+function noWindow() { remember('homeos-window-ok', null); closeWindow(); }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (S.me) stillHere(); return; }
+  // back to an app the phone had kept open. Something half typed is left alone, and a tapped notification says so a moment later.
+  if (!S.me || isScreen() || $('#full') || $('#sheet .sheet') || !shouldOpenWindow()) return;
+  const back = Date.now();
+  setTimeout(() => { if (lastNotice < back && !document.hidden) openWindow(); }, 250);
+});
+setInterval(() => { if (S.me && !document.hidden) stillHere(); }, 30000); // in case the phone closes the app without a word
+
 /* ---------- start-up ---------- */
 
 function lookOnly(to) {
@@ -255,6 +277,7 @@ async function boot() {
   applyDaylight();
   setLang(recall('homeos-lang') || 'en');
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if (recall('homeos-window-ok') === '1') greet();
   if (demo) {
     const { demoStore } = await import('./store-demo.js');
     store = demoStore();
@@ -304,6 +327,8 @@ function signedIn(email) {
     S.me = m;
     if (first || m.lang !== getLang()) { setLang(m.lang); remember('homeos-lang', m.lang); buildShell(); }
     if (first && atWall()) { keepAwake(); warmAzan(); }
+    if (isScreen()) noWindow();
+    else if (first) { remember('homeos-window-ok', '1'); greet(); }
     startData();
     schedule();
   }, () => showNotMember());
@@ -452,7 +477,10 @@ setInterval(() => { if (S.me) refreshTimes(ctx); }, 1800000);
 setInterval(() => applyDaylight(), 30000);
 // a tapped notification opens the list of notifications
 navigator.serviceWorker?.addEventListener('message', (e) => {
-  if ((e.data !== 'inbox' && e.data !== 'home') || !S.me || isScreen()) return;
+  if (e.data !== 'inbox' && e.data !== 'home') return;
+  lastNotice = Date.now();
+  closeWindow();
+  if (!S.me || isScreen()) return;
   closeOverlay(); closeSheet();
   S.tab = e.data === 'home' ? 'today' : 'inbox';
   schedule();
@@ -495,6 +523,7 @@ const logo = `<img class="logo" src="./icon-192.png" alt="" width="72" height="7
 
 function showPicker() {
   reset();
+  noWindow();
   screen(`${logo}<p class="muted">${t('sample')}</p><p>${t('pickWho')}</p>
     <button class="btn primary" data-act="demoAs" data-id="dad@demo">Dad · ${t('role_admin')}</button>
     <button class="btn" data-act="demoAs" data-id="mum@demo">Mum · ${t('role_admin')}</button>
@@ -504,6 +533,7 @@ function showPicker() {
 
 function showSignIn() {
   reset();
+  noWindow();
   screen(`${logo}
     <form id="signin" class="stack" novalidate>
       <label>${t('email')}<input name="email" type="email" autocomplete="username" autocapitalize="off" required></label>
@@ -523,6 +553,7 @@ function showSignIn() {
 
 function showNotMember() {
   closeSheet();
+  noWindow();
   screen(`${logo}<p>${esc(t('notMember', { email: S.user }))}</p>
     <div class="card help">
       <p><b>First-time setup (admin only)</b></p>
@@ -634,6 +665,7 @@ function render() {
   }
   if (!$('#tabs')) return;
   watchHelp(ctx);
+  if ($('#full.sos')) closeWindow(); // a call for help comes before anything pretty
   $('#date').textContent = fmtDate(S.today, { weekday: 'long', day: 'numeric', month: 'long' });
   $('#title').textContent = titleOf(S.tab);
   if (S.tab !== 'inbox') fresh.clear();
@@ -1352,6 +1384,7 @@ function settingsSheet() {
     ${group('lang', t('language'), langs, LANGS.find(([k]) => k === getLang())?.[1])}
     ${people ? group('family', t('family'), people, String(S.members.length)) : ''}
     ${looks ? group('looks', t(isParent() ? 'setLooks' : 'facePhotos'), looks) : ''}
+    ${isScreen() ? '' : group('window', t('winPage'), `<p class="muted small">${t('winHint')}</p><div class="chips">${['on', 'off'].map((k) => `<button class="chip ${windowOn() === (k === 'on') ? 'on' : ''}" data-act="windowSet" data-id="${k}">${t(k === 'on' ? 'winOn' : 'winOff')}</button>`).join('')}</div><button class="btn" data-act="windowNow">${t('winNow')}</button>`, t(windowOn() ? 'winOn' : 'winOff'))}
     ${feedOn() && !demo && !isScreen() && isParent() ? group('calendar', t('calendar'), `<button class="btn" data-act="addToCalendar">${t('feedAdd')}</button>`) : ''}
     ${admin.trim() ? group('admin', t('setAdmin'), admin) : ''}</div>
     <button class="btn wide gap" data-act="signOut">${t(demo ? 'switchPerson' : 'signOut')}</button>
@@ -1668,6 +1701,8 @@ const handlers = {
     act(actions.setLang(id));
     buildShell(); settingsSheet();
   },
+  windowSet: (id) => { remember('homeos-window', id); settingsSheet(); },
+  windowNow: () => { closeSheet(); openWindow(); },
   peek: () => { outbox.flush(); try { sessionStorage.setItem('homeos-peek', '1'); } catch { return; } setTimeout(() => location.reload(), 500); },
   peekEnd: () => { try { sessionStorage.removeItem('homeos-peek'); } catch { /* nothing kept */ } location.reload(); },
   demoAs: (id) => { remember('homeos-demo-user', id); signedIn(id); },
@@ -1776,6 +1811,7 @@ boot().then(() => retried(false)).catch((err) => {
   console.error(err);
   if (!retried() && retried(true)) return setTimeout(() => location.reload(), 800);
   retried(false);
+  closeWindow();
   screen(`${logo}<p>${t('startFailed')}</p><button class="btn primary" id="startagain">${t('tryAgain')}</button><p class="muted small">${esc(String(err?.message || err).slice(0, 160))}</p>`);
   $('#startagain').onclick = () => location.reload();
 });

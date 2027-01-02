@@ -147,6 +147,13 @@ Events have a location with **Waze** and **Google Maps** buttons. Type the place
 
 After updating, **publish `firestore.rules` again**, or saving a location or note is refused.
 
+## Window page
+
+Opening the app after 10 minutes or more away shows sunlight through a window, at the real time of day. Tap **Open NUHomeOS** to go in. Drag to move the sun, lift the rabbit's ears, or press a toy.
+
+- Your initial → **Window Page**: On or Off, for that phone only. **See It Now** shows it straight away.
+- It never shows on the big screen, after tapping a notification, or during a call for help. If a phone cannot draw it, the app opens without it.
+
 ## Repeats, countdowns, timers and weather
 
 - Events can repeat every day, week, two weeks, month or year, with an optional last date. Open one date of a series to change or remove just that one.

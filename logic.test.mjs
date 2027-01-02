@@ -400,6 +400,21 @@ test('the version shown in Settings is the one the app is saved under', async ()
   assert.match(readFileSync('sw.js', 'utf8'), new RegExp(`homeos-v${VERSION}'`));
 });
 
+test('the window page shows after ten minutes away, and steps aside after a bad start', async () => {
+  const { windowDue, greetKey } = await import('./windowpage.js');
+  const { readFileSync } = await import('node:fs');
+  const now = 1800000000000, at = (minutes, v) => windowDue({ on: true, left: now - minutes * 60000, now, stumbled: false, ...v });
+  assert.equal(at(9.9), false);
+  assert.equal(at(10), true);
+  assert.equal(at(0, { left: 0 }), true); // never opened before
+  assert.equal(at(-5), true); // the phone's clock was moved
+  assert.equal(at(60, { on: false }), false);
+  assert.equal(at(60, { stumbled: true }), false);
+  assert.deepEqual([4, 5, 12, 14, 18.4, 18.5, 23].map(greetKey), ['winEvening', 'winMorning', 'winNoon', 'winAfternoon', 'winAfternoon', 'winEvening', 'winEvening']);
+  const sw = readFileSync('sw.js', 'utf8');
+  for (const f of ['windowpage.js', 'windowscene.js', 'window-fabric.jpg']) assert.ok(sw.includes(`'./${f}'`), f);
+});
+
 test('events can repeat more ways, stop, and lose single dates', () => {
   const at = (repeat, extra = {}) => ({ day: '2027-01-31', title: 'x', repeat, ...extra });
   assert.equal(L.eventOn(at('day'), '2027-02-03'), true);
