@@ -1,17 +1,30 @@
 // The picture on the window page: sun through a window, and the children's two soft toys on a table.
 // One full-screen shader draws it. The toys are worked out once into small 3D pictures, and their short fur is drawn
-// strand by strand through a thin shell. The rabbit's ears are weighted cloth; the bodies lean, dent and settle.
+// strand by strand through a thin shell. The rabbit's ears are weighted cloth. A tap and the two
+// snuggle up; a finger drawn over the fur leaves it brushed for a few seconds.
 // windowpage.js owns the page around it. Opened at most now and then, so nothing here is loaded until it is needed.
-// The rabbit, the little one, sits in the cat's lap with both its arms round her.
-// x from the anchor, depth, turn, size, and how far each leans: sideways, and forward or back.
-const SIT = [{ x: -.056, z: .388, turn: -.06, size: .78, lean: [-.010, -.030] }, { x: -.208, z: .270, turn: .08, size: 1, lean: [-.016, .004] }];
+// The rabbit, the little one, lies back on the cat's chest at an angle, with both its arms round her.
+// x from the anchor, height, depth; then turned to the side, rolled over and tipped back (radians); size;
+// how far each leans, sideways and forward or back; and how far the head tips over.
+const SIT = [{ x: -.004, y: .020, z: .442, turn: .16, roll: .34, back: .50, size: .78, lean: [0, .006], tip: .20 },
+  { x: -.208, y: 0, z: .270, turn: .08, roll: 0, back: 0, size: 1, lean: [-.012, .002], tip: 0 }];
+// from a toy's own space to the room, one column after another
+const FRAME = SIT.map(({ turn, roll, back }) => {
+  const [c, s, a, b, e, f] = [Math.cos(turn), Math.sin(turn), Math.cos(roll), Math.sin(roll), Math.cos(back), Math.sin(back)];
+  const side = ([x, y, z]) => [c * x + s * z, y, c * z - s * x], over = ([x, y, z]) => [a * x - b * y, b * x + a * y, z];
+  return [[1, 0, 0], [0, e, -f], [0, f, e]].map((v) => side(over(v)));
+});
+const inward = (k, v) => FRAME[k].map((m) => m[0] * v[0] + m[1] * v[1] + m[2] * v[2]); // from the room to the toy
+// Snuggled up: how much further each leans, how far the head tips over (to the right is more), all from the same slow 0 to 1.
+const SNUG = [{ lean: [-.018, -.010], tip: -.15 }, { lean: [.018, .012], tip: .14 }];
+const STROKES = 28; // marks left in the fur, at most
 const num = (v) => v.toFixed(4);
 const VERTEX = `#version 300 es
 void main(){gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.,0,1);}`;
 const FRAGMENT = `#version 300 es
 precision highp float;
-uniform vec2 R;uniform float T,Hr,Wind,Cov,Expo,Out;uniform vec2 Par,Day;uniform vec3 Paper;uniform sampler2D Leaf;uniform highp sampler3D Vol,Col,Fur;uniform vec3 Mn[2],Sz[2],Nose[2];uniform vec4 Eye[2];uniform vec4 Lean[2],Limb[2],Dent[2];uniform vec3 DentN[2];uniform sampler2D Flo;uniform vec3 EN[18],EF[18],EB[4];out vec4 o;
-vec3 D,Sun,Amb;vec2 C;float K,A,Lamp,El;vec2 HW;const float TY=-.43;vec3 TP[2];vec2 TR[2];float TS[2];
+uniform vec2 R;uniform float T,Hr,Wind,Cov,Expo,Out;uniform vec2 Par,Day;uniform vec3 Paper;uniform sampler2D Leaf;uniform highp sampler3D Vol,Col,Fur;uniform vec3 Mn[2],Sz[2],Nose[2];uniform vec4 Eye[2];uniform vec3 Pose[2];uniform float Hug;uniform int Sn;uniform vec4 Sp[${STROKES}],Sd[${STROKES}];uniform sampler2D Flo;uniform vec3 EN[18],EF[18],EB[4];out vec4 o;
+vec3 D,Sun,Amb;vec2 C;float K,A,Lamp,El;vec2 HW;const float TY=-.43;vec3 TP[2];mat3 TR[2];float TS[2];
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
 float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
@@ -29,12 +42,15 @@ float leaves(vec2 q){
   float x=lf(vec2(.5+a.x*.62,.5-(a.y-.12)*.62),2.6,0),y=lf(vec2(.5+b.x*.5,.5-(b.y-.1)*.5),4.2,1);
   return (1.-.86*x)*(1.-.62*y);}
 // toys: baked distance volumes, in each toy's own space
-vec3 loc(int k,vec3 p){p=(p-TP[k])/TS[k];vec2 c=TR[k];return vec3(c.x*p.x-c.y*p.z,p.y,c.y*p.x+c.x*p.z);}
-vec3 dir(int k,vec3 d){vec2 c=TR[k];return vec3(c.x*d.x-c.y*d.z,d.y,c.y*d.x+c.x*d.z);}
-vec3 und(int k,vec3 d){vec2 c=TR[k];return vec3(c.x*d.x+c.y*d.z,d.y,-c.y*d.x+c.x*d.z);}
-// how far the stuffing has moved at p: lean from the seat, late head and limbs, squash, finger dent
-vec3 disp(int k,vec3 p){float y=max(p.y,0.);vec3 u=vec3(0);u.xz=Lean[k].xy*pow(y/.38,1.6)+Limb[k].xy*smoothstep(.225,.30,y)+Limb[k].zw*smoothstep(.068,.10,abs(p.x))*smoothstep(.21,.08,y)*smoothstep(.0,.05,y)*smoothstep(.095,.06,p.z);u.y-=Limb[k].y*.75*smoothstep(.225,.30,y);
-  u+=Lean[k].z*vec3(.55*p.x,-y,.55*p.z);vec3 q=p-Dent[k].xyz;u-=DentN[k]*Dent[k].w*exp(-dot(q,q)*520.);return u;}
+vec3 loc(int k,vec3 p){return (p-TP[k])*TR[k]/TS[k];}
+vec3 dir(int k,vec3 d){return d*TR[k];}
+vec3 und(int k,vec3 d){return TR[k]*d;}
+// how far the toy has moved at p: it leans from the seat, the head tips, and the cat's arms draw in
+vec3 disp(int k,vec3 p){float y=max(p.y,0.),f=pow(y/.38,1.6),g=Pose[k].z*smoothstep(.20,.30,y);vec3 u=vec3(Pose[k].x*f+g*(y-.27),-g*p.x,Pose[k].y*f);
+  if(k==1)u+=Hug*smoothstep(.07,.13,p.z)*smoothstep(.10,.13,y)*smoothstep(.255,.225,y)*vec3((.115-p.x)*.11,0.,-.008);return u;}
+// fur a finger has gone over: which way it was laid (xyz) and how much (w)
+vec4 brushed(int k,vec3 p){vec3 b=vec3(0);float m=0.;for(int i=0;i<Sn;i++){if(int(Sd[i].w)!=k)continue;vec3 q=p-Sp[i].xyz;float w=Sp[i].w*exp(-dot(q,q)*1500.);b+=Sd[i].xyz*w;m=max(m,w);}
+  float l=length(b);return l<1e-4?vec4(0):vec4(b/l,smoothstep(.08,.62,m));}
 vec3 vu(int k,vec3 p){p-=disp(k,p);vec3 u=clamp((p-Mn[k])/Sz[k],.01,.99);u.z=(u.z+float(k))*.5;return u;}
 bool box(int k,vec3 ro,vec3 rd,out float a,out float b){vec3 mn=k<2?Mn[k]-.015:EB[k-2],mx=k<2?Mn[k]+Sz[k]+.015:EB[k],i=1./rd,x=(mn-ro)*i,y=(mx-ro)*i,l=min(x,y),h=max(x,y);a=max(max(l.x,l.y),max(l.z,0.));b=min(h.x,min(h.y,h.z));return b>a;}
 // fabric ear: k=2,3. Sets its own surface frame so the pile travels with the cloth
@@ -62,13 +78,13 @@ void setup(){
   float moon=(1.-smoothstep(0.,.05,tw));if(moon>0.){az=.62;El=.55;Sun=vec3(.10,.245,.27)*moon;}
   D=vec3(az*1.05,-(.16+.5*El),-1.);K=az*(.18+.5*El);
   HW=vec2(min(.66,A*.74),.66);C=vec2(-az*.06+.03,mix(.2,.0,El));
-  float vx=min(A*.42,.5);${SIT.map((s, k) => `TP[${k}]=vec3(vx+(${num(s.x)}),TY,${num(s.z)});TR[${k}]=vec2(${num(Math.cos(s.turn))},${num(Math.sin(s.turn))});TS[${k}]=${num(s.size)};`).join('')}}
+  float vx=min(A*.42,.5);${SIT.map((s, k) => `TP[${k}]=vec3(vx+(${num(s.x)}),TY+${num(s.y)},${num(s.z)});TR[${k}]=mat3(${FRAME[k].flat().map(num)});TS[${k}]=${num(s.size)};`).join('')}}
 // short tufted pile, marched strand by strand through a thin shell
 vec4 toy(int kk_,vec3 wo,vec3 wd,float tmax,out float dep){
   int id=kk_,k=id<2?id:0;dep=1e8;vec3 ro=loc(k,wo),rd=dir(k,wd);float a,b;if(!box(id,ro,rd,a,b))return vec4(0);float S=TS[k];b=min(b,tmax/S);
   float te=1e9;int hit=0;vec3 hn=vec3(0,0,1);
   if(id<2)for(int i=0;i<2;i++){vec3 c=Eye[k].xyz;c.x*=i==0?1.:-1.;c+=disp(k,c);vec3 m=ro-c;float B=dot(m,rd),l2=dot(rd,rd),h=B*B-l2*(dot(m,m)-Eye[k].w*Eye[k].w);if(h>0.){float t=(-B-sqrt(h))/l2;if(t>0.&&t<te){te=t;hit=1;hn=(m+rd*t)/Eye[k].w;}}}
-  vec3 l=dir(k,-normalize(D)),acc=vec3(0),V=-rd;float al=0.,sun=-1.,F=k==0?.0168:.0160,t=a+.0016*h2(gl_FragCoord.xy+fract(T)*17.);vec3 sk=Amb;vec4 cm=vec4(0);
+  vec3 l=dir(k,-normalize(D)),acc=vec3(0),V=-rd;float al=0.,sun=-1.,F=k==0?.0168:.0160,t=a+.0016*h2(gl_FragCoord.xy+fract(T)*17.);vec4 cm=vec4(0),br=vec4(0);bool felt=false;
   for(int i=0;i<110;i++){
     if(t>b||al>.975)break;
     if(t>te){dep=min(dep,te*S);vec3 w=wo+wd*te*S;if(sun<0.)sun=sunAt(w)*shade(w+und(k,hn)*.02);vec3 h=normalize(l+V),c;
@@ -80,27 +96,30 @@ vec4 toy(int kk_,vec3 wo,vec3 wd,float tmax,out float dep){
     if(v.w>L){t+=max((v.w-L)*.7,.0013);continue;}
     vec3 n=normalize(v.xyz),w=wo+wd*t*S;float h=clamp(v.w/L,0.,1.);
     if(sun<0.){sun=sunAt(w)*shade(w+und(k,n)*.016);}
+    if(!felt){felt=true;if(id<2&&Sn>0){br=brushed(k,p0);br.w*=smoothstep(.45,.72,cm.a)*(p0.z>.03&&p0.y>Nose[k].y-.05&&p0.y<Nose[k].y+.02?smoothstep(.02,.05,abs(p0.x)):1.); // not over the face
+      br.xyz-=rn*dot(br.xyz,rn);}}
     if(dep>1e7&&h<.8)dep=t*S;vec3 r0=rp-rn*v.w,wv=textureLod(Fur,r0*2.3+.37,0.).xyz-.5;                    // slow swirl in the nap
-    vec3 ln=vec3(0,id<2?-.75:.9,.1)+wv*3.4;ln-=rn*dot(ln,rn);r0-=ln*h*h*L*.85;
-    vec3 tu=(textureLod(Fur,r0*6.2,0.).xyz-.5)*.0645;float o=length(tu)/.022;        // tuft centre
+    vec3 ln=vec3(0,id<2?-.75:.9,.1)+wv*3.4;ln-=rn*dot(ln,rn);ln=mix(ln,br.xyz*1.9,br.w);r0-=ln*h*h*L*.85;
+    vec3 tu=(textureLod(Fur,r0*6.2,0.).xyz-.5)*.0645;tu*=1.-.75*br.w;float o=length(tu)/.022;        // tuft centre
     float pull=.58*h;r0-=tu*(pull/(1.-pull))*.8;
+    r0-=br.xyz*dot(r0,br.xyz)*.72*br.w; // the strands lie along the way the finger went
     float st=textureLod(Fur,r0*9.5,0.).a,fine=textureLod(Fur,r0*21.+.2,0.).a;
-    float ht=mix(.62,1.,textureLod(Fur,r0*3.1+.6,0.).a)*(1.08-.5*o*o);
+    float ht=mix(.62,1.,textureLod(Fur,r0*3.1+.6,0.).a)*(1.08-.5*o*o)*(1.-.28*br.w);
     float de=smoothstep(.0,.26,st*.72+fine*.38-h/max(ht,.25)*.74+.05);
     float dp=clamp(v.w<.0012?1.:de*.62,0.,1.);
     if(dp>.01){
       vec3 tn=normalize(n+M*(ln*h*.9-tu*16.*h));float nl=dot(n,l),wr=clamp(nl*.72+.28,0.,1.),tl=dot(tn,l),kk=sqrt(max(0.,1.-tl*tl));
       float oc=mix(.40,1.,pow(h,.7))*mix(1.,.74,o*(1.-h)),th=dot(tn,normalize(l+V));
-      vec3 ac=cm.rgb*mix(vec3(.88,.84,.83),vec3(1.09),st*.5+h*.5)*(.93+.14*fine);
+      vec3 ac=cm.rgb*mix(vec3(.88,.84,.83),vec3(1.09),st*.5+h*.5)*(.93+.14*fine);ac*=1.-br.w*(.10+.46*dot(br.xyz,normalize(l+vec3(0,.6,0)))); // laid down it catches the light, pushed up it goes dark
       oc=mix(mix(oc,1.,.55),oc,smoothstep(.35,.8,cm.a));
       if(id<2&&p0.z>.03&&abs(p0.x)<.05){vec2 m=p0.xy-Nose[k].xy;vec2 nw=k==0?vec2(.021,.0095):vec2(.0195,.0140);
         float yy=clamp(m.y/nw.y,-1.3,1.3),hw=nw.x*mix(.34,1.,smoothstep(-1.15,.35,yy))*sqrt(max(0.,1.-pow(abs(yy),3.))),nm=smoothstep(.0012,-.0012,abs(m.x)-hw)*step(abs(yy),1.);
-        float wd=k==0?.013:.011,my=k==0?-.033:-.0285,up=k==0?.004:.0045,q=abs(m.y-(my+up*pow(min(abs(m.x)/wd,1.3),2.)))+max(0.,abs(m.x)-wd);
+        float wd=k==0?.013:.011,my=k==0?-.0310:-.0285,up=k==0?.004:.0045,q=abs(m.y-(my+up*pow(min(abs(m.x)/wd,1.3),2.)))+max(0.,abs(m.x)-wd);
         if(k==1)q=min(q,max(abs(m.x)-.0003,0.)+max(0.,abs(m.y+.0205)-.0078)+.0005);ac=mix(k==0?vec3(.36,.28,.27):vec3(.40,.40,.44),ac,smoothstep(.0005,.0019,q));
         vec3 nc=(k==0?vec3(.99,.68,.62):vec3(.96,.735,.735))*(.90+.10*sin(m.x*1700.+sin(m.y*900.)))*mix(.86,1.05,smoothstep(-1.,.8,yy));ac=mix(ac,nc,nm);oc=mix(oc,.97,nm);tn=normalize(mix(tn,n,nm));}
       if(id>1){float bare=1.-smoothstep(.10,.40,cm.a);if(bare>0.){vec2 uv=vec2(.5+eU*.52,1.-eS);vec3 fl=texture(Flo,vec2((clamp(uv.x,.03,.97)+float(id-2))*.5,clamp(uv.y,.02,.98))).rgb;fl=pow(fl,vec3(1.12))*vec3(1.,1.07,1.2);
         fl*=.95+.05*sin(eU*7.+eS*5.);ac=mix(ac,fl,bare);oc=mix(oc,.96,bare);tn=normalize(mix(tn,n,bare));}}
-      float ao=.42+.58*smoothstep(0.,.13,p.y);float sd=mix(1.1,.72,smoothstep(-A,A,w.x));
+      float ao=.42+.58*smoothstep(0.,.13,w.y-TY);float sd=mix(1.1,.72,smoothstep(-A,A,w.x));
       vec3 c=ac*(Amb*vec3(1.24,1.04,.98)*ao*sd*(.92+.5*max(n.y*.6+.5,0.))*oc+Sun*sun*wr*mix(.55,1.,kk)*oc*1.12+(lamp(w,und(k,n))+Lamp*vec3(1.,.47,.29)*.03)*ao*oc*1.1);
       c+=mix(ac,vec3(1),.5)*Sun*sun*pow(sqrt(max(0.,1.-th*th)),22.)*.13*h*max(nl,0.)+ac*Amb*pow(1.-max(dot(n,normalize(V)),0.),3.)*.3*h*ao;
       acc+=(1.-al)*dp*c;al+=(1.-al)*dp;}
@@ -182,35 +201,35 @@ const blush=[1,.815,.765],grey=[.465,.515,.63];
 const both=a=>[a,a.map((v,i)=>i==1||(a[0]=='C'&&i==4)?-v:v)];
 const white=[1,.985,.955];
 const rab=[['E',0,.100,-.01,.083,.100,.074,.01,blush,1],['E',0,.205,-.008,.055,.080,.050,.06,blush,1],['E',0,.045,.0,.085,.045,.075,.03,blush,1],
- ['E',0,.336,.010,.072,.065,.064,.008,blush,.95],['E',0,.315,.046,.040,.031,.030,.03,blush,.9],
+ ['E',0,.336,.010,.072,.065,.064,.008,blush,.95],['E',0,.300,.049,.040,.033,.030,.03,blush,.9],
  ...both(['C',.046,.252,.0,.088,.172,.022,.015,.017,1,.010,blush,1]),...both(['C',.088,.172,.022,.101,.094,.044,.017,.021,1,.014,blush,1]),
- ...both(['C',.040,.040,.03,.053,.040,.100,.032,.031,1,.012,blush,1]),...both(['E',.055,.050,.132,.034,.046,.030,.016,blush,1])];
+ ...both(['C',.040,.040,.03,.055,-.002,.092,.032,.031,1,.020,blush,1]),...both(['E',.060,-.004,.124,.034,.042,.034,.016,blush,1])];
 // cat: measured from the sitting photo, with the pile thickness taken off
 const kit=[['E',0,.094,-.01,.070,.096,.064,.01,grey,.82],['E',0,.185,-.008,.043,.075,.042,.06,grey,.82],['E',0,.042,.0,.070,.042,.066,.03,grey,.82],
  ['E',0,.309,.006,.0745,.0665,.065,.007,grey,.64],['E',0,.285,.054,.0500,.0430,.041,.003,white,.28],
  ...both(['C',.061,.344,-.004,.079,.376,-.009,.034,.0245,1.6,.006,grey,.60]),
  // arms: one behind her with its paw on the far shoulder, one round the near side. No longer than they hang at rest.
- ['C',.040,.226,.0,.140,.216,.062,.0135,.0150,1,.006,grey,.78],['C',.140,.216,.062,.202,.212,.122,.0150,.0170,1,.006,grey,.78],['C',.202,.212,.122,.194,.166,.168,.0170,.0225,1,.008,grey,.78],
- ['C',-.040,.226,.0,-.046,.168,.070,.0135,.0150,1,.006,grey,.78],['C',-.046,.168,.070,.048,.140,.146,.0150,.0225,1,.014,grey,.78],
+ ['C',.040,.226,.0,.136,.222,.056,.0135,.0150,1,.006,grey,.78],['C',.136,.222,.056,.196,.212,.116,.0150,.0170,1,.006,grey,.78],['C',.196,.212,.116,.182,.168,.180,.0170,.0225,1,.008,grey,.78],
+ ['C',-.040,.226,.0,-.046,.168,.070,.0135,.0150,1,.006,grey,.78],['C',-.046,.168,.070,.056,.132,.160,.0150,.0225,1,.014,grey,.78],
  // legs apart, either side of her
  ['C',-.036,.038,.03,-.070,.038,.108,.029,.029,1,.010,grey,.82],['E',-.076,.044,.136,.0395,.0355,.028,.014,grey,.82],
  ['C',.036,.038,.03,.160,.038,.082,.029,.029,1,.010,grey,.82],['E',.186,.044,.100,.0380,.0355,.030,.014,grey,.82],
  ['C',-.03,.05,-.06,-.105,.036,-.052,.0145,.015,1,.010,grey,.8],['C',-.105,.036,-.052,-.150,.029,-.020,.015,.016,1,.01,grey,.8],['C',-.150,.029,-.020,-.168,.029,.024,.016,.0165,1,.01,grey,.8]];
-function field(P,x,y,z){let d=9,cr=0,cg=0,cb=0,cl=0;for(const a of P){let e,i;let px=x,py=y;if(a[0]=='Q'){const c=Math.cos(a[10]),n=Math.sin(a[10]),u=x-a[1],v=y-a[2];px=a[1]+c*u+n*v;py=a[2]-n*u+c*v}
+function field(P,x,y,z,floor){let d=9,cr=0,cg=0,cb=0,cl=0;for(const a of P){let e,i;let px=x,py=y;if(a[0]=='Q'){const c=Math.cos(a[10]),n=Math.sin(a[10]),u=x-a[1],v=y-a[2];px=a[1]+c*u+n*v;py=a[2]-n*u+c*v}
   if(a[0]=='E'||a[0]=='Q'){const X=px-a[1],Y=py-a[2],Z=z-a[3],k0=H(X/a[4],Y/a[5],Z/a[6]),k1=H(X/a[4]**2,Y/a[5]**2,Z/a[6]**2);e=k1<1e-6?-Math.min(a[4],a[5],a[6]):k0*(k0-1)/k1;i=7}
   else if(a[0]=='C'){const s=a[9],ax=x-a[1],ay=y-a[2],az=(z-a[3]),bx=a[4]-a[1],by=a[5]-a[2],bz=a[6]-a[3],t=c01((ax*bx+ay*by+az*bz)/(bx*bx+by*by+bz*bz));e=(H(ax-bx*t,ay-by*t,(az-bz*t)*s)-(a[7]+(a[8]-a[7])*t))/Math.sqrt(s);i=10}
   const k=a[i],c=a[i+1],h=c01(.5+.5*(d-e)/k);d=d+(e-d)*h-k*h*(1-h);cr+=(c[0]-cr)*h;cg+=(c[1]-cg)*h;cb+=(c[2]-cb)*h;cl+=(a[i+2]-cl)*h}
-  return[Math.max(d,.004-y),cr,cg,cb,cl]}
-const nx=76,ny=84,nz=54,toys=[{P:rab,mn:[-.16,-.005,-.125],sz:[.32,.445,.33],e:[.0400,.3475],r:.0066,n:.3235,nw:[.021,.0095]},{P:kit,mn:[-.212,-.005,-.12],sz:[.482,.450,.35],e:[.0435,.3225],r:.0054,n:.2865,nw:[.0195,.0140]}];
+  return[floor?Math.max(d,.004-y):d,cr,cg,cb,cl]}
+const nx=76,ny=84,nz=54,toys=[{P:rab,mn:[-.16,-.065,-.125],sz:[.32,.505,.33],e:[.0400,.3330],r:.0066,n:.3085,nw:[.021,.0095]},{P:kit,mn:[-.212,-.005,-.12],sz:[.482,.450,.365],e:[.0435,.3225],r:.0054,n:.2865,nw:[.0195,.0140]}];
 const V=new Float32Array(nx*ny*nz*2*4),K=new Uint8Array(nx*ny*nz*2*4),eye=[],nose=[];
-for(const[k,o]of toys.entries()){const front=(x,y,g)=>{let z=.24;for(let i=0;i<60;i++){const d=field(o.P,x,y,z)[0]-g;if(d<.0004)break;z-=d*.8}return z};
+for(const[k,o]of toys.entries()){const front=(x,y,g)=>{let z=.24;for(let i=0;i<60;i++){const d=field(o.P,x,y,z,k)[0]-g;if(d<.0004)break;z-=d*.8}return z};
   const ez=front(o.e[0],o.e[1],.001);o.ez=ez;eye.push(o.e[0],o.e[1],ez+.0035,o.r);nose.push(0,o.n,front(0,o.n,.004));
-  const nzv=nose[k*3+2],B=k*nx*ny*nz,ds=new Float32Array(nx*ny*nz);
+  const B=k*nx*ny*nz,ds=new Float32Array(nx*ny*nz);
   for(let c=0,i=0;c<nz;c++){await breathe();for(let b=0;b<ny;b++)for(let a=0;a<nx;a++,i++){const x=o.mn[0]+(a+.5)/nx*o.sz[0],y=o.mn[1]+(b+.5)/ny*o.sz[1],z=o.mn[2]+(c+.5)/nz*o.sz[2];
-    let[d,cr,cg,cb,l]=field(o.P,x,y,z);ds[i]=d;const j=(B+i)*4;
-    const de=H(Math.abs(x)-o.e[0],y-o.e[1],z-ez),dn=H(x,y-o.n,z-nzv);l*=1-.62*Math.exp(-((de/.0105)**2));
+    let[d,cr,cg,cb,l]=field(o.P,x,y,z,k);ds[i]=d;const j=(B+i)*4;
+    const de=H(Math.abs(x)-o.e[0],y-o.e[1],z-ez);l*=1-.62*Math.exp(-((de/.0105)**2));
     if(k){const ux=Math.abs(x)-.062,uy=y-.344,al=(ux*.018+uy*.032)/.001348,ac=Math.abs(ux*.032-uy*.018)/.0367,hd=H(x/.0745,(y-.309)/.0665,(z-.006)/.065),rr=al<0?H(ac,al*.0367):al>1?H(ac,(al-1)*.0367):ac,R=.0300-.0095*c01(al),m=c01((z+.005)/.004)*c01((R-rr)/.005)*c01((hd-1.10)/.05);cr+=(white[0]-cr)*m;cg+=(white[1]-cg)*m;cb+=(white[2]-cb)*m;l+=(.42-l)*m}
-    if(z>.03){const q=H(x/(o.nw[0]*1.05),(y-o.n)/(o.nw[1]*1.1));l*=1-.9*c01((1.12-q)/.25)}
+    if(z>.03){const q=H(x/(o.nw[0]*1.05),(y-o.n)/(o.nw[1]*1.1));l*=1-.9*c01((1.12-q)/.25);if(!k)l*=1-.8*Math.exp(-((H(x*.75,y-o.n+.029)/.012)**2))}
     K[j]=cr*255;K[j+1]=cg*255;K[j+2]=cb*255;K[j+3]=c01(l)*255}}
   const at=(a,b,c)=>ds[(Math.min(nz-1,Math.max(0,c))*ny+Math.min(ny-1,Math.max(0,b)))*nx+Math.min(nx-1,Math.max(0,a))];
   for(let c=0,i=0;c<nz;c++)for(let b=0;b<ny;b++)for(let a=0;a<nx;a++,i++){const j=(B+i)*4;let X=(at(a+1,b,c)-at(a-1,b,c))*nx/o.sz[0],Y=(at(a,b+1,c)-at(a,b-1,c))*ny/o.sz[1],Z=(at(a,b,c+1)-at(a,b,c-1))*nz/o.sz[2];const m=H(X,Y,Z)||1;V[j]=X/m;V[j+1]=Y/m;V[j+2]=Z/m;V[j+3]=ds[i]}}
@@ -226,19 +245,15 @@ t3(1,'Vol',nx,ny,nz*2,gl.RGBA16F,gl.FLOAT,V,gl.CLAMP_TO_EDGE);t3(2,'Col',nx,ny,n
 const found={},ul=n=>found[n]??=gl.getUniformLocation(pr,n);gl.uniform3fv(ul('Mn[0]'),toys.flatMap(o=>o.mn));gl.uniform3fv(ul('Sz[0]'),toys.flatMap(o=>o.sz));gl.uniform3fv(ul('Nose[0]'),nose);gl.uniform4fv(ul('Eye[0]'),eye);
 // --- rabbit ears: two strips of weighted fabric (verlet nodes, fixed step) ---
 const EL=.240,NN=8,sl=EL/(NN-1),earS=[[-.050,.371,.006,-.70,.10,.50],[.050,.369,.006,.97,.08,.16]].map(b=>{const L=H(b[3],b[4],b[5]),d=[b[3]/L,b[4]/L,b[5]/L],x=[];for(let i=0;i<NN;i++)x.push([0,1,2].map(a=>b[a]+d[a]*sl*i));return{b,d,x,o:x.map(v=>[...v])}});
-const solids=[[0,.336,.010,.072,.065,.064],[0,.315,.046,.040,.031,.030],[0,.100,-.01,.083,.1,.074],[0,.215,-.008,.055,.08,.05],[-.067,.212,.011,.028,.044,.022],[.067,.212,.011,.028,.044,.022],[-.095,.133,.033,.024,.046,.026],[.095,.133,.033,.024,.046,.026],[.054,.225,.045,.022,.030,.030]];
-let acc=0,simT=0;
-// --- soft bodies: each toy is stuffing that leans from its seat, with a head and limbs that arrive late ---
-const bod=[0,1].map(k=>({l:[...SIT[k].lean],lv:[0,0],h:[0,0],hv:[0,0],a:[0,0],av:[0,0],q:0,qv:0,d:0,dv:0,c:[0,0,0],n:[0,0,1]})),ss=(a,b,x)=>{x=c01((x-a)/(b-a));return x*x*(3-2*x)};
-const dis=(k,p)=>{const b=bod[k],y=Math.max(p[1],0),f=Math.pow(y/.38,1.6),g=ss(.225,.30,y);return[b.l[0]*f+b.h[0]*g+b.q*.55*p[0],-b.q*y-b.h[1]*.75*g,b.l[1]*f+b.h[1]*g+b.q*.55*p[2]]};
-function soft(h){bod.forEach((b,k)=>{const on=press&&press.k==k&&(press.down||simT<press.until);if(press&&press.k==k&&!on)press=null;
-  const tl=on?[0,1].map(c=>Math.max(-.05,Math.min(.05,-b.n[c*2]*.024+press.m[c]*.55))+SIT[k].lean[c]):SIT[k].lean,w=on?17:12.5,z=on?.85:.30;
-  for(let c=0;c<2;c++){const a=-w*w*(b.l[c]-tl[c])-2*z*w*b.lv[c];b.lv[c]+=a*h;b.l[c]+=b.lv[c]*h;
-    b.hv[c]+=(-210*b.h[c]-7.5*b.hv[c]-a*.5)*h;b.h[c]+=b.hv[c]*h;b.av[c]+=(-95*b.a[c]-5.5*b.av[c]-a*.38)*h;b.a[c]+=b.av[c]*h}
-  const tq=on?.024+.05*Math.max(0,b.n[1]):0;b.qv+=(-420*(b.q-tq)-13*b.qv)*h;b.q+=b.qv*h;
-  const td=on?.030:0,wd=on?30:11;b.dv+=(-wd*wd*(b.d-td)-2*wd*b.dv)*h;b.d+=b.dv*h})}
-function step(h,ax){simT+=h;soft(h);for(const[ei,e]of earS.entries()){const{x,o,b,d}=e;
-  for(let i=2;i<NN;i++){const f=i/NN,wx=(.25*Math.sin(simT*1.3+ei*2+i*.35)+st.wind*7*(.6+.4*Math.sin(simT*6.5+i*.7+ei)))*f,wz=(.2*Math.sin(simT*1.05+ei+i*.3)+st.wind*2.5*Math.sin(simT*4.7+i*.6))*f,a=[ax+wx,-13,wz];
+const solids=[[0,.336,.010,.072,.065,.064],[0,.300,.050,.040,.031,.030],[0,.100,-.01,.083,.1,.074],[0,.215,-.008,.055,.08,.05],[-.067,.212,.011,.028,.044,.022],[.067,.212,.011,.028,.044,.022],[-.095,.133,.033,.024,.046,.026],[.095,.133,.033,.024,.046,.026],[.054,.225,.045,.022,.030,.030]];
+const DOWN=inward(0,[0,-13,0]);let acc=0,simT=0;
+// --- the two together: one slow 0 to 1, with no spring in it. Each leans from its seat and the heads tip in ---
+const hug={v:0,d:0,until:-1},ss=(a,b,x)=>{x=c01((x-a)/(b-a));return x*x*(3-2*x)},pose=k=>[SIT[k].lean[0]+SNUG[k].lean[0]*hug.v,SIT[k].lean[1]+SNUG[k].lean[1]*hug.v,SIT[k].tip+SNUG[k].tip*hug.v];
+// the same sum as disp() in the shader
+const dis=(k,p)=>{const[a,b,c]=pose(k),y=Math.max(p[1],0),f=Math.pow(y/.38,1.6),g=c*ss(.20,.30,y),m=k?hug.v*ss(.07,.13,p[2])*ss(.10,.13,y)*(1-ss(.225,.255,y)):0;return[a*f+g*(y-.27)+m*(.115-p[0])*.11,-g*p[0],b*f-m*.008]};
+function cuddle(h){const on=simT<hug.until||(press&&press.still&&simT-press.at>.3),w=on?3:2;hug.d+=(w*w*((on?1:0)-hug.v)-2*w*hug.d)*h;hug.v+=hug.d*h}
+function step(h,ax){simT+=h;cuddle(h);for(const[ei,e]of earS.entries()){const{x,o,b,d}=e;
+  for(let i=2;i<NN;i++){const f=i/NN,wx=(.25*Math.sin(simT*1.3+ei*2+i*.35)+st.wind*7*(.6+.4*Math.sin(simT*6.5+i*.7+ei)))*f,wz=(.2*Math.sin(simT*1.05+ei+i*.3)+st.wind*2.5*Math.sin(simT*4.7+i*.6))*f,a=[ax+wx+DOWN[0],DOWN[1],wz+DOWN[2]];
     for(let c=0;c<3;c++){const v=(x[i][c]-o[i][c])*.978;o[i][c]=x[i][c];x[i][c]+=v+a[c]*h*h}}
   for(let it=0;it<7;it++){
     const u0=dis(0,b),u1=[b[0]+d[0]*sl,b[1]+d[1]*sl,b[2]+d[2]*sl];for(let c=0;c<3;c++){x[0][c]=b[c]+u0[c];x[1][c]=u1[c]+u0[c]}
@@ -255,21 +270,29 @@ function pack(){earS.forEach((e,k)=>{const x=e.x,cr=(u)=>{const i=Math.min(NN-2,
   gl.uniform3fv(ul('EN[0]'),EN);gl.uniform3fv(ul('EF[0]'),EF);gl.uniform3fv(ul('EB[0]'),EB)}
 for(let i=0;i<1400;i++){if(i%100==0)await breathe();step(1/180,0)}earS.forEach(e=>e.o=e.x.map(v=>[...v]));pack();
 // pick an ear up by hand
-const TPx=()=>Math.min(innerWidth/innerHeight*.42,.5)+SIT[0].x,toL=(cx,cy,lz)=>{const A=innerWidth/innerHeight,sx=(cx/innerWidth*2-1)*A,sy=1-cy/innerHeight*2,z=SIT[0].z+lz*SIT[0].size,k=(3.2-z)/3.2,X=(sx*k-TPx())/SIT[0].size,Y=(.24+(sy-.24)*k+.43)/SIT[0].size;return[(X-Math.sin(SIT[0].turn)*lz)/Math.cos(SIT[0].turn),Y,lz]};
-cv.addEventListener('pointerdown',e=>{let best=.05;earS.forEach((s,k)=>s.x.forEach((p,i)=>{if(i<3)return;const q=toL(e.clientX,e.clientY,p[2]),d=H(q[0]-p[0],q[1]-p[1]);if(d<best){best=d;grab={e:k,i,p:q,z:Math.max(p[2],.03)}}}))});
+const toL=(cx,cy,lz)=>{const[o,d]=ray(0,cx,cy),t=(lz-o[2])/d[2];return[o[0]+d[0]*t,o[1]+d[1]*t,lz]};
+cv.addEventListener('pointerdown',e=>{let best=.03;earS.forEach((s,k)=>s.x.forEach((p,i)=>{if(i<3)return;const q=toL(e.clientX,e.clientY,p[2]),d=H(q[0]-p[0],q[1]-p[1]);if(d<best){best=d;grab={e:k,i,p:q,z:Math.max(p[2],.03)}}}))});
 cv.addEventListener('pointermove',e=>{if(grab)grab.p=toL(e.clientX,e.clientY,grab.z)});for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>grab=null);
 // the real ear fabric, from the family's photo
 gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([250,236,232,255]));
 for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);gl.uniform1i(ul('Flo'),4);
 const fab=new Image();fab.onload=()=>{if(dead)return;gl.activeTexture(gl.TEXTURE4);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,fab)};fab.src='./window-fabric.jpg';
 // touch: cast a ray at the baked shapes, so the dent lands exactly under the finger
-const TR=SIT.map(s=>s.turn),TPk=k=>[Math.min(innerWidth/innerHeight*.42,.5)+SIT[k].x,-.43,SIT[k].z];
-const ray=(k,cx,cy)=>{const A=innerWidth/innerHeight,T0=TPk(k),c=Math.cos(TR[k]),n=Math.sin(TR[k]),ro=[st.px*.07,.24+st.py*.07,3.2],sx=(cx/innerWidth*2-1)*A,sy=1-cy/innerHeight*2,d=[sx-ro[0],sy-ro[1],-3.2],L=H(...d),o=ro.map((v,i)=>(v-T0[i])/SIT[k].size),R=v=>[c*v[0]-n*v[2],v[1],n*v[0]+c*v[2]];return[R(o),R(d.map(v=>v/L))]};
-const pick=(cx,cy)=>{let best=null;for(const k of[0,1]){const[o,d]=ray(k,cx,cy),m=toys[k];for(let t=2.2;t<4.6;t+=.004){const p=o.map((v,i)=>v+d[i]*t),u=p.map((v,i)=>(v-m.mn[i])/m.sz[i]);if(u.some(v=>v<0||v>=1))continue;const j=(((u[2]*nz|0)+k*nz)*ny+(u[1]*ny|0))*nx*4+(u[0]*nx|0)*4;if(V[j+3]<.008){if(!best||t<best.t)best={k,t,p,n:[V[j],V[j+1],V[j+2]]};break}}}return best};
-cv.addEventListener('pointerdown',e=>{if(grab)return;const h=pick(e.clientX,e.clientY);if(!h)return;const b=bod[h.k],f=h.n.map((v,i)=>v*.6+(i==2?.4:0)),L=H(...f);b.c=h.p;b.n=f.map(v=>v/L);
-  press={k:h.k,down:1,until:simT+.11,m:[0,0],x:e.clientX,y:e.clientY};const hi=.5+h.p[1]*2;b.lv[0]-=(b.n[0]*.34+h.p[0]*1.6)*hi;b.lv[1]-=b.n[2]*.34*hi});
-cv.addEventListener('pointermove',e=>{if(press&&press.down){press.m=[(e.clientX-press.x)/innerHeight*2,(e.clientY-press.y)/innerHeight*.9]}});
-for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>{if(press)press.down=0});
+const TPk=k=>[Math.min(innerWidth/innerHeight*.42,.5)+SIT[k].x,-.43+SIT[k].y,SIT[k].z];
+const ray=(k,cx,cy)=>{const A=innerWidth/innerHeight,T0=TPk(k),ro=[st.px*.07,.24+st.py*.07,3.2],d=[(cx/innerWidth*2-1)*A-ro[0],1-cy/innerHeight*2-ro[1],-3.2],L=H(...d);return[inward(k,ro.map((v,i)=>(v-T0[i])/SIT[k].size)),inward(k,d.map(v=>v/L))]};
+const pick=(cx,cy)=>{let best=null;for(const k of[0,1]){const[o,d]=ray(k,cx,cy),m=toys[k];for(let t=2.2;t<4.6;t+=.004){const w=o.map((v,i)=>v+d[i]*t);if(w.some((v,i)=>v<m.mn[i]-.04||v>m.mn[i]+m.sz[i]+.04))continue;const mv=dis(k,w),p=w.map((v,i)=>v-mv[i]),u=p.map((v,i)=>(v-m.mn[i])/m.sz[i]);if(u.some(v=>v<0||v>=1))continue;const j=(((u[2]*nz|0)+k*nz)*ny+(u[1]*ny|0))*nx*4+(u[0]*nx|0)*4;if(V[j+3]<.008){if(!best||t*SIT[k].size<best.t*SIT[best.k].size)best={k,t,p};break}}}return best};
+const marks=[];
+cv.addEventListener('pointerdown',e=>{if(grab)return;const h=pick(e.clientX,e.clientY);if(h)press={k:h.k,p:h.p,x:e.clientX,y:e.clientY,at:simT,still:true}});
+cv.addEventListener('pointermove',e=>{if(!press)return;if(press.still&&H(e.clientX-press.x,e.clientY-press.y)<7)return;press.still=false;
+  const h=pick(e.clientX,e.clientY);if(!h)return;if(h.k!==press.k){press.k=h.k;press.p=h.p;return}
+  const d=h.p.map((v,i)=>v-press.p[i]),L=H(...d),n=Math.min(6,Math.floor(L/.016));if(!n)return;
+  if(L<.12)for(let i=1;i<=n;i++){marks.push({k:h.k,p:press.p.map((v,c)=>v+d[c]*i/n),d:d.map(v=>v/L),at:simT});if(marks.length>STROKES)marks.shift()}press.p=h.p});
+cv.addEventListener('pointerup',()=>{if(press&&press.still)hug.until=simT+2.6;press=null});cv.addEventListener('pointercancel',()=>press=null);
+const SP=new Float32Array(STROKES*4),SD=new Float32Array(STROKES*4);
+// each mark comes up quickly, stays a little, then the fur slowly stands again
+function furMarks(){while(marks.length&&simT-marks[0].at>6)marks.shift();marks.forEach((m,i)=>{const a=simT-m.at;SP.set([...m.p,ss(0,.15,a)*(1-ss(2,6,a))*(marks.length>STROKES-5?c01((i+1)/5):1)],i*4);SD.set([...m.d,m.k],i*4)});
+  gl.uniform1i(ul('Sn'),marks.length);if(marks.length){gl.uniform4fv(ul('Sp[0]'),SP);gl.uniform4fv(ul('Sd[0]'),SD)}}
+const posed=()=>{gl.uniform3fv(ul('Pose[0]'),[...pose(0),...pose(1)]);f1('Hug',hug.v)};
 let q=sharp,slow=0,T=0,pt=performance.now();
 const size=()=>{cv.width=Math.round(innerWidth*q);cv.height=Math.round(innerHeight*q);gl.viewport(0,0,cv.width,cv.height)};addEventListener('resize',size,{signal});size();
 const f1=(n,...v)=>gl['uniform'+v.length+'f'](ul(n),...v),t0=pt;
@@ -277,7 +300,7 @@ f1('Day',...day);f1('Paper',...paper);
 const edge=()=>{const n=cv.width,px=new Uint8Array(n*4),s=[0,0,0];gl.readPixels(0,cv.height-1,n,1,gl.RGBA,gl.UNSIGNED_BYTE,px);let m=0;for(let i=Math.round(n*.16);i<n;i+=4,m++)for(let c=0;c<3;c++)s[c]+=px[i*4+c];top(s.map(v=>Math.round(v/m)))};
 let edged=pt;
 // drawn once with the curtain already open, unseen, to know the wall's colour before the first frame
-const hr0=((hour()%24)+24)%24;f1('R',cv.width,cv.height);f1('T',30);f1('Hr',hr0);f1('Wind',0);f1('Cov',.055);f1('Expo',1);f1('Out',0);f1('Par',0,0);gl.drawArrays(gl.TRIANGLES,0,3);edge();
+const hr0=((hour()%24)+24)%24;f1('R',cv.width,cv.height);f1('T',30);f1('Hr',hr0);f1('Wind',0);f1('Cov',.055);f1('Expo',1);f1('Out',0);f1('Par',0,0);posed();gl.drawArrays(gl.TRIANGLES,0,3);edge();
 function frame(t){if(dead)return;raf=requestAnimationFrame(frame);
   const dt=Math.min(.1,Math.max(0,(t-pt)/1000));pt=t;
   // a phone that cannot keep up gets a slightly softer picture, and remembers it
@@ -289,7 +312,7 @@ function frame(t){if(dead)return;raf=requestAnimationFrame(frame);
   st.px+=((calm?0:st.tx)-st.px)*ez(2);st.py+=((calm?0:st.ty)-st.py)*ez(2);
   seen(hr);f1('R',cv.width,cv.height);f1('T',T+30);f1('Hr',hr);f1('Wind',st.wind);f1('Cov',st.cov);f1('Expo',st.expo);f1('Out',st.out);f1('Par',st.px,st.py);
   acc=Math.min(acc+dt,.06);while(acc>1/180){step(1/180,0);acc-=1/180}pack();
-  gl.uniform4fv(ul('Lean[0]'),bod.flatMap(b=>[...b.l,b.q,0]));gl.uniform4fv(ul('Limb[0]'),bod.flatMap(b=>[...b.h,...b.a]));gl.uniform4fv(ul('Dent[0]'),bod.flatMap(b=>[...b.c,b.d]));gl.uniform3fv(ul('DentN[0]'),bod.flatMap(b=>b.n));
+  posed();furMarks();
   gl.drawArrays(gl.TRIANGLES,0,3);
   if(!st.leaving&&st.cov<.07&&t-edged>(play?600:15000)){edged=t;edge()}
   if(st.leaving&&st.out>.97){st.leaving();st.leaving=0}}

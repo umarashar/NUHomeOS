@@ -9,7 +9,8 @@ Versions 1 to 101 were written up on 2 January 2027 from the Git history. Early 
 ---
 
 ## v109 (2 Jan 2027)
-- Window page: a new pose for the soft toys. The rabbit, now the smaller one, sits in the cat's lap with both its arms round her.
+- Window page: a new pose for the soft toys. The rabbit, now the smaller one, lies back in the cat's lap at an angle, with both its arms round her.
+- Window page: the stretchy effect is gone. Tap the toys and they snuggle up slowly; stroke them and the fur stays brushed for a few seconds. The rabbit's ears can still be lifted.
 
 ## v108 (2 Jan 2027)
 - Window page: removed the line of instructions under the button in See It Now. Dragging the sun and lifting an ear still work there.
