@@ -1010,9 +1010,12 @@ function renderMoney() {
     alerts += L.owedEntries(S.entries, S.members).map((e) => alertCard(t('owe', { name: nameOf(e.by), amount: L.fmtRM(-e.sen) }), 'repayAsk', e.id, t('repay'), e.note)).join('');
   }
   $('#moneyalerts').innerHTML = lowAlert() + alerts + countAlert();
-  $('#history').innerHTML = `<div class="sectionhead"><h2>${t('history')}</h2>${isAdmin() ? `<button class="link" data-act="export">${t('exportShort')}</button>` : ''}</div>` +
+  const past = `<div class="sectionhead"><h2>${t('history')}</h2>${isAdmin() ? `<button class="link" data-act="export">${t('exportShort')}</button>` : ''}</div>` +
     (S.entries.length ? `<ul class="records">${S.entries.map((e) => entryRow(e, flags)).join('')}</ul>` : `<p class="card muted">${t('noHistory')}</p>`) +
     (demo || !S.box ? '' : `<p class="muted small synced">${S.meta.box?.hasPendingWrites || !synced ? t('notSynced') : t('lastSynced', { time: fmtDate(L.dayOf(synced)) + ', ' + fmtTime(synced) })}</p>`);
+  // left alone when nothing changed: a button redrawn under a finger loses the tap
+  const list = $('#history');
+  if (list.drawn !== past) { list.innerHTML = past; list.drawn = past; }
 }
 
 /* ---------- sheets and toasts ---------- */
@@ -1314,18 +1317,37 @@ function repaySheet(e) {
   $('#mine', s).onclick = () => pay(false);
 }
 
+// The sheet opens at the first tap, whatever the connection is like. Up to 99 records are already on the phone;
+// with more than that the rest are asked for, and if they do not come in time, what is here is offered instead.
 async function exportSheet() {
-  let rows;
-  try { rows = await store.all('cashEntries'); } catch (err) { console.error(err); return toast(t('saveFailed')); }
-  const file = new File(['\ufeff' + L.toCSV(rows, S.members)], `petty-cash-${S.today}.csv`, { type: 'text/csv' });
-  const s = openSheet(t('export'), `<p>${esc(file.name)}</p><button class="btn primary wide" id="savefile">${t('saveFile')}</button>`);
-  $('#savefile', s).onclick = () => {
-    if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
-    else {
+  const s = openSheet(t('export'), `<div class="stack" id="exportbox"><p class="muted">${t('loading')}</p></div>`), box = $('#exportbox', s);
+  let rows = S.entries, part = false;
+  if (rows.length >= 100) {
+    try { rows = await Promise.race([store.all('cashEntries'), new Promise((_, no) => setTimeout(() => no(new Error('export: too slow')), 12000))]); }
+    catch (err) { console.error(err); rows = S.entries; part = true; }
+  }
+  if (!box.isConnected) return; // closed while waiting
+  if (!rows.length) { box.innerHTML = `<p class="muted">${t('noHistory')}</p>`; return; }
+  const text = L.toCSV(rows, S.members), file = new File(['\ufeff' + text], `petty-cash-${S.today}.csv`, { type: 'text/csv' });
+  box.innerHTML = `<p><b>${t(rows.length === 1 ? 'exportOne' : 'exportMany', { n: rows.length })}</b><br><span class="muted small">${esc(file.name)}</span></p>
+    ${part ? `<p class="muted small">${t('exportPart')}</p>` : ''}
+    <button class="btn primary wide" id="savefile">${t('saveFile')}</button>
+    <div class="stack" id="exportcopy" hidden><p class="muted small">${t('exportBlocked')}</p><button class="btn wide" id="copyfile">${t('copy')}</button></div>`;
+  $('#savefile', s).onclick = async () => {
+    try {
+      if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file] });
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(file); a.download = file.name; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      a.href = URL.createObjectURL(file); a.download = file.name;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    } catch (err) {
+      if (err.name === 'AbortError') return; // they closed the share sheet themselves
+      console.error('export', err);
+      $('#exportcopy', s).hidden = false;
     }
+  };
+  $('#copyfile', s).onclick = async () => {
+    try { await navigator.clipboard.writeText(text); toast(t('copied')); } catch { toast(t('copyFailed')); }
   };
 }
 

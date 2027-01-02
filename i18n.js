@@ -137,6 +137,10 @@ const S = {
   adjust: ['Adjust Balance', 'Laraskan Baki', 'Sesuaikan Saldo'],
   noBox: ['Petty cash is not set up yet. An admin needs to open the app once while online.', 'Wang runcit belum disediakan. Admin perlu buka aplikasi sekali semasa dalam talian.', 'Kas kecil belum disiapkan. Admin perlu membuka aplikasi sekali saat online.'],
   export: ['Export Records', 'Eksport Rekod', 'Ekspor Catatan'],
+  exportOne: ['1 record', '1 rekod', '1 catatan'],
+  exportMany: ['{n} records', '{n} rekod', '{n} catatan'],
+  exportPart: ['Only the latest 100 could be read just now. Try again on a better connection for all of them.', 'Hanya 100 yang terkini dapat dibaca sekarang. Cuba lagi dengan sambungan yang lebih baik untuk semuanya.', 'Hanya 100 terbaru yang bisa dibaca sekarang. Coba lagi dengan koneksi yang lebih baik untuk semuanya.'],
+  exportBlocked: ['This phone would not save the file. Copy the records instead, then paste them into Notes, a message or a spreadsheet.', 'Telefon ini tidak dapat menyimpan fail. Salin rekod, kemudian tampal dalam Nota, mesej atau hamparan.', 'Ponsel ini tidak bisa menyimpan file. Salin catatannya, lalu tempel di Catatan, pesan, atau spreadsheet.'],
   saveFile: ['Save File', 'Simpan Fail', 'Simpan File'],
   saved: ['Saved.', 'Disimpan.', 'Tersimpan.'],
 
