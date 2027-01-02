@@ -3,7 +3,7 @@
 // strand by strand through a thin shell. The rabbit's ears are weighted cloth; the bodies lean, dent and settle.
 // windowpage.js owns the page around it. Opened at most now and then, so nothing here is loaded until it is needed.
 // Where the two sit, close together: x from the anchor, depth, turn, and how far each leans on the other.
-const SIT = [{ x: -.055, z: .34, turn: .30, lean: -.030 }, { x: -.285, z: .43, turn: -.34, lean: .034 }];
+const SIT = [{ x: -.070, z: .35, turn: .24, lean: -.022 }, { x: -.272, z: .41, turn: -.30, lean: .030 }];
 const num = (v) => v.toFixed(4);
 const VERTEX = `#version 300 es
 void main(){gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.,0,1);}`;
@@ -188,7 +188,9 @@ const rab=[['E',0,.100,-.01,.083,.100,.074,.01,blush,1],['E',0,.205,-.008,.055,.
 const kit=[['E',0,.094,-.01,.070,.096,.064,.01,grey,.82],['E',0,.185,-.008,.043,.075,.042,.06,grey,.82],['E',0,.042,.0,.070,.042,.066,.03,grey,.82],
  ['E',0,.309,.006,.0745,.0665,.065,.007,grey,.64],['E',0,.285,.054,.0500,.0430,.041,.003,white,.28],
  ...both(['C',.061,.344,-.004,.079,.376,-.009,.034,.0245,1.6,.006,grey,.60]),
- ...both(['C',.040,.226,.0,.086,.164,.014,.0135,.0150,1,.006,grey,.78]),...both(['C',.086,.164,.014,.114,.074,.032,.0150,.0225,1,.014,grey,.78]),
+ ['C',-.040,.226,.0,-.086,.164,.014,.0135,.0150,1,.006,grey,.78],['C',-.086,.164,.014,-.114,.074,.032,.0150,.0225,1,.014,grey,.78],
+ // the other arm goes round the rabbit, with the paw on its shoulder
+ ['C',.040,.226,.0,.100,.262,-.004,.0135,.0155,1,.008,grey,.78],['C',.100,.262,-.004,.156,.232,-.040,.0155,.0225,1,.012,grey,.78],
  ...both(['C',.036,.038,.03,.046,.038,.100,.029,.029,1,.010,grey,.82]),...both(['E',.0500,.044,.128,.0395,.0355,.028,.014,grey,.82]),
  ['C',-.03,.05,-.06,-.105,.036,-.052,.0145,.015,1,.010,grey,.8],['C',-.105,.036,-.052,-.150,.029,-.020,.015,.016,1,.01,grey,.8],['C',-.150,.029,-.020,-.168,.029,.024,.016,.0165,1,.01,grey,.8]];
 function field(P,x,y,z){let d=9,cr=0,cg=0,cb=0,cl=0;for(const a of P){let e,i;let px=x,py=y;if(a[0]=='Q'){const c=Math.cos(a[10]),n=Math.sin(a[10]),u=x-a[1],v=y-a[2];px=a[1]+c*u+n*v;py=a[2]-n*u+c*v}
@@ -196,7 +198,7 @@ function field(P,x,y,z){let d=9,cr=0,cg=0,cb=0,cl=0;for(const a of P){let e,i;le
   else if(a[0]=='C'){const s=a[9],ax=x-a[1],ay=y-a[2],az=(z-a[3]),bx=a[4]-a[1],by=a[5]-a[2],bz=a[6]-a[3],t=c01((ax*bx+ay*by+az*bz)/(bx*bx+by*by+bz*bz));e=(H(ax-bx*t,ay-by*t,(az-bz*t)*s)-(a[7]+(a[8]-a[7])*t))/Math.sqrt(s);i=10}
   const k=a[i],c=a[i+1],h=c01(.5+.5*(d-e)/k);d=d+(e-d)*h-k*h*(1-h);cr+=(c[0]-cr)*h;cg+=(c[1]-cg)*h;cb+=(c[2]-cb)*h;cl+=(a[i+2]-cl)*h}
   return[Math.max(d,.004-y),cr,cg,cb,cl]}
-const nx=64,ny=84,nz=54,toys=[{P:rab,mn:[-.16,-.005,-.125],sz:[.32,.445,.33],e:[.0400,.3475],r:.0066,n:.3235,nw:[.021,.0095]},{P:kit,mn:[-.225,-.005,-.12],sz:[.405,.450,.32],e:[.0435,.3225],r:.0054,n:.2865,nw:[.0195,.0140]}];
+const nx=72,ny=84,nz=54,toys=[{P:rab,mn:[-.16,-.005,-.125],sz:[.32,.445,.33],e:[.0400,.3475],r:.0066,n:.3235,nw:[.021,.0095]},{P:kit,mn:[-.210,-.005,-.12],sz:[.455,.450,.32],e:[.0435,.3225],r:.0054,n:.2865,nw:[.0195,.0140]}];
 const V=new Float32Array(nx*ny*nz*2*4),K=new Uint8Array(nx*ny*nz*2*4),eye=[],nose=[];
 for(const[k,o]of toys.entries()){const front=(x,y,g)=>{let z=.24;for(let i=0;i<60;i++){const d=field(o.P,x,y,z)[0]-g;if(d<.0004)break;z-=d*.8}return z};
   const ez=front(o.e[0],o.e[1],.001);o.ez=ez;eye.push(o.e[0],o.e[1],ez+.0035,o.r);nose.push(0,o.n,front(0,o.n,.004));
