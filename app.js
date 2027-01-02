@@ -1702,7 +1702,7 @@ const handlers = {
     buildShell(); settingsSheet();
   },
   windowSet: (id) => { remember('homeos-window', id); settingsSheet(); },
-  windowNow: () => { closeSheet(); openWindow(); },
+  windowNow: () => { closeSheet(); openWindow({ play: true }); },
   peek: () => { outbox.flush(); try { sessionStorage.setItem('homeos-peek', '1'); } catch { return; } setTimeout(() => location.reload(), 500); },
   peekEnd: () => { try { sessionStorage.removeItem('homeos-peek'); } catch { /* nothing kept */ } location.reload(); },
   demoAs: (id) => { remember('homeos-demo-user', id); signedIn(id); },

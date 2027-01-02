@@ -136,8 +136,9 @@ void main(){
 const c01=x=>Math.min(1,Math.max(0,x));
 
 // cv: the canvas. hour(): the real time now, in hours. day: [sunrise, sunset] in hours. paper: the app's background, [r, g, b] from 0 to 1.
+// play: dragging moves the sun; otherwise it only stirs the air.
 // seen(hour): called as the time shown changes. touched(): the first time the sun is moved. failed(): the picture was lost.
-export async function createScene(cv,{hour,day,paper,calm,sharp,signal,seen,touched,failed,slower}){
+export async function createScene(cv,{hour,day,paper,calm,play,sharp,signal,seen,touched,failed,slower}){
 const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
 if(!gl)throw new Error('window: no WebGL2');
 const st={off:0,want:0,wind:0,gust:0,held:0,idle:0,cov:calm?.055:1.15,covTo:.055,expo:calm?1:.55,out:0,leaving:0,px:0,py:0,tx:0,ty:0};
@@ -151,7 +152,7 @@ const breathe=async()=>{if(performance.now()-since>10){await new Promise(r=>setT
 const busy=()=>!!(grab||press);
 let lx=0,moved=0;
 cv.addEventListener('pointerdown',e=>{st.held=1;lx=e.clientX;moved=0;try{cv.setPointerCapture(e.pointerId)}catch{/* fine without */}});
-cv.addEventListener('pointermove',e=>{st.tx=e.clientX/innerWidth*2-1;st.ty=1-e.clientY/innerHeight*2;if(!st.held)return;const d=e.clientX-lx;moved+=Math.abs(d);lx=e.clientX;if(moved>6&&!busy()){st.want+=d/innerWidth*11;st.idle=performance.now();touched()}st.gust=Math.min(1,st.gust+Math.abs(d)*.002)});
+cv.addEventListener('pointermove',e=>{st.tx=e.clientX/innerWidth*2-1;st.ty=1-e.clientY/innerHeight*2;if(!st.held)return;const d=e.clientX-lx;moved+=Math.abs(d);lx=e.clientX;if(play&&moved>6&&!busy()){st.want+=d/innerWidth*11;st.idle=performance.now();touched()}st.gust=Math.min(1,st.gust+Math.abs(d)*(play||busy()?.002:.005))});
 const up=()=>{if(st.held&&moved<=6&&!busy())st.gust=1;st.held=0;st.idle=performance.now()};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 
 const pr=gl.createProgram(),shader=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);gl.attachShader(pr,s)};

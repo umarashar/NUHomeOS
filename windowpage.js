@@ -34,14 +34,15 @@ export function closeWindow() {
   setTimeout(() => { stop.abort(); box.remove(); }, 400);
 }
 
-export async function openWindow() {
+// `play`: opened from Settings to show it off, so the sun can be moved by hand and a line says so
+export async function openWindow({ play = false } = {}) {
   if (page) return;
   const box = document.createElement('div'), stop = new AbortController(), calm = reduceMotion();
   const mine = page = { box, stop, scene: null, leaving: false };
   box.id = 'windowpage';
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'NUHomeOS');
   box.innerHTML = `<canvas aria-hidden="true"></canvas><div class="words"><div><h1></h1><p><span class="day"></span>, <span class="at"></span></p></div>
-    <div><button type="button"></button><p class="how"></p></div></div>`;
+    <div><button type="button"></button>${play ? '<p class="how"></p>' : ''}</div></div>`;
   const $ = (sel) => box.querySelector(sel);
   const now = new Date(), began = performance.now(), start = minuteOfDay(now) / 60 + now.getSeconds() / 3600;
   const hour = () => (start + (performance.now() - began) / 3600000) % 24;
@@ -59,7 +60,7 @@ export async function openWindow() {
   words(hour());
   $('.day').textContent = new Intl.DateTimeFormat(locale(), { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(now);
   $('button').textContent = t('winOpen');
-  $('.how').textContent = t('winHow');
+  if (play) $('.how').textContent = t('winHow');
   const closeMine = () => { if (page === mine) closeWindow(); };
   $('button').onclick = () => {
     if (mine.leaving) return;
@@ -81,9 +82,9 @@ export async function openWindow() {
     const paper = rgb(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
     const kept = Number(recall('homeos-window-sharp'));
     mine.scene = await createScene($('canvas'), {
-      hour, day, paper, calm, signal: stop.signal, seen: words, failed: closeMine,
+      hour, day, paper, calm, play, signal: stop.signal, seen: words, failed: closeMine,
       sharp: Math.min(devicePixelRatio || 1, kept >= 0.6 && kept <= 2 ? kept : 1.6),
-      touched: () => $('.how').classList.add('gone'),
+      touched: () => $('.how')?.classList.add('gone'),
       slower: (q) => remember('homeos-window-sharp', String(q)),
     });
     if (page !== mine) return;
