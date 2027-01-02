@@ -388,7 +388,9 @@ function startData() {
   else if (photosWanted || isPeek()) listenPhotos();
   listen('kidsCfg', { col: 'settings', id: 'kids' });
   listen('colourCfg', { col: 'settings', id: 'colours' });
-  listen('homeInfo', { col: 'settings', id: 'info' });
+  // the helper has no use for Home Info, so her phone does not fetch it
+  if (S.me.role === 'helper') S.homeInfo = null;
+  else listen('homeInfo', { col: 'settings', id: 'info' });
   listen('pushCfg', { col: 'settings', id: 'push' }, (cfg) => {
     refreshTimes(ctx);
     tellSender();
@@ -589,7 +591,7 @@ function buildShell() {
     <header class="top">
       <div><p class="muted small" id="date"></p><h1 id="title"></h1></div>
       <div class="topright"><span class="pill" id="status" hidden></span>
-      <button class="bell" data-act="homeInfo" id="homebtn" aria-label="${t('homeInfo')}">${svg('wifi')}</button>
+      <button class="bell" data-act="homeInfo" id="homebtn" ${S.me.role === 'helper' ? 'hidden' : ''} aria-label="${t('homeInfo')}">${svg('wifi')}</button>
       <button class="bell" data-act="tab" data-id="inbox" id="bell" aria-label="${t('inbox')}"></button>
       <button class="avatar" data-act="settings" id="avatar" aria-label="${t('settings')}"></button></div>
     </header>
@@ -677,7 +679,7 @@ function render() {
   const tabs = ['today', 'shopping', 'calendar', 'meals', ...(canMoney() || S.me.role === 'helper' ? ['money'] : [])];
   const unread = S.tab === 'inbox' ? 0 : S.inbox.filter((x) => !x.seen).length;
   $('#tabs').innerHTML = tabs.map((k) => `<button data-act="tab" data-id="${k}" class="${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''}>${svg(k)}<span>${t(k)}</span></button>`).join('');
-  $('#homebtn').hidden = S.tab !== 'today';
+  $('#homebtn').hidden = S.tab !== 'today' || S.me.role === 'helper';
   $('#bell').innerHTML = svg('bell') + (unread ? `<b class="dot" role="img" aria-label="${unread}"></b>` : '');
   $('#bell').classList.toggle('on', S.tab === 'inbox');
   // a page being swiped into view stays on show
@@ -1553,7 +1555,7 @@ const handlers = {
   filterBack: () => { S.filter = null; schedule(); },
   filter: (id) => { S.filter = S.filter === id && id !== 'mine' && id !== 'routines' ? null : id; schedule(); },
   close: () => closeSheet(),
-  homeInfo: () => openHome(ctx),
+  homeInfo: () => { if (S.me.role !== 'helper') openHome(ctx); },
   settings: () => { versionShown = false; openGroups.clear(); settingsSheet(); },
   turn: () => turnScreen(),
   addNote: () => noteSheet(),

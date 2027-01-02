@@ -248,6 +248,7 @@ The Worker must be running the latest `notifications-worker.js`. **Or email them
 | Tick tasks | any | any | own and "Anyone" | any |
 | Shopping list and notes | yes | yes | yes | yes |
 | Set up routines, give rewards | yes | yes | no | no |
+| Home Info (Wi-Fi, address, parking) | yes | yes | no | no |
 | Plan meals | yes | yes | yes | yes |
 | Add or change recipes | yes | yes | yes | no |
 | Add family photos | yes | yes | if allowed | no |
