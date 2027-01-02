@@ -1738,6 +1738,3 @@ html.fabaway .fab { opacity: 0; translate: 0 16px; pointer-events: none; }
 /* a faint, still film grain over everything; it never takes a tap */
 #grain { position: fixed; inset: 0; z-index: 200; pointer-events: none; background: url(./grain.png) 0 0 / 256px; transform: translateZ(0); }
 @media (min-resolution: 2dppx) { #grain { background-size: 128px; } }
-
-.bulk .bad .sub { color: var(--danger); }
-.bulk .have { opacity: 0.6; }

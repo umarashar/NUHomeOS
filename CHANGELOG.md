@@ -8,6 +8,9 @@ Versions 1 to 101 were written up on 2 January 2027 from the Git history. Early 
 
 ---
 
+## v105 (2 Jan 2027)
+- Removed Add Several. Tasks are added one at a time again.
+
 ## v104 (2 Jan 2027)
 - Parents can add several tasks at once: **+** → A Task → **Add Several**, paste a list, check it, then add it all. It can also set a part of the day in Kids' Routines.
 
