@@ -3,6 +3,7 @@
 // The one moment the lettering turns over is softened by dissolving the whole screen from one to the other.
 import { minuteOfDay, todayStr } from './logic.js';
 import { timesFor } from './solat.js';
+import { paintGlow } from './glow.js';
 
 // By day: [high day, at sunrise and sunset]
 export const DAY_COLOURS = {
@@ -63,9 +64,16 @@ export function sunFor(day) {
   return { rise: times[1], set: times[4] };
 }
 
+let painted = '';
 export function applyDaylight(now = new Date()) {
   const root = document.documentElement;
   const { night, set } = coloursAt(minuteOfDay(now), sunFor(todayStr(now)));
+  const tv = root.classList.contains('tv');
+  if (!tv) paintGlow(set);
+  // the same colours again: setting them would only make the phone redraw the whole page
+  const key = JSON.stringify([night, tv, set]);
+  if (key === painted && root.classList.contains('settled')) return;
+  painted = key;
   const paint = () => {
     for (const [name, value] of Object.entries(set)) root.style.setProperty('--' + name, value);
     root.classList.toggle('night', night);

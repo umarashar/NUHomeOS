@@ -1,12 +1,21 @@
-// Keeps the app opening with no signal. Newest files when online, saved copy otherwise.
-const CACHE = 'homeos-v97';
+// Keeps the app opening at once, signal or not: from the copy saved on the phone. A new version replaces it whole.
+const CACHE = 'homeos-v98';
 const FILES = ['./', './index.html', './styles.css', './app.js', './boot.js', './timers.js', './weather.js', './countdown.js', './feed.js', './i18n.js', './logic.js', './actions.js',
   './store-firebase.js', './store-demo.js', './config.js', './firebase.js', './manifest.webmanifest',
-  './ui.js', './salary.js', './salary-ui.js', './homeinfo.js', './qr.js', './statement.js', './loan.js', './loan-ui.js', './pdf.js', './pictures.js', './icons.js', './emoji-icons.js', './picker.js', './push.js', './fun.js', './shop.js', './kids.js', './bigscreen.js', './calendar.js', './swipe.js', './reminders.js', './usage.js', './version.js', './pull.js', './tabswipe.js', './daylight.js', './outbox.js', './holidays.js', './people.js', './ping.js', './solat.js', './prayers.js', './mealplan.js', './meals.js', './starters.js', './tonight.js', './saver.js', './film.js', './photos.js', './magic.js', './windowpage.js', './windowscene.js', './window-fabric.jpg', './nunito.woff2', './emoji.woff2',
+  './ui.js', './salary.js', './salary-ui.js', './homeinfo.js', './qr.js', './statement.js', './loan.js', './loan-ui.js', './pdf.js', './pictures.js', './icons.js', './emoji-icons.js', './picker.js', './push.js', './fun.js', './shop.js', './kids.js', './bigscreen.js', './calendar.js', './swipe.js', './reminders.js', './usage.js', './version.js', './pull.js', './tabswipe.js', './daylight.js', './glow.js', './outbox.js', './holidays.js', './people.js', './ping.js', './solat.js', './prayers.js', './mealplan.js', './meals.js', './starters.js', './tonight.js', './saver.js', './film.js', './photos.js', './magic.js', './windowpage.js', './windowscene.js', './window-fabric.jpg', './nunito.woff2', './emoji.woff2',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const APP = new Set(FILES.map((f) => new URL(f, location).pathname));
 
+// The whole new version is fetched past every cache. If the site is still handing out the old one just after an update,
+// this fails on purpose and the phone tries again later, so a saved copy is never half old and half new.
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const mark = await (await fetch('./version.js', { cache: 'reload' })).text();
+    if (CACHE !== 'homeos-v' + (/VERSION = (\d+)/.exec(mark) || [])[1]) throw new Error('the new version is not all there yet');
+    const cache = await caches.open(CACHE);
+    await cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
@@ -20,12 +29,18 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const saved = await cache.match(e.request, { ignoreSearch: true });
-    const fresh = fetch(e.request, { cache: 'no-cache' }).then((res) => {
+    const fetchNew = () => fetch(e.request, { cache: 'no-cache' }).then((res) => {
       if (res.status === 200) cache.put(e.request, res.clone());
       return res;
     });
+    if (saved && APP.has(url.pathname)) {
+      // these two can be edited by hand on GitHub without a new version, so they are also looked up for next time
+      if (/\/(holidays|config)\.js$/.test(url.pathname)) e.waitUntil(fetchNew().catch(() => {}));
+      return saved;
+    }
+    const fresh = fetchNew();
     if (!saved) return fresh;
-    // A weak connection should not leave the screen blank: use the saved copy after 3 seconds.
+    // anything else (the azan): the newest, or the saved copy if that takes over 3 seconds
     const slow = new Promise((resolve) => setTimeout(() => resolve(saved), 3000));
     return Promise.race([fresh.then((res) => (res.ok ? res : saved)).catch(() => saved), slow]);
   })());

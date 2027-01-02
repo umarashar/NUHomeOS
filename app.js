@@ -273,10 +273,27 @@ function lookOnly(to) {
   to.batch = (ops) => (isPeek() ? onlyLooking() : batch(ops));
   outbox.add = (x) => (isPeek() ? onlyLooking() : add(x));
 }
+// The app opens from the copy kept on the phone. A new version is fetched whole in the background, for the next time it
+// is opened; pulling down to reload waits for it, so that always brings the newest.
+async function newest() {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  if (!reg) return;
+  await reg.update();
+  const coming = reg.installing || reg.waiting;
+  if (!coming) return;
+  await new Promise((done) => { const look = () => { if (coming.state === 'activated' || coming.state === 'redundant') done(); }; coming.addEventListener('statechange', look); look(); });
+}
+// an app left open for days also looks for a new version now and then
+let lookedAt = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || Date.now() - lookedAt < 3600000) return;
+  lookedAt = Date.now();
+  setTimeout(() => navigator.serviceWorker?.getRegistration().then((reg) => reg?.update()).catch(() => {}), 5000);
+});
 async function boot() {
   applyDaylight();
   setLang(recall('homeos-lang') || 'en');
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
   if (recall('homeos-window-ok') === '1') greet();
   if (demo) {
     const { demoStore } = await import('./store-demo.js');
@@ -476,7 +493,7 @@ function newDayCheck() {
 setInterval(newDayCheck, 60000);
 setInterval(() => { if (S.me) tellReminders(); }, 1800000);
 setInterval(() => { if (S.me) refreshTimes(ctx); }, 1800000);
-setInterval(() => applyDaylight(), 30000);
+setInterval(() => onceBack(applyDaylight), 30000);
 // a tapped notification opens the list of notifications
 navigator.serviceWorker?.addEventListener('message', (e) => {
   if (e.data !== 'inbox' && e.data !== 'home') return;
@@ -489,10 +506,10 @@ navigator.serviceWorker?.addEventListener('message', (e) => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return outbox.flush();
-  applyDaylight();
-  newDayCheck();
-  navigator.clearAppBadge?.().catch(() => {});
   if (atWall()) keepAwake();
+  onceBack(applyDaylight);
+  onceBack(newDayCheck);
+  navigator.clearAppBadge?.().catch(() => {});
 });
 // The family screen stays on, keeps its clock right, and tidies itself after a minute or two untouched.
 async function keepAwake() { try { await navigator.wakeLock?.request('screen'); } catch { /* the screen's own timer applies */ } }
@@ -649,11 +666,22 @@ function buildShell() {
   schedule();
 }
 
+// Coming back to the front, the page as it was is shown first. Whatever changed meanwhile is drawn a moment later,
+// so nothing stands between the tap and the first picture.
+let away = false;
 function schedule() {
   if (queued) return;
   queued = true;
-  requestAnimationFrame(() => { queued = false; render(); repaintQuick(); });
+  requestAnimationFrame(() => { queued = false; if (away && !isScreen()) return; render(); repaintQuick(); });
 }
+const back = new Set();
+const onceBack = (fn) => { if (away) back.add(fn); else fn(); };
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { away = true; return; }
+  const go = () => { if (!away || document.hidden) return; away = false; const jobs = [...back]; back.clear(); jobs.forEach((fn) => fn()); if (S.me) schedule(); };
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(go, 30)));
+  setTimeout(go, 500);
+});
 
 function render() {
   if (!S.me) return;
@@ -1799,9 +1827,10 @@ if (window.visualViewport) {
 }
 
 initSwipe(ctx);
-initPull(() => outbox.flush());
+initPull(() => outbox.flush(), newest);
 initTimers();
-const lookOutside = () => { if (S.me) refreshWeather(() => schedule()); };
+const lookOutside = () => { if (S.me && !document.hidden) onceBack(weatherNow); };
+const weatherNow = () => refreshWeather(() => schedule());
 setInterval(lookOutside, 60000);
 document.addEventListener('visibilitychange', lookOutside);
 setTimeout(lookOutside, 1500);
@@ -1833,9 +1862,11 @@ const retried = (v) => {
 };
 boot().then(() => retried(false)).catch((err) => {
   console.error(err);
-  if (!retried() && retried(true)) return setTimeout(() => location.reload(), 800);
+  // a mended version, if there is one, is fetched first: the saved copy would only fail the same way
+  const again = (ms) => Promise.all([new Promise((done) => setTimeout(done, ms)), Promise.race([newest().catch(() => {}), new Promise((done) => setTimeout(done, 6000))])]).then(() => location.reload());
+  if (!retried() && retried(true)) return again(800);
   retried(false);
   closeWindow();
   screen(`${logo}<p>${t('startFailed')}</p><button class="btn primary" id="startagain">${t('tryAgain')}</button><p class="muted small">${esc(String(err?.message || err).slice(0, 160))}</p>`);
-  $('#startagain').onclick = () => location.reload();
+  $('#startagain').onclick = () => again(0);
 });

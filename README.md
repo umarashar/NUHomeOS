@@ -235,7 +235,7 @@ The Worker must be running the latest `notifications-worker.js`. **Or email them
 1. Firebase → Firestore Database → **Rules**: replace with the new `firestore.rules` and **Publish**. Do this first.
 2. Upload the new files to GitHub (your `config.js` stays as it is) and wait for the green tick under **Actions**.
 3. If `notifications-worker.js` changed: Cloudflare → your Worker → **Edit code**, replace everything, **Deploy**. It does not go to GitHub.
-4. Close the app fully on each phone and open it again, twice.
+4. On each phone, pull down on a page to reload (that waits for the new version), or close the app fully and open it twice. The app opens from the copy on the phone, so every release needs a new number in both `version.js` and `sw.js`. On the big screen, reload twice.
 
 ## Who can do what
 

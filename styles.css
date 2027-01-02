@@ -1554,6 +1554,11 @@ html:not(.tv) body::after { animation-name: drift-cool; animation-duration: 29s;
   radial-gradient(52% 24% at 80% 62%, var(--glow-soft), transparent 72%),
   radial-gradient(54% 22% at 30% 84%, var(--glow-cool), transparent 72%),
   radial-gradient(44% 18% at 78% 18%, var(--glow-cool), transparent 72%); }
+/* the same two sheets as tiny stretched pictures (glow.js), once they are ready */
+.glow { position: fixed; top: -25%; left: -25%; width: 150%; height: 150%; max-width: none; z-index: -1; pointer-events: none; will-change: transform; animation: drift-warm 22s ease-in-out infinite alternate; }
+.glow.cool { animation-name: drift-cool; animation-duration: 29s; }
+html.tv .glow, html.glowing:not(.tv)::before, html.glowing:not(.tv) body::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .glow { animation: none; } }
 /* this one stays still, on top of the glows, so the top always meets the status bar in the plain page colour */
 html:not(.tv)::after { content: ""; position: fixed; z-index: -1; left: 0; right: 0; top: -140px; height: calc(env(safe-area-inset-top) + 290px); pointer-events: none; background: linear-gradient(var(--bg) calc(env(safe-area-inset-top) + 140px), transparent); }
 @keyframes drift-warm { from { transform: translate3d(-9%, -5%, 0) scale(1); } 50% { transform: translate3d(8%, 3%, 0) scale(1.14); } to { transform: translate3d(2%, 10%, 0) scale(0.96); } }

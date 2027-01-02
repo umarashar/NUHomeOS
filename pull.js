@@ -10,7 +10,7 @@ const shift = (y, eased) => parts().forEach((el) => {
   el.style.translate = y ? `0 ${y}px` : '';
 });
 
-export function initPull(before) {
+export function initPull(before, newest) {
   let from = null, pulled = 0, mark = null, going = false;
   const drop = () => {
     from = null; pulled = 0;
@@ -57,7 +57,9 @@ export function initPull(before) {
     mark.style.rotate = ''; mark.style.scale = '';
     mark.classList.add('going');
     before?.();
-    setTimeout(() => location.reload(), 450); // a moment for anything just tapped to be saved
+    // a moment for anything just tapped to be saved, and for a new version to arrive, but never a long wait
+    const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+    Promise.all([pause(450), Promise.race([Promise.resolve(newest?.()).catch(() => {}), pause(6000)])]).then(() => location.reload());
   });
   document.addEventListener('touchcancel', drop);
 }

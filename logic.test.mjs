@@ -415,6 +415,15 @@ test('the window page shows after ten minutes away, and steps aside after a bad 
   for (const f of ['windowpage.js', 'windowscene.js', 'window-fabric.jpg']) assert.ok(sw.includes(`'./${f}'`), f);
 });
 
+test('every file the app opens with is in the saved copy, and the background colours can be read', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const sw = readFileSync('sw.js', 'utf8');
+  for (const f of readdirSync('.').filter((n) => n.endsWith('.js') && n !== 'sw.js' && !n.endsWith('worker.js'))) assert.ok(sw.includes(`'./${f}'`), f);
+  const { parts } = await import('./glow.js');
+  assert.deepEqual(parts('#ff800080').map((v) => Math.round(v * 100) / 100), [255, 128, 0, 0.5]);
+  assert.deepEqual(parts('rgb(238 164 128 / 0.77)'), [238, 164, 128, 0.77]);
+});
+
 test('events can repeat more ways, stop, and lose single dates', () => {
   const at = (repeat, extra = {}) => ({ day: '2027-01-31', title: 'x', repeat, ...extra });
   assert.equal(L.eventOn(at('day'), '2027-02-03'), true);
