@@ -88,6 +88,7 @@ Then, on your own phones: record a test top-up, have your helper tap **Received*
 - **Start shopping:** big rows and the screen stays on. Bought things drop to the bottom.
 - **Record spending:** snap the receipt first, then type the amount.
 - **Every month** tasks for bills (TNB, water, internet, air-con). The next date shows under "Coming up".
+- **Add Several** (parents, at the bottom of Add Task): paste one task per line as `what | who | when`, for example `Water Plants | Me | Every Mon`. When: `Every Day`, `Every Mon`, `Every Month 5`, a date such as `2027-01-05`, or nothing for today. A line such as `Bedtime: Shower, Pyjamas, Milk` replaces that part of the routines (also `Morning:` and `Afternoon:`). You see the list before anything is added.
 - **Low cash alert:** shows below RM 50 to begin with. Change it on the Money tab (0 switches it off).
 - **The house** lights a window for each task finished today. Tap ♡ on a finished task to thank whoever did it.
 - **Meals:** plan breakfast, lunch, dinner and snacks, for today or the whole week (see below).

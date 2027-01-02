@@ -7,6 +7,7 @@ import { taskPic } from './pictures.js';
 import { initial, shade } from './people.js';
 import { hold } from './ping.js';
 import { fmtClock } from './calendar.js';
+import { withSteps } from './bulk.js';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 // [id, words, picture, part of the day, time]
@@ -74,6 +75,15 @@ function current(cfg) {
   if (chosen && inPeriod(cfg, chosen).length) return chosen;
   const now = periodNow(minuteOfDay(new Date()));
   return inPeriod(cfg, now).length ? now : PERIODS.find((p) => inPeriod(cfg, p).length) || now;
+}
+
+// From Add Several: the steps for a part of the day, as pasted. Without the family's own set-up loaded, nothing is touched.
+export const stepNames = (app, when) => (app.S.kidsCfg ? inPeriod(config(app), when).map((m) => m.name) : null);
+export function saveSteps(app, steps) {
+  if (!app.S.kidsCfg) return toast(t('offline'));
+  const cfg = config(app), missions = withSteps(cfg.missions, steps, periodOf, (name, when) => ({ id: uid(), name: cap(name), pic: taskPic(name), when, time: '' }));
+  if (missions.length > 40) return toast(t('listFull'));
+  app.act(app.actions().setKids({ ...cfg, missions }));
 }
 
 // One child's page: how far today, their stars, the parts of the day, a picture for each step, and the chores.

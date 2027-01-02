@@ -12,7 +12,8 @@ import { watchIcons, iconFor } from './emoji-icons.js';
 import { initial, shade } from './people.js';
 import { createPush } from './push.js';
 import { openShop } from './shop.js';
-import { openKids, kidsSheet, addKid, resetPeriod } from './kids.js';
+import { openKids, kidsSheet, addKid, resetPeriod, stepNames, saveSteps } from './kids.js';
+import { readList } from './bulk.js';
 import { buildBig, renderBig, turnScreen, setPage, why, names } from './bigscreen.js';
 import { replyRow, reply, openReplies, watchHelp, helpOn } from './ping.js';
 import { strip, prayersSheet, refreshTimes, azanTick, testAzan, warmAzan } from './prayers.js';
@@ -1087,7 +1088,9 @@ function taskSheet(date, task) {
     <label id="whenMonth" hidden>${t('dayOfMonth')}<input name="mday" inputmode="numeric" maxlength="2" value="${(task?.repeat === 'monthly' && task.day) || Number((date || S.today).slice(8))}"></label>
     <div id="whenDay" hidden><p class="label">${t('day')}</p>${choice('day', days, String(task?.repeat === 'weekly' ? task.day : L.weekday(date || S.today)))}</div>
     <label id="whenDate">${t('date')}<input name="date" type="date" value="${date || S.today}"></label>
-    <button class="btn primary">${t('save')}</button></form>`);
+    <button class="btn primary">${t('save')}</button>
+    ${!task && isParent() ? `<button type="button" class="link center" id="several">${t('bulkAdd')}</button>` : ''}</form>`);
+  if ($('#several', s)) $('#several', s).onclick = () => severalSheet();
   const showWhen = (repeat) => {
     $('#whenDay').hidden = repeat !== 'weekly';
     $('#whenDate').hidden = repeat !== 'none';
@@ -1141,6 +1144,35 @@ function taskSheet(date, task) {
     if ((!task || task.who !== v.who) && canHear(member(v.who))) outbox.add({ to: v.who, kind: 'task', id, name: title });
     closeSheet();
   });
+}
+
+// Add Several: paste a list, see what it was taken to mean, then add it all with one tap.
+function severalSheet(text = '') {
+  const s = openSheet(t('bulkAdd'), `<form class="stack"><textarea name="list" rows="9" required autocapitalize="off" placeholder="${t('bulkEg')}" aria-label="${t('bulkAdd')}">${esc(text)}</textarea>
+    <p class="muted small">${t('bulkHint')}</p><button class="btn primary">${t('bulkCheck')}</button></form>`);
+  onSubmit(s, (f) => severalCheck(f.list.value));
+}
+function severalCheck(text) {
+  const people = L.household(S.members, kids());
+  const list = readList(text, { people, me: S.user, today: S.today, tasks: S.tasks });
+  const steps = list.steps.map((x) => ({ ...x, before: stepNames(ctx, x.when) })).filter((x) => x.before), good = list.tasks.filter((x) => !x.bad && !x.have);
+  const day = (n) => new Intl.DateTimeFormat(locale(), { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + n)));
+  const when = (x) => (x.repeat === 'daily' ? t('daily') : x.repeat === 'weekly' ? t('weekly') + ', ' + day(x.day) : x.repeat === 'monthly' ? t('monthly') + ', ' + x.day : ctx.fmtDate(x.date));
+  const about = (x) => (x.bad === 'who' ? t('bulkWho', { name: x.asked || '?' }) : x.bad ? t('bulkWhen') : (people.find((p) => p.id === x.who)?.name || t('anyone')) + ' · ' + (x.have ? t('bulkHave') : when(x)));
+  const n = good.length + steps.length;
+  const s = openSheet(t('bulkAdd'), `${list.tasks.length ? `<ul class="card list bulk">${list.tasks.map((x) => `<li class="row ${x.bad ? 'bad' : x.have ? 'have' : ''}"><div class="main"><span class="title">${say(L.cap(x.title))}</span><span class="sub">${esc(about(x))}</span></div></li>`).join('')}</ul>` : ''}
+    ${steps.map((x) => `<div class="card"><p><b>${t('stars')}: ${t('pd_' + x.when)}</b></p><p>${esc(x.names.join(', '))}</p>${x.before.length ? `<p class="muted small">${esc(t('bulkInstead', { list: x.before.join(', ') }))}</p>` : ''}</div>`).join('')}
+    ${n ? `<button class="btn primary wide" id="addall">${t('bulkGo')}</button>` : `<p class="muted">${t('bulkNone')}</p>`}<button class="btn light wide" id="again">${t('bulkBack')}</button>`);
+  $('#again', s).onclick = () => severalSheet(text);
+  if (n) $('#addall', s).onclick = () => {
+    closeSheet();
+    for (const x of good) {
+      const id = store.newId('tasks'), title = L.cap(x.title);
+      act(actions.addTask({ id, title, who: x.who, repeat: x.repeat, day: x.day, date: x.date }));
+      if (canHear(member(x.who))) outbox.add({ to: x.who, kind: 'task', id, name: title });
+    }
+    if (steps.length) saveSteps(ctx, steps);
+  };
 }
 
 // Tapping an item: who should buy it, and is it needed today. Its name and amount are one tap further.
