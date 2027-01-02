@@ -2,6 +2,9 @@
 // One full-screen shader draws it. The toys are worked out once into small 3D pictures, and their short fur is drawn
 // strand by strand through a thin shell. The rabbit's ears are weighted cloth; the bodies lean, dent and settle.
 // windowpage.js owns the page around it. Opened at most now and then, so nothing here is loaded until it is needed.
+// Where the two sit, close together: x from the anchor, depth, turn, and how far each leans on the other.
+const SIT = [{ x: -.055, z: .34, turn: .30, lean: -.030 }, { x: -.285, z: .43, turn: -.34, lean: .034 }];
+const num = (v) => v.toFixed(4);
 const VERTEX = `#version 300 es
 void main(){gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.,0,1);}`;
 const FRAGMENT = `#version 300 es
@@ -58,7 +61,7 @@ void setup(){
   float moon=(1.-smoothstep(0.,.05,tw));if(moon>0.){az=.62;El=.55;Sun=vec3(.10,.245,.27)*moon;}
   D=vec3(az*1.05,-(.16+.5*El),-1.);K=az*(.18+.5*El);
   HW=vec2(min(.66,A*.74),.66);C=vec2(-az*.06+.03,mix(.2,.0,El));
-  float vx=min(A*.42,.5);TP[0]=vec3(vx-.015,TY,.33);TP[1]=vec3(vx-.325,TY,.50);TR[0]=vec2(cos(.13),sin(.13));TR[1]=vec2(cos(-.2),sin(-.2));}
+  float vx=min(A*.42,.5);${SIT.map((s, k) => `TP[${k}]=vec3(vx+(${num(s.x)}),TY,${num(s.z)});TR[${k}]=vec2(${num(Math.cos(s.turn))},${num(Math.sin(s.turn))});`).join('')}}
 // short tufted pile, marched strand by strand through a thin shell
 vec4 toy(int kk_,vec3 wo,vec3 wd,float tmax,out float dep){
   int id=kk_,k=id<2?id:0;dep=1e8;vec3 ro=loc(k,wo),rd=dir(k,wd);float a,b;if(!box(id,ro,rd,a,b))return vec4(0);b=min(b,tmax);
@@ -137,8 +140,9 @@ const c01=x=>Math.min(1,Math.max(0,x));
 
 // cv: the canvas. hour(): the real time now, in hours. day: [sunrise, sunset] in hours. paper: the app's background, [r, g, b] from 0 to 1.
 // play: dragging moves the sun; otherwise it only stirs the air.
+// top([r, g, b]): the wall's colour along the top edge, from 0 to 255, at the start and as the light changes.
 // seen(hour): called as the time shown changes. touched(): the first time the sun is moved. failed(): the picture was lost.
-export async function createScene(cv,{hour,day,paper,calm,play,sharp,signal,seen,touched,failed,slower}){
+export async function createScene(cv,{hour,day,paper,calm,play,sharp,signal,seen,touched,failed,slower,top}){
 const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
 if(!gl)throw new Error('window: no WebGL2');
 const st={off:0,want:0,wind:0,gust:0,held:0,idle:0,cov:calm?.055:1.15,covTo:.055,expo:calm?1:.55,out:0,leaving:0,px:0,py:0,tx:0,ty:0};
@@ -220,10 +224,10 @@ const EL=.240,NN=8,sl=EL/(NN-1),earS=[[-.050,.371,.006,-.95,.16,.16],[.050,.369,
 const solids=[[0,.336,.010,.072,.065,.064],[0,.315,.046,.040,.031,.030],[0,.100,-.01,.083,.1,.074],[0,.215,-.008,.055,.08,.05],[-.067,.212,.011,.028,.044,.022],[.067,.212,.011,.028,.044,.022],[-.095,.133,.033,.024,.046,.026],[.095,.133,.033,.024,.046,.026]];
 let acc=0,simT=0;
 // --- soft bodies: each toy is stuffing that leans from its seat, with a head and limbs that arrive late ---
-const bod=[0,1].map(()=>({l:[0,0],lv:[0,0],h:[0,0],hv:[0,0],a:[0,0],av:[0,0],q:0,qv:0,d:0,dv:0,c:[0,0,0],n:[0,0,1]})),ss=(a,b,x)=>{x=c01((x-a)/(b-a));return x*x*(3-2*x)};
+const bod=[0,1].map(k=>({l:[SIT[k].lean,0],lv:[0,0],h:[0,0],hv:[0,0],a:[0,0],av:[0,0],q:0,qv:0,d:0,dv:0,c:[0,0,0],n:[0,0,1]})),ss=(a,b,x)=>{x=c01((x-a)/(b-a));return x*x*(3-2*x)};
 const dis=(k,p)=>{const b=bod[k],y=Math.max(p[1],0),f=Math.pow(y/.38,1.6),g=ss(.225,.30,y);return[b.l[0]*f+b.h[0]*g+b.q*.55*p[0],-b.q*y-b.h[1]*.75*g,b.l[1]*f+b.h[1]*g+b.q*.55*p[2]]};
 function soft(h){bod.forEach((b,k)=>{const on=press&&press.k==k&&(press.down||simT<press.until);if(press&&press.k==k&&!on)press=null;
-  const tl=on?[0,1].map(c=>Math.max(-.05,Math.min(.05,-b.n[c*2]*.024+press.m[c]*.55))):[0,0],w=on?17:12.5,z=on?.85:.30;
+  const tl=on?[0,1].map(c=>Math.max(-.05,Math.min(.05,-b.n[c*2]*.024+press.m[c]*.55))+(c?0:SIT[k].lean)):[SIT[k].lean,0],w=on?17:12.5,z=on?.85:.30;
   for(let c=0;c<2;c++){const a=-w*w*(b.l[c]-tl[c])-2*z*w*b.lv[c];b.lv[c]+=a*h;b.l[c]+=b.lv[c]*h;
     b.hv[c]+=(-210*b.h[c]-7.5*b.hv[c]-a*.5)*h;b.h[c]+=b.hv[c]*h;b.av[c]+=(-95*b.a[c]-5.5*b.av[c]-a*.38)*h;b.a[c]+=b.av[c]*h}
   const tq=on?.024+.05*Math.max(0,b.n[1]):0;b.qv+=(-420*(b.q-tq)-13*b.qv)*h;b.q+=b.qv*h;
@@ -246,7 +250,7 @@ function pack(){earS.forEach((e,k)=>{const x=e.x,cr=(u)=>{const i=Math.min(NN-2,
   gl.uniform3fv(ul('EN[0]'),EN);gl.uniform3fv(ul('EF[0]'),EF);gl.uniform3fv(ul('EB[0]'),EB)}
 for(let i=0;i<1400;i++){if(i%100==0)await breathe();step(1/180,0)}earS.forEach(e=>e.o=e.x.map(v=>[...v]));pack();
 // pick an ear up by hand
-const TPx=()=>Math.min(innerWidth/innerHeight*.42,.5)-.015,toL=(cx,cy,lz)=>{const A=innerWidth/innerHeight,sx=(cx/innerWidth*2-1)*A,sy=1-cy/innerHeight*2,z=.33+lz,k=(3.2-z)/3.2,X=sx*k-TPx(),Y=.24+(sy-.24)*k+.43;return[(X-Math.sin(.13)*lz)/Math.cos(.13),Y,lz]};
+const TPx=()=>Math.min(innerWidth/innerHeight*.42,.5)+SIT[0].x,toL=(cx,cy,lz)=>{const A=innerWidth/innerHeight,sx=(cx/innerWidth*2-1)*A,sy=1-cy/innerHeight*2,z=SIT[0].z+lz,k=(3.2-z)/3.2,X=sx*k-TPx(),Y=.24+(sy-.24)*k+.43;return[(X-Math.sin(SIT[0].turn)*lz)/Math.cos(SIT[0].turn),Y,lz]};
 cv.addEventListener('pointerdown',e=>{let best=.05;earS.forEach((s,k)=>s.x.forEach((p,i)=>{if(i<3)return;const q=toL(e.clientX,e.clientY,p[2]),d=H(q[0]-p[0],q[1]-p[1]);if(d<best){best=d;grab={e:k,i,p:q,z:Math.max(p[2],.03)}}}))});
 cv.addEventListener('pointermove',e=>{if(grab)grab.p=toL(e.clientX,e.clientY,grab.z)});for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>grab=null);
 // the real ear fabric, from the family's photo
@@ -254,7 +258,7 @@ gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());g
 for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);gl.uniform1i(ul('Flo'),4);
 const fab=new Image();fab.onload=()=>{if(dead)return;gl.activeTexture(gl.TEXTURE4);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,fab)};fab.src='./window-fabric.jpg';
 // touch: cast a ray at the baked shapes, so the dent lands exactly under the finger
-const TR=[.13,-.2],TPk=k=>{const v=Math.min(innerWidth/innerHeight*.42,.5);return k?[v-.325,-.43,.5]:[v-.015,-.43,.33]};
+const TR=SIT.map(s=>s.turn),TPk=k=>[Math.min(innerWidth/innerHeight*.42,.5)+SIT[k].x,-.43,SIT[k].z];
 const ray=(k,cx,cy)=>{const A=innerWidth/innerHeight,T0=TPk(k),c=Math.cos(TR[k]),n=Math.sin(TR[k]),ro=[st.px*.07,.24+st.py*.07,3.2],sx=(cx/innerWidth*2-1)*A,sy=1-cy/innerHeight*2,d=[sx-ro[0],sy-ro[1],-3.2],L=H(...d),o=ro.map((v,i)=>v-T0[i]),R=v=>[c*v[0]-n*v[2],v[1],n*v[0]+c*v[2]];return[R(o),R(d.map(v=>v/L))]};
 const pick=(cx,cy)=>{let best=null;for(const k of[0,1]){const[o,d]=ray(k,cx,cy),m=toys[k];for(let t=2.2;t<3.6;t+=.004){const p=o.map((v,i)=>v+d[i]*t),u=p.map((v,i)=>(v-m.mn[i])/m.sz[i]);if(u.some(v=>v<0||v>=1))continue;const j=(((u[2]*nz|0)+k*nz)*ny+(u[1]*ny|0))*nx*4+(u[0]*nx|0)*4;if(V[j+3]<.008){if(!best||t<best.t)best={k,t,p,n:[V[j],V[j+1],V[j+2]]};break}}}return best};
 cv.addEventListener('pointerdown',e=>{if(grab)return;const h=pick(e.clientX,e.clientY);if(!h)return;const b=bod[h.k],f=h.n.map((v,i)=>v*.6+(i==2?.4:0)),L=H(...f);b.c=h.p;b.n=f.map(v=>v/L);
@@ -265,6 +269,10 @@ let q=sharp,slow=0,T=0,pt=performance.now();
 const size=()=>{cv.width=Math.round(innerWidth*q);cv.height=Math.round(innerHeight*q);gl.viewport(0,0,cv.width,cv.height)};addEventListener('resize',size,{signal});size();
 const f1=(n,...v)=>gl['uniform'+v.length+'f'](ul(n),...v),t0=pt;
 f1('Day',...day);f1('Paper',...paper);
+const edge=()=>{const n=cv.width,px=new Uint8Array(n*4),s=[0,0,0];gl.readPixels(0,cv.height-1,n,1,gl.RGBA,gl.UNSIGNED_BYTE,px);let m=0;for(let i=Math.round(n*.16);i<n;i+=4,m++)for(let c=0;c<3;c++)s[c]+=px[i*4+c];top(s.map(v=>Math.round(v/m)))};
+let edged=pt;
+// drawn once with the curtain already open, unseen, to know the wall's colour before the first frame
+const hr0=((hour()%24)+24)%24;f1('R',cv.width,cv.height);f1('T',30);f1('Hr',hr0);f1('Wind',0);f1('Cov',.055);f1('Expo',1);f1('Out',0);f1('Par',0,0);gl.drawArrays(gl.TRIANGLES,0,3);edge();
 function frame(t){if(dead)return;raf=requestAnimationFrame(frame);
   const dt=Math.min(.1,Math.max(0,(t-pt)/1000));pt=t;
   // a phone that cannot keep up gets a slightly softer picture, and remembers it
@@ -278,6 +286,7 @@ function frame(t){if(dead)return;raf=requestAnimationFrame(frame);
   acc=Math.min(acc+dt,.06);while(acc>1/180){step(1/180,0);acc-=1/180}pack();
   gl.uniform4fv(ul('Lean[0]'),bod.flatMap(b=>[...b.l,b.q,0]));gl.uniform4fv(ul('Limb[0]'),bod.flatMap(b=>[...b.h,...b.a]));gl.uniform4fv(ul('Dent[0]'),bod.flatMap(b=>[...b.c,b.d]));gl.uniform3fv(ul('DentN[0]'),bod.flatMap(b=>b.n));
   gl.drawArrays(gl.TRIANGLES,0,3);
+  if(!st.leaving&&st.cov<.07&&t-edged>(play?600:15000)){edged=t;edge()}
   if(st.leaving&&st.out>.97){st.leaving();st.leaving=0}}
 frame(pt);
 return{

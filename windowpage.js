@@ -4,7 +4,7 @@
 import { t, locale } from './i18n.js';
 import { remember, recall, reduceMotion } from './ui.js';
 import { minuteOfDay, todayStr, TZ } from './logic.js';
-import { sunFor } from './daylight.js';
+import { sunFor, tintBar } from './daylight.js';
 
 export const windowOn = () => recall('homeos-window') !== 'off';
 // Back within five minutes of last having the app open: straight in, without the page.
@@ -28,6 +28,7 @@ export function closeWindow() {
   if (!page) return;
   const { box, stop } = page;
   page = null;
+  tintBar();
   remember('homeos-window-try', null);
   document.querySelector('#app')?.removeAttribute('inert');
   box.classList.add('away');
@@ -41,7 +42,7 @@ export async function openWindow({ play = false } = {}) {
   const mine = page = { box, stop, scene: null, leaving: false };
   box.id = 'windowpage';
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'NUHomeOS');
-  box.innerHTML = `<canvas aria-hidden="true"></canvas><div class="words"><div><h1></h1><p><span class="day"></span>, <span class="at"></span></p></div>
+  box.innerHTML = `<canvas aria-hidden="true"></canvas><i class="fade"></i><div class="words"><div><h1></h1><p><span class="day"></span>, <span class="at"></span></p></div>
     <div><button type="button"></button>${play ? '<p class="how"></p>' : ''}</div></div>`;
   const $ = (sel) => box.querySelector(sel);
   const now = new Date(), began = performance.now(), start = minuteOfDay(now) / 60 + now.getSeconds() / 3600;
@@ -68,6 +69,7 @@ export async function openWindow({ play = false } = {}) {
     box.classList.add('leaving');
     if (!mine.scene || calm) return closeMine();
     mine.scene.leave(closeMine);
+    setTimeout(() => { if (page === mine) tintBar(); }, 700); // as the curtain turns into the app's own colour
     setTimeout(closeMine, 2200); // the curtain is never what keeps anyone out
   };
   // the app underneath must not take these for a pull to reload or a swipe between pages
@@ -83,6 +85,8 @@ export async function openWindow({ play = false } = {}) {
     const kept = Number(recall('homeos-window-sharp'));
     mine.scene = await createScene($('canvas'), {
       hour, day, paper, calm, play, signal: stop.signal, seen: words, failed: closeMine,
+      // the picture melts into the phone's bar above it: the same colour in both
+      top: (rgb) => { if (page !== mine || mine.leaving) return; const c = '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join(''); box.style.setProperty('--wall', c); tintBar(c, true); },
       sharp: Math.min(devicePixelRatio || 1, kept >= 0.6 && kept <= 2 ? kept : 1.6),
       touched: () => $('.how')?.classList.add('gone'),
       slower: (q) => remember('homeos-window-sharp', String(q)),

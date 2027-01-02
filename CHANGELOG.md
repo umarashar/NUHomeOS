@@ -8,6 +8,10 @@ Versions 1 to 101 were written up on 2 January 2027 from the Git history. Early 
 
 ---
 
+## v107 (2 Jan 2027)
+- Window page: the two soft toys sit close together and lean on each other.
+- Window page: the phone's bar at the top takes the colour of the wall, so the pale strip above the picture is gone. The bar also follows the app's colours through the day on newer iPhones.
+
 ## v106 (2 Jan 2027)
 - Today: an empty Schedule or Tasks list is now a button to add the first event or task. Those who cannot add tasks still see just the words.
 - Milk and Storybook have their own pictures in Kids' Routines.

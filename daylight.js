@@ -65,6 +65,24 @@ export function sunFor(day) {
 }
 
 let painted = '';
+// The phone's own bar, above the page. Older iPhones take its colour from theme-color. From iOS 26 it is read off whatever
+// solid thing is fixed along the top, and only when one comes or goes: so a thin strip is put there, again for each new colour.
+// `hold`: another page lies over the app (the window page), and its colour stays until tintBar() gives the bar back.
+let held = '', strip = null, barWas = '', appBar = '';
+export function tintBar(colour = '', hold = false) {
+  held = hold ? colour : '';
+  const now = held || colour || appBar;
+  if (!now || now === barWas) return;
+  barWas = now;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', now);
+  if (!('standalone' in navigator)) return; // only iPhones and iPads have it, and only they need the strip
+  strip?.remove();
+  const mine = strip = document.createElement('div');
+  mine.setAttribute('aria-hidden', 'true');
+  mine.style.cssText = `position:fixed;top:0;left:0;right:0;height:16px;z-index:300;background:${now}`;
+  document.body?.append(mine);
+  if (!held) requestAnimationFrame(() => requestAnimationFrame(() => mine.remove()));
+}
 export function applyDaylight(now = new Date()) {
   const root = document.documentElement;
   const { night, set } = coloursAt(minuteOfDay(now), sunFor(todayStr(now)));
@@ -85,5 +103,7 @@ export function applyDaylight(now = new Date()) {
   else paint();
   try { localStorage.setItem('homeos-bg', JSON.stringify([set.bg, night])); } catch { /* storage is off */ }
   if (!root.classList.contains('settled')) setTimeout(() => root.classList.add('settled'), 1500);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', set.bg);
+  appBar = set.bg;
+  if (tv) document.querySelector('meta[name=theme-color]')?.setAttribute('content', set.bg);
+  else if (!held) tintBar();
 }
