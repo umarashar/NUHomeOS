@@ -1,4 +1,5 @@
 // Meal planning: what is for dinner, who is cooking, and everything it needs on the shopping list.
+import { fmtClock } from './calendar.js';
 import { t, locale } from './i18n.js';
 import { $, esc, say, openSheet, closeSheet, openOverlay, closeOverlay, onSubmit, choice, toast, armed, remember, recall } from './ui.js';
 import * as L from './logic.js';
@@ -286,10 +287,13 @@ export function recipeSheet(app, r, done = () => {}) {
   if (del) del.onclick = () => { if (!armed(del)) return; app.act(app.actions().removeRecipe(r)); closeSheet(); toast(r.name + ' ×', () => app.act(app.actions().saveRecipe(r))); };
 }
 
+// A plain "Dinner" event today says the same thing as the dinner card, so the card carries its time instead.
+export const dinnerEvent = (app) => (mealOn(app, app.S.today, 'dinner') ? L.eventsOn(app.S.events, app.S.today).find((e) => e.time && /^(dinner|makan malam)$/i.test(e.title.trim())) : null);
+
 // Tonight's dinner as the big card on a quiet Home, or the small one beside an event.
 export function dinnerCard(app, big) {
   const m = mealOn(app, app.S.today, 'dinner');
   if (!m) return `<button class="next ${big ? 'big' : ''} p-peach" data-act="planDinner"><span class="pic">🍽️</span><span class="words"><small>${t('tonightDinner')}</small><b>${t('planDinner')}</b><span class="when">${t('tapToChoose')}</span></span></button>`;
-  const left = M.stillToBuy(m.id, app.S.shopping);
-  return `<button class="next ${big ? 'big' : ''} p-peach" data-act="meal" data-id="${esc(m.id)}">${artOf(app, m)}<span class="words"><small>${t('tonightDinner')}</small><b>${say(m.name)}</b><span class="when">${left.length ? `<span>${t(left.length === 1 ? 'oneToBuy' : 'nToBuy', { n: left.length })}</span>` : m.cook ? cookLine(app, m) : ''}</span></span></button>`;
+  const left = M.stillToBuy(m.id, app.S.shopping), at = dinnerEvent(app);
+  return `<button class="next ${big ? 'big' : ''} p-peach" data-act="meal" data-id="${esc(m.id)}">${artOf(app, m)}<span class="words"><small>${t('tonightDinner')}</small><b>${say(m.name)}</b><span class="when">${at ? `<span>${esc(fmtClock(at.time))}</span>` : ''}${left.length ? `<span>${t(left.length === 1 ? 'oneToBuy' : 'nToBuy', { n: left.length })}</span>` : m.cook ? cookLine(app, m) : ''}</span></span></button>`;
 }

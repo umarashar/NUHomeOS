@@ -11,7 +11,7 @@ import { paintCalendar, resetCalendar, fmtHours, fmtClock } from './calendar.js'
 import { holidaysOn } from './holidays.js';
 import { initial, initials, shade, shadeOf } from './people.js';
 import { starsPage, resetPeriod, routineRows } from './kids.js';
-import { mealsPage, resetMeals, dinnerCard, mealOn } from './meals.js';
+import { mealsPage, resetMeals, dinnerCard, dinnerEvent, mealOn } from './meals.js';
 import { strip, needsTouch } from './prayers.js';
 import { bedNow, bedPage, bedChimes } from './tonight.js';
 import { pingPage, helpPage, helpOn, resetPing, receive, resumeHelp } from './ping.js';
@@ -32,7 +32,9 @@ export function turnScreen() {
 }
 
 let page = 'home';
-const MENU = [['home', '🏠', 'home'], ['calendar', '📅', 'calendar'], ['shopping', '🛒', 'shopping'], ['meals', '🍲', 'meals'], ['stars', '⭐', 'stars_'], ['photos', '🖼️', 'photos_'], ['timers', '⏱️', 'timers'], ['ping', '👋', 'ping'], ['tonight', '🌙', 'tonight']];
+const MENU = [['home', '🏠', 'home'], ['calendar', '📅', 'calendar'], ['shopping', '🛒', 'shopping'], ['meals', '🍲', 'meals'], ['stars', '⭐', 'stars_'], ['ping', '👋', 'ping'], ['more', GRID, 'more']];
+// used now and then, so they sit one tap further in
+const MORE = [['photos', '🖼️', 'photos_'], ['timers', '⏱️', 'timers'], ['tonight', '🌙', 'tonight']];
 const ACTS = { photos: 'showPhotos', tonight: 'tonight' }; // these open over the page instead of being one
 export function setPage(app, next) {
   if (next === 'calendar') resetCalendar(app.S.today);
@@ -69,7 +71,7 @@ export function renderBig(app) {
   document.documentElement.classList.toggle('bedtime', show === 'bed');
   if (bed) bedChimes(app, bed);
   document.documentElement.classList.toggle('helping', show === 'help');
-  draw(side, MENU.map(([id, pic, label]) => `<button class="${show === id ? 'on' : ''}" ${show === id ? 'aria-current="page"' : ''} data-act="${ACTS[id] || 'page'}" data-id="${id}"><span class="pic">${pic}</span><span>${t(label)}</span></button>`).join('')
+  draw(side, MENU.map(([id, pic, label]) => [id, pic, label, show === id || (id === 'more' && show === 'timers')]).map(([id, pic, label, on]) => `<button class="${on ? 'on' : ''}" ${on ? 'aria-current="page"' : ''} data-act="${ACTS[id] || 'page'}" data-id="${id}"><span class="pic">${pic}</span><span>${t(label)}</span></button>`).join('')
     + `<span class="sidefoot"><span class="pill" id="status" hidden></span><span class="footrow"><button data-act="turn" aria-label="${t('turnScreen')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M18 2.5v4h-4"/></svg></button><button data-act="settings" aria-label="${t('settings')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 4.500v5h4v-5zM7 14.500v5h4v-5z"/></svg></button></span></span>`);
   box.className = 'pg-' + show;
   if (show === 'help') helpPage(app, box);
@@ -80,6 +82,7 @@ export function renderBig(app) {
   else if (show === 'stars') starsPage(app, box);
   else if (show === 'ping') pingPage(app, box);
   else if (show === 'timers') timersPage(box);
+  else if (show === 'more') draw(box, `<div class="wallhead"><h1>${t('more')}</h1></div><div class="moregrid">${MORE.map(([id, pic, label]) => `<button data-act="${ACTS[id] || 'page'}" data-id="${id}"><span class="pic">${pic}</span><b>${t(label)}</b></button>`).join('')}</div>`);
   else draw(box, home(app));
 }
 
@@ -102,8 +105,14 @@ function home(app) {
   const S = app.S, now = new Date(), minute = L.minuteOfDay(now);
   const clock = new Intl.DateTimeFormat(locale(), { timeZone: L.TZ, hour: 'numeric', minute: '2-digit' }).format(now);
   // What is on today leads. Once the day is clear, tonight's dinner takes the big card and tomorrow the small one.
-  const ahead = L.upcoming(S.events, S.today, minute, { most: 3 }), still = ahead.filter((x) => x.day === S.today);
+  let ahead = L.upcoming(S.events, S.today, minute, { most: 4 }), still = ahead.filter((x) => x.day === S.today);
   const cooking = minute < 21 * 60 + 30, dinner = cooking && mealOn(app, S.today, 'dinner');
+  // when the dinner card is going to show, a plain "Dinner" event is not listed a second time
+  const twin = dinner && dinnerEvent(app);
+  if (twin && (minute >= 17 * 60 || still.filter((x) => x.e.id !== twin.id).length < 2)) {
+    ahead = ahead.filter((x) => x.day !== S.today || x.e.id !== twin.id);
+    still = ahead.filter((x) => x.day === S.today);
+  }
   // from five in the afternoon tonight's dinner leads, with the next event beside it
   const cards = minute >= 17 * 60 && dinner ? [dinnerCard(app, true), ahead[0] ? nextCard(app, ahead[0], false, minute) : ''] : still.length > 1 ? [nextCard(app, still[0], true, minute), nextCard(app, still[1], false, minute)]
     : still.length ? [nextCard(app, still[0], true, minute), dinner ? dinnerCard(app, false) : ahead[1] ? nextCard(app, ahead[1], false, minute) : '']

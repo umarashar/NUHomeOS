@@ -237,6 +237,17 @@ The Worker must be running the latest `notifications-worker.js`. **Or email them
 3. If `notifications-worker.js` changed: Cloudflare → your Worker → **Edit code**, replace everything, **Deploy**. It does not go to GitHub.
 4. On each phone, pull down on a page to reload (that waits for the new version), or close the app fully and open it twice. The app opens from the copy on the phone, so every release needs a new number in both `version.js` and `sw.js`. On the big screen, reload twice.
 
+## Weekly backup (free, about 5 minutes)
+
+The notifications Worker copies the database into its own `KV` storage once a week, at 3 am in Malaysia, and keeps each copy for 60 days. Photos, ticked-off marks, thanks, notifications and the activity log are left out. No web address gives the copies out.
+
+1. The Worker needs the `SERVICE_ACCOUNT` secret (Firebase → Project settings → Service accounts → Generate new private key). Delete the downloaded file afterwards.
+2. Google Cloud → **IAM**: give that service account the **Cloud Datastore Viewer** role.
+3. Paste the latest Worker code in Cloudflare and Deploy. The every-minute Cron Trigger it already has runs the backup.
+4. The next morning, open the KV namespace: there should be an entry `backup:<date>/complete`. No entry means it did not finish; it tries again the next night.
+
+The copies hold money and salary records, so keep your Cloudflare account protected with two-step sign in. There is no restore button: the copies are for getting records back by hand if something goes badly wrong.
+
 ## Who can do what
 
 | | Admin | Adult | Helper | Family screen |

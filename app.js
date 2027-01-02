@@ -11,13 +11,12 @@ import { openPicker } from './picker.js';
 import { watchIcons, iconFor } from './emoji-icons.js';
 import { initial, shade } from './people.js';
 import { createPush } from './push.js';
-import { houseCard } from './fun.js';
 import { openShop } from './shop.js';
 import { openKids, kidsSheet, addKid, resetPeriod } from './kids.js';
 import { buildBig, renderBig, turnScreen, setPage, why, names } from './bigscreen.js';
 import { replyRow, reply, openReplies, watchHelp, helpOn } from './ping.js';
 import { strip, prayersSheet, refreshTimes, azanTick, testAzan, warmAzan } from './prayers.js';
-import { paintMeals, openWeek, recipesSheet, mealSheet, planSheet, dinnerCard, mealOn, resetMeals } from './meals.js';
+import { paintMeals, openWeek, recipesSheet, mealSheet, planSheet, dinnerCard, dinnerEvent, mealOn, resetMeals } from './meals.js';
 import { tonightSheet, houseSheet, setTonight, bedNow } from './tonight.js';
 import { saverTick, wake, startNow, tidyPhotos, forgetPhotos } from './saver.js';
 import { openPhotos } from './photos.js';
@@ -625,11 +624,9 @@ function buildShell() {
         <div id="schedule"></div>
         <div id="dinnertoday"></div>
         <div class="sectionhead"><h2 id="taskhead">${t('tasks')}</h2><div class="seg" id="filter"></div></div>
-        <div id="house"></div>
         <div id="tasks"></div>
         <div id="notes"></div>
         <div id="countdowns"></div>
-        <div id="people"></div>
         <div id="funrow"></div>
       </section>
       <section id="scr-shopping">
@@ -837,21 +834,15 @@ function renderToday() {
       ${isParent() || n.by === S.user ? `<button class="iconbtn" data-act="hideNote" data-id="${esc(n.id)}" aria-label="${t('remove')}">×</button>` : ''}</div>`).join('');
 
   const filter = S.filter || 'mine';
-  const who = ctx.people().some((p) => p.id === filter) ? filter : '';
   // children's routines have their own tab, so an unfinished one never sits among the tasks
   const routineKids = ctx.people().filter((p) => forKid(p.id) && (({ now, anytime }) => now.length + anytime.length)(routineRows(ctx, p.id.slice(4))));
-  const routinesTab = !who && filter === 'routines' && routineKids.length > 0;
+  const routinesTab = filter === 'routines' && routineKids.length > 0;
   $('#filter').innerHTML = [['mine', t('mine')], ['all', t('everyone')], ...(routineKids.length ? [['routines', t('tabRoutines')]] : [])].map(([k, label]) =>
     `<button data-act="filter" data-id="${k}" class="${filter === k ? 'on' : ''}" aria-pressed="${filter === k}">${label}</button>`).join('');
   const { due, later } = L.tasksForToday(S.tasks, S.done, S.today);
   const routineOf = (id) => (forKid(id) ? routineRows(ctx, id.slice(4)) : { part: '', now: [], anytime: [] });
-  $('#people').innerHTML = `<div class="peoplerow">${ctx.people().map((p) => {
-    const routine = routineOf(p.id);
-    const all = [...due.filter((r) => r.task.who === p.id), ...routine.now, ...routine.anytime], done = all.filter((r) => r.done).length;
-    return `<button type="button" class="personbtn ${shade(ctx, p.id)} ${who === p.id ? 'on' : ''}" data-act="filter" data-id="${esc(p.id)}" aria-pressed="${who === p.id}" aria-label="${esc(p.name + ': ' + t('doneOf', { done, total: all.length }))}"><span class="ring"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27"/>${done ? `<circle class="go" cx="30" cy="30" r="27" stroke-dasharray="${((done / all.length) * 169.6).toFixed(1)} 170" transform="rotate(-90 30 30)"/>` : ''}</svg>${initial(ctx, p.id, 'mid')}</span><span class="nm">${esc(L.shortName(p.name))}</span></button>`;
-  }).join('')}</div>`;
   const thanked = new Set(S.thanksOut.map((x) => x.id));
-  const show = (r) => (who ? r.task.who === who : filter === 'all' || r.task.who === S.user);
+  const show = (r) => filter === 'all' || r.task.who === S.user;
   const row = (r, future) => {
     const tk = r.task;
     const allowed = (!future || r.early) && (isParent() || tk.who === '' || tk.who === S.user || forKid(tk.who));
@@ -869,29 +860,21 @@ function renderToday() {
       ${isParent() ? `<button class="iconbtn" data-act="taskMenu" data-id="${esc(tk.id)}" aria-label="${t('remove')}">⋯</button>` : ''}</li>`;
   };
   const visible = due.filter(show);
-  // the count is of the tasks listed under it, so it agrees with whichever tab is on
-  // progress shows once there is some: "0 of 5" only repeats the list below it
-  $('#house').innerHTML = visible.some((r) => r.done) ? houseCard(visible.filter((r) => r.done).length, visible.length) : '';
   const upcoming = routinesTab ? [] : later.filter(show);
   const stepRow = (kid, m) => `<li class="pillrow ${shade(ctx, kid)} ${m.done ? 'done' : ''}"><span class="pic">${esc(m.pic)}</span>
     <button class="check" data-act="toggleStar" data-id="${esc(kid.slice(4) + '|' + m.id)}" aria-pressed="${m.done}" aria-label="${esc(m.name)}"></button>
     <div class="main"><span class="title">${say(m.name)}</span><span class="sub"><i class="em">⭐</i>1</span></div></li>`;
   const list = (rows) => (rows ? `<ul class="pills">${rows}</ul>` : '');
   // a child's steps for this time of day, then everything for any time
-  const childList = (id, extra = '') => {
+  const childList = (id) => {
     const routine = routineOf(id);
     const first = routine.now.map((m) => stepRow(id, m)).join('');
-    const any = routine.anytime.map((m) => stepRow(id, m)).join('') + extra;
+    const any = routine.anytime.map((m) => stepRow(id, m)).join('');
     return (first ? `<h3>${t('pd_' + routine.part)}</h3>` + list(first) : '') + (any ? (first ? `<h3>${t('anytime')}</h3>` : '') + list(any) : '');
   };
   let today = '';
-  if (who && forKid(who)) today = childList(who, visible.map((r) => row(r)).join(''));
-  else if (routinesTab) today = routineKids.map((p) => `<div class="kidhead">${initial(ctx, p.id)}<b>${esc(L.shortName(p.name))}</b></div>${childList(p.id)}`).join('');
+  if (routinesTab) today = routineKids.map((p) => `<div class="kidhead">${initial(ctx, p.id)}<b>${esc(L.shortName(p.name))}</b></div>${childList(p.id)}`).join('');
   else today = list(visible.map((r) => row(r)).join(''));
-  // one person's list is its own little page: the heading becomes the way back
-  $('#taskhead').innerHTML = who ? `<button type="button" class="backhead" data-act="filterBack" aria-label="${esc(t('everyone'))}"><span aria-hidden="true">‹</span>${esc(L.shortName(nameOf(who)))}</button>` : t('tasks');
-  $('#filter').hidden = !!who;
-  $('#house').hidden = !!who || routinesTab;
   $('#tasks').innerHTML = (today || `<p class="card muted">${emptyText(['tasks', 'done'], 'noTasks')}</p>`) +
     (upcoming.length ? `<h3>${t('comingUp')}</h3><ul class="pills">${upcoming.slice(0, 10).map((r) => row(r, true)).join('')}</ul>` : '');
   $('#funrow').innerHTML = `<div class="tiles row">
@@ -903,12 +886,13 @@ function renderToday() {
 function renderSchedule() {
   $('#weather').innerHTML = weatherChip();
   $('#countdowns').innerHTML = countdownRow(ctx);
-  const today = L.eventsOn(S.events, S.today).sort((a, b) => Number(!a.time) - Number(!b.time));
+  const twin = dinnerEvent(ctx)?.id; // its time is on the dinner card below
+  const today = L.eventsOn(S.events, S.today).filter((e) => e.id !== twin).sort((a, b) => Number(!a.time) - Number(!b.time));
   const later = today.length < 2 ? L.upcoming(S.events, S.today, 1440, { most: 6 }).filter((x) => x.day > S.today)[0] : null;
   const rows = holidayRows(S.today) + today.map((e) => eventRow(ctx, e, S.today)).join('');
   const when = later && (later.day === L.addDays(S.today, 1) ? t('tomorrow') : fmtDate(later.day, { weekday: 'long', day: 'numeric', month: 'short' }));
   $('#schedule').innerHTML = `<div class="sectionhead"><h2>${t('schedule')}</h2><button class="link" data-act="calendar">${t('calendar')}</button></div>
-    ${rows || `<p class="card muted">${emptyText(['events'], 'nothingToday')}</p>`}${later ? `<h3>${esc(rows ? when : t('nextOn', { day: when }))}</h3>${eventRow(ctx, later.e, later.day)}` : ''}`;
+    ${rows || (twin ? '' : `<p class="card muted">${emptyText(['events'], 'nothingToday')}</p>`)}${later ? `<h3>${esc(rows ? when : t('nextOn', { day: when }))}</h3>${eventRow(ctx, later.e, later.day)}` : ''}`;
 }
 const thankId = (taskId) => taskId + '_' + S.today + '_' + S.user;
 
@@ -1079,7 +1063,7 @@ function postNote(typed) {
 function taskSheet(date, task) {
   const days = Array.from({ length: 7 }, (_, i) => [String(i), new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + i)))]);
   const bills = [1, 2, 3, 4].map((i) => t('tpl_' + i));
-  // on Today, a new task starts with whoever's tasks are showing: yours under Mine, or the face that was tapped
+  // on Today under Mine, a new task starts with you
   const people = L.household(S.members, kids()), showing = S.tab === 'today' && !isScreen() ? (!S.filter || S.filter === 'mine' ? S.user : S.filter) : '';
   const forWhom = task ? task.who || '' : people.some((m) => m.id === showing) ? showing : null; // null: nothing is picked yet
   date = task?.date || date;
@@ -1613,8 +1597,7 @@ const handlers = {
   newEvent: () => eventSheet(ctx, null, isScreen() || S.tab === 'calendar' ? pickedDay(ctx) : S.today),
   olderNotices: () => { S.inboxLimit += 100; startData(); },
   // tapping a person shows just their tasks; tapping again shows everyone
-  filterBack: () => { S.filter = null; schedule(); },
-  filter: (id) => { S.filter = S.filter === id && id !== 'mine' && id !== 'routines' ? null : id; schedule(); },
+  filter: (id) => { S.filter = id; schedule(); },
   close: () => closeSheet(),
   homeInfo: () => { if (isParent()) openHome(ctx); },
   settings: () => { versionShown = false; openGroups.clear(); settingsSheet(); },

@@ -109,12 +109,6 @@ test('monthly tasks: due, overdue, ticked, short months and coming up', () => {
   assert.equal(late.later[0].early, false);
 });
 
-test('the house lights up fully only when everything is done', () => {
-  assert.deepEqual(L.houseWindows(2, 5), { n: 5, lit: 2 });
-  assert.deepEqual(L.houseWindows(5, 5), { n: 5, lit: 5 });
-  assert.equal(L.houseWindows(19, 20).lit < 9, true);
-});
-
 test('items get a sensible picture and aisle', () => {
   assert.equal(guessCat('Milk'), 'groceries');
   assert.equal(guessCat('Dish soap'), 'cleaning');

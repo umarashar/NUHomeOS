@@ -398,8 +398,6 @@ const S = {
   tpl_3: ['Internet Bill', 'Bil Internet', 'Tagihan Internet'],
   tpl_4: ['Air-Con Service', 'Servis Aircond', 'Servis AC'],
 
-  houseSome: ['{done} of {total} done today', '{done} daripada {total} siap hari ini', '{done} dari {total} selesai hari ini'],
-  houseAll: ['All done. The house is sorted!', 'Semua siap. Rumah dah kemas!', 'Semua beres. Rumah sudah rapi!'],
   sayThanks: ['Say Thank You', 'Ucap Terima Kasih', 'Ucapkan Terima Kasih'],
   thanksSent: ['Thank you sent', 'Terima kasih dihantar', 'Terima kasih terkirim'],
   thanksFrom: ['{name} says thank you: {task}', '{name} ucap terima kasih: {task}', '{name} berterima kasih: {task}'],

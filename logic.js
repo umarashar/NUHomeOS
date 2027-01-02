@@ -61,13 +61,6 @@ export function tasksForToday(tasks, done, today) {
   return { due, later };
 }
 
-// The little house: up to nine windows, all lit only when everything is done.
-export function houseWindows(done, total) {
-  const n = Math.min(total, 9);
-  if (done >= total) return { n, lit: n };
-  return { n, lit: total <= 9 ? done : Math.floor((done / total) * n) };
-}
-
 export const BADGES = [['badgeFirst', 1], ['badgeHands', 10], ['badgeStar', 30], ['badgeSuper', 75]];
 export function kidProgress(stats) {
   const stars = Math.max(0, stats?.stars || 0), spent = stats?.spent || 0;
