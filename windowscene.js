@@ -9,7 +9,7 @@
 const SIT = [{ x: -.004, y: .020, z: .442, turn: .16, roll: .34, back: .50, size: .78, lean: [0, .006], tip: .20 },
   { x: -.208, y: 0, z: .270, turn: .08, roll: 0, back: 0, size: 1, lean: [-.034, -.004], tip: -.02 }];
 // Which way each face is turned on its own shoulders (radians: aside, then down), about the middle of the head.
-const HEAD = [{ aside: -.62, down: -.10, c: [0, .322, .004] }, { aside: .36, down: .22, c: [0, .305, 0] }];
+const HEAD = [{ aside: -.30, down: .06, c: [0, .322, .004] }, { aside: .36, down: .22, c: [0, .305, 0] }];
 const FACE = HEAD.map(({ aside, down }) => { const [c, s, e, f] = [Math.cos(aside), Math.sin(aside), Math.cos(down), Math.sin(down)]; return [[c, 0, -s], [s * f, e, c * f], [s * e, -f, c * e]]; });
 const turned = (k, p) => { const c = HEAD[k].c, v = p.map((x, i) => x - c[i]); return c.map((x, i) => x + FACE[k][0][i] * v[0] + FACE[k][1][i] * v[1] + FACE[k][2][i] * v[2]); };
 // The camera: how far back it stands, how much closer it looks, and the point it closes in on.
@@ -175,14 +175,14 @@ export async function createScene(cv,{hour,day,paper,calm,play,sharp,signal,seen
 const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
 if(!gl)throw new Error('window: no WebGL2');
 const st={off:0,want:0,wind:0,gust:0,held:0,idle:0,cov:calm?.055:1.15,covTo:.055,expo:calm?1:.55,out:0,leaving:0,px:0,py:0,tx:0,ty:0};
-let dead=false,raf=0,grab=null,press=null;
+let dead=false,raf=0,press=null;
 const stop=()=>{if(dead)return;dead=true;cancelAnimationFrame(raf);gl.getExtension('WEBGL_lose_context')?.loseContext()};
 signal.addEventListener('abort',stop);
 cv.addEventListener('webglcontextlost',()=>{if(!dead){dead=true;cancelAnimationFrame(raf);failed()}});
 // hands the phone back every few milliseconds, so the app goes on loading underneath
 let since=performance.now();
 const breathe=async()=>{if(performance.now()-since>10){await new Promise(r=>setTimeout(r));since=performance.now()}if(dead)throw new Error('window: closed')};
-const busy=()=>!!(grab||press);
+const busy=()=>!!press;
 let lx=0,moved=0;
 cv.addEventListener('pointerdown',e=>{st.held=1;lx=e.clientX;moved=0;try{cv.setPointerCapture(e.pointerId)}catch{/* fine without */}});
 cv.addEventListener('pointermove',e=>{st.tx=e.clientX/innerWidth*2-1;st.ty=1-e.clientY/innerHeight*2;if(!st.held)return;const d=e.clientX-lx;moved+=Math.abs(d);lx=e.clientX;if(play&&moved>6&&!busy()){st.want+=d/innerWidth*11;st.idle=performance.now()}st.gust=Math.min(1,st.gust+Math.abs(d)*(play||busy()?.002:.005))});
@@ -268,12 +268,11 @@ const hug={v:0,d:0,until:-1},ss=(a,b,x)=>{x=c01((x-a)/(b-a));return x*x*(3-2*x)}
 const dis=(k,p)=>{const[a,b,c]=pose(k),y=Math.max(p[1],0),f=Math.pow(y/.38,1.6),g=c*ss(.20,.30,y),m=k?hug.v*ss(.07,.13,p[2])*ss(.10,.13,y)*(1-ss(.225,.255,y)):0;return[a*f+g*(y-.27)+m*(.115-p[0])*.11,-g*p[0],b*f-m*.008]};
 function cuddle(h){const on=simT<hug.until||(press&&press.still&&simT-press.at>.3),w=on?3:2;hug.d+=(w*w*((on?1:0)-hug.v)-2*w*hug.d)*h;hug.v+=hug.d*h}
 function step(h,ax){simT+=h;cuddle(h);for(const[ei,e]of earS.entries()){const{x,o,b,d}=e;
-  for(let i=2;i<NN;i++){const f=i/NN,wx=(.25*Math.sin(simT*1.3+ei*2+i*.35)+st.wind*7*(.6+.4*Math.sin(simT*6.5+i*.7+ei)))*f,wz=(.2*Math.sin(simT*1.05+ei+i*.3)+st.wind*2.5*Math.sin(simT*4.7+i*.6))*f,a=[ax+wx+DOWN[0],DOWN[1],wz+DOWN[2]];
-    for(let c=0;c<3;c++){const v=(x[i][c]-o[i][c])*.978;o[i][c]=x[i][c];x[i][c]+=v+a[c]*h*h}}
+  for(let i=2;i<NN;i++){const f=i/NN,wx=(.25*Math.sin(simT*1.3+ei*2+i*.35)+st.wind*2.2*(.6+.4*Math.sin(simT*6.5+i*.7+ei)))*f,wz=(.2*Math.sin(simT*1.05+ei+i*.3)+st.wind*.9*Math.sin(simT*4.7+i*.6))*f,a=[ax+wx+DOWN[0],DOWN[1],wz+DOWN[2]];
+    for(let c=0;c<3;c++){const v=(x[i][c]-o[i][c])*.94;o[i][c]=x[i][c];x[i][c]+=v+a[c]*h*h}}
   for(let it=0;it<7;it++){
     const u0=dis(0,b),u1=[b[0]+d[0]*sl,b[1]+d[1]*sl,b[2]+d[2]*sl];for(let c=0;c<3;c++){x[0][c]=b[c]+u0[c];x[1][c]=u1[c]+u0[c]}
     for(let i=2;i<NN;i++){const p=x[i-1],q=x[i-2],L=H(p[0]-q[0],p[1]-q[1],p[2]-q[2])||1,kb=.0035*Math.pow(1-i/(NN+1),1.5);for(let c=0;c<3;c++){const t=p[c]+(p[c]-q[c])/L*sl-x[i][c];x[i][c]+=t*kb;if(i>2)x[i-1][c]-=t*kb*.5}}
-    if(grab&&grab.e==ei)for(let c=0;c<3;c++)x[grab.i][c]+=(grab.p[c]-x[grab.i][c])*.35;
     for(let i=1;i<NN;i++){const p=x[i-1],q=x[i],dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2],L=H(dx,dy,dz)||1,g=(L-sl)/L,w=i<3?1:.5;q[0]-=dx*g*w;q[1]-=dy*g*w;q[2]-=dz*g*w;if(i>2){p[0]+=dx*g*.5;p[1]+=dy*g*.5;p[2]+=dz*g*.5}}
     for(let i=2;i<NN;i++)for(const k of solids){const m=i<3?.012:.033,A=k[3]+m,B=k[4]+m,C=k[5]+m,ku=dis(0,k),K0=k[0]+ku[0],K1=k[1]+ku[1],K2=k[2]+ku[2],X=x[i][0]-K0,Y=x[i][1]-K1,Z=x[i][2]-K2,u=H(X/A,Y/B,Z/C);if(u<1&&u>1e-4){const s=1/u;x[i][0]=K0+X*s;x[i][1]=K1+Y*s;x[i][2]=K2+Z*s;for(let c=0;c<3;c++)o[i][c]+=(x[i][c]-o[i][c])*.06}}}}}
 const EN=new Float32Array(54),EF=new Float32Array(54),EB=new Float32Array(12);
@@ -284,10 +283,6 @@ function pack(){earS.forEach((e,k)=>{const x=e.x,cr=(u)=>{const i=Math.min(NN-2,
   for(let n=0;n<3;n++){EB[k*3+n]=lo[n]-.052;EB[6+k*3+n]=hi[n]+.052}});
   gl.uniform3fv(ul('EN[0]'),EN);gl.uniform3fv(ul('EF[0]'),EF);gl.uniform3fv(ul('EB[0]'),EB)}
 for(let i=0;i<1400;i++){if(i%100==0)await breathe();step(1/180,0)}earS.forEach(e=>e.o=e.x.map(v=>[...v]));pack();
-// pick an ear up by hand
-const toL=(cx,cy,lz)=>{const[o,d]=ray(0,cx,cy),t=(lz-o[2])/d[2];return[o[0]+d[0]*t,o[1]+d[1]*t,lz]};
-cv.addEventListener('pointerdown',e=>{let best=.03;earS.forEach((s,k)=>s.x.forEach((p,i)=>{if(i<3)return;const q=toL(e.clientX,e.clientY,p[2]),d=H(q[0]-p[0],q[1]-p[1]);if(d<best){best=d;grab={e:k,i,p:q,z:Math.max(p[2],.03)}}}))});
-cv.addEventListener('pointermove',e=>{if(grab)grab.p=toL(e.clientX,e.clientY,grab.z)});for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>grab=null);
 // the real ear fabric, from the family's photo
 gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([250,236,232,255]));
 for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);gl.uniform1i(ul('Flo'),4);
@@ -297,7 +292,8 @@ const TPk=k=>[Math.min(innerWidth/innerHeight*.42,.5)+SIT[k].x,-.43+SIT[k].y,SIT
 const ray=(k,cx,cy)=>{const A=innerWidth/innerHeight,T0=TPk(k),ro=[st.px*.07,.24+st.py*.07,EYE.back],sx=(cx/innerWidth*2-1)*A/EYE.zoom+Math.min(A*.42,.5)+EYE.x,sy=(1-cy/innerHeight*2-EYE.y-EYE.up)/EYE.zoom+EYE.y,d=[sx-ro[0],sy-ro[1],-ro[2]],L=H(...d);return[inward(k,ro.map((v,i)=>(v-T0[i])/SIT[k].size)),inward(k,d.map(v=>v/L))]};
 const pick=(cx,cy)=>{let best=null;for(const k of[0,1]){const[o,d]=ray(k,cx,cy),m=toys[k];for(let t=1.2;t<3.6;t+=.004){const w=o.map((v,i)=>v+d[i]*t);if(w.some((v,i)=>v<m.mn[i]-.04||v>m.mn[i]+m.sz[i]+.04))continue;const mv=dis(k,w),p=w.map((v,i)=>v-mv[i]),u=p.map((v,i)=>(v-m.mn[i])/m.sz[i]);if(u.some(v=>v<0||v>=1))continue;const j=(((u[2]*nz|0)+k*nz)*ny+(u[1]*ny|0))*nx*4+(u[0]*nx|0)*4;if(V[j+3]<.008){if(!best||t*SIT[k].size<best.t*SIT[best.k].size)best={k,t,p};break}}}return best};
 const marks=[];
-cv.addEventListener('pointerdown',e=>{if(grab)return;const h=pick(e.clientX,e.clientY);if(h)press={k:h.k,p:h.p,x:e.clientX,y:e.clientY,at:simT,still:true}});
+const onEar=(cx,cy)=>{const[o,d]=ray(0,cx,cy);for(const e of earS)for(const p of e.x){const t=(p[2]-o[2])/d[2];if(H(o[0]+d[0]*t-p[0],o[1]+d[1]*t-p[1])<.034)return{k:0,p:[...p]}}return null};
+cv.addEventListener('pointerdown',e=>{const h=onEar(e.clientX,e.clientY)||pick(e.clientX,e.clientY);if(h)press={k:h.k,p:h.p,x:e.clientX,y:e.clientY,at:simT,still:true}});
 cv.addEventListener('pointermove',e=>{if(!press)return;if(press.still&&H(e.clientX-press.x,e.clientY-press.y)<7)return;press.still=false;
   const h=pick(e.clientX,e.clientY);if(!h)return;if(h.k!==press.k){press.k=h.k;press.p=h.p;return}
   const d=h.p.map((v,i)=>v-press.p[i]),L=H(...d),n=Math.min(6,Math.floor(L/.016));if(!n)return;

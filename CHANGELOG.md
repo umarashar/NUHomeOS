@@ -8,6 +8,10 @@ Versions 1 to 101 were written up on 2 January 2027 from the Git history. Early 
 
 ---
 
+## v111 (2 Jan 2027)
+- Window page: the rabbit's ears no longer stretch or lift when touched. A touch there counts as a touch on her, so they snuggle.
+- Window page: her head is turned less, so both eyes show and her face is no longer skewed.
+
 ## v110 (2 Jan 2027)
 - Window page: the view is closer, and the two toys look at each other instead of straight out. Softer, darker folds where they touch give the picture depth.
 - Window page: the trail a finger leaves in the fur is wider and much easier to see.
