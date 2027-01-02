@@ -33,7 +33,7 @@ import { feedOn, feedLink, sendFeed, forgetFeed } from './feed.js';
 import { routineRows, toggleStar } from './kids.js';
 import { countdownRow } from './countdown.js';
 import { initTimers } from './timers.js';
-import { openWindow, closeWindow, shouldOpenWindow, windowOn, stillHere } from './windowpage.js';
+import { openWindow, closeWindow, shouldOpenWindow, windowOn, windowOpen, stillHere } from './windowpage.js';
 import { weatherChip, refreshWeather, openWeather } from './weather.js';
 import { paintCalendar, eventSheet, resetCalendar, pickedDay, eventRow, holidayRows, openEvent, openHoliday, fmtClock, calTitle } from './calendar.js';
 
@@ -258,7 +258,7 @@ function greet() {
 function noWindow() { remember('homeos-window-ok', null); closeWindow(); }
 // Back to an app the phone had kept open. Something half typed is left alone, and a tapped notification says so a moment later.
 function cameBack() {
-  if (!S.me || isScreen() || $('#full') || $('#sheet .sheet') || !shouldOpenWindow()) return;
+  if (!S.me || isScreen() || windowOpen() || $('#full') || $('#sheet .sheet') || !shouldOpenWindow()) return;
   const back = Date.now();
   stillHere();
   setTimeout(() => { if (lastNotice < back && !document.hidden) openWindow(); }, 250);
@@ -267,9 +267,12 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (S.me) stillHere(); return; }
   cameBack();
 });
+// iPhones do not always say the app is showing again, so listen for the other signs too
+addEventListener('pageshow', cameBack);
+addEventListener('focus', cameBack);
 // Notes that the app is open, in case the phone closes it without a word. A phone waking the app can run this before
 // it says the app is showing again, so look for a long absence first, or the note would hide it.
-setInterval(() => { if (S.me && !document.hidden) { cameBack(); stillHere(); } }, 30000);
+setInterval(() => { if (S.me && !document.hidden) { cameBack(); stillHere(); } }, 3000);
 
 /* ---------- start-up ---------- */
 
