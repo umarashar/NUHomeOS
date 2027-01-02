@@ -87,5 +87,14 @@ export function freeId(list, base) {
 // ---------- the statement ----------
 export const statementNo = (now = new Date(), rand = Math.random()) =>
   'SAL-' + todayStr(now).replace(/-/g, '') + '-' + Math.floor(rand * 36 ** 4).toString(36).toUpperCase().padStart(4, '0');
+// A plain spreadsheet of every record, cancelled ones marked, to keep outside the app.
+export function salaryCSV(list, holder) {
+  const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const rm = (sen) => ((sen || 0) / 100).toFixed(2);
+  const off = cancelledIds(list);
+  const rows = list.filter((e) => e.kind === 'salary').sort((a, b) => -newest(a, b)).map((e) =>
+    [cell(e.date), cell(e.month), cell(paidTo(e, holder)), rm(e.basicSen), rm(e.extraSen), rm(e.deductSen), rm(e.sen), e.idr || '', cell(e.method), cell(e.ref), off.has(e.id) ? 'yes' : 'no'].join(','));
+  return ['Paid on,Month,Paid to,Basic (RM),Extra (RM),Deducted (RM),Total (RM),Total (IDR),Method,Reference,Cancelled', ...rows].join('\n');
+}
 export const last4 = (v) => String(v ?? '').replace(/\D/g, '').slice(-4);
 export const statementReady = (cfg) => !!(cfg && cfg.holder && cfg.employer && cfg.payer);

@@ -74,3 +74,12 @@ test('months to fill in', () => {
   assert.deepEqual(P.monthRange('2027-02', '2027-01'), []);
   assert.equal(P.monthEnd('2028-02'), '2028-02-29');
 });
+
+test('the export lists every record, marks cancelled ones and keeps formulas as text', () => {
+  const base = { kind: 'salary', month: '2027-01', basicSen: 100000, extraSen: 0, deductSen: 0, sen: 100000, method: 'bank' };
+  const csv = P.salaryCSV([{ ...base, id: 'a', date: '2027-01-02', note: '=1+1' }, { ...base, id: 'b', date: '2026-12-01', month: '2026-12' }, { id: 'r', kind: 'reversal', ref: 'b' }], 'Holder');
+  const lines = csv.split('\n');
+  assert.equal(lines.length, 3);
+  assert.match(lines[1], /^"2026-12-01",.*,yes$/);
+  assert.match(lines[2], /"'=1\+1",1000\.00.*,no$/);
+});

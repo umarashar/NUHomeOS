@@ -2,7 +2,7 @@
 import { t } from './i18n.js';
 import { $, esc, openSheet, closeSheet, onSubmit, choice, toast, remember, recall, bigClock } from './ui.js';
 import * as L from './logic.js';
-import { hold, chime, startHelp } from './ping.js';
+import { hold, chime, bedCalls, wireBedCalls } from './ping.js';
 import { initial, shade } from './people.js';
 import { bedList, wireStars } from './kids.js';
 import { azanOn } from './prayers.js';
@@ -92,12 +92,12 @@ export function bedPage(app, box, bed) {
   }
   const out = clockOf(bed.to);
   const html = `<div class="bed"><header><span class="pic">🌙</span><div class="grow"><h1>${t('bedRoutine')}</h1><p>${esc(bed.left === 1 ? t('lastMinute', { time: out }) : t('untilOut', { n: bed.left, time: out }))}</p></div><b class="bedclock">${bigClock(clockOf(minuteNow()))}</b>
-      <div class="bedbtns"><button class="btn holdbtn" id="bedend">${t('holdEnd')}</button><button class="btn holdbtn sosbtn" id="bedhelp"><i class="em">🆘</i>${t('helpHold')}</button></div></header>
+      <div class="bedbtns"><button class="btn holdbtn" id="bedend">${t('holdEnd')}</button></div></header>
     <div class="bedbar ${bed.stage}"><i style="width:${Math.round(bed.part * 100)}%"></i></div>
-    <div class="bedkids" style="--n:${Math.min(3, kids.length)}">${kids.map((k) => { const { rows, done } = bedList(app, k.id.slice(4)); return `<section class="${shade(app, k.id)}"><h2>${initial(app, k.id, 'mid')}<span class="grow">${esc(L.shortName(k.name))}</span><small>${t('doneOf', { done, total: rows.length })}</small></h2>${rows.map((m) => `<button class="bedtask ${m.done ? 'on' : ''}" data-kidid="${esc(k.id.slice(4))}" data-mission="${esc(m.id)}" aria-pressed="${m.done}"><span class="pic">${esc(m.pic)}</span><span class="title">${esc(m.name)}</span><span class="tick">${m.done ? '✓' : ''}</span></button>`).join('')}</section>`; }).join('')}</div></div>`;
+    <div class="bedkids" style="--n:${Math.min(3, kids.length)}">${kids.map((k) => { const { rows, done } = bedList(app, k.id.slice(4)); return `<section class="${shade(app, k.id)}"><h2>${initial(app, k.id, 'mid')}<span class="grow">${esc(L.shortName(k.name))}</span><small>${t('doneOf', { done, total: rows.length })}</small></h2>${rows.map((m) => `<button class="bedtask ${m.done ? 'on' : ''}" data-kidid="${esc(k.id.slice(4))}" data-mission="${esc(m.id)}" aria-pressed="${m.done}"><span class="pic">${esc(m.pic)}</span><span class="title">${esc(m.name)}</span><span class="tick">${m.done ? '✓' : ''}</span></button>`).join('')}</section>`; }).join('')}</div>${bedCalls(app)}</div>`;
   if (box.lastHtml === html) return;
   box.innerHTML = html; box.lastHtml = html;
   wireStars(app, box);
   hold($('#bedend', box), 3000, () => { setTonight(app, { skip: true }); toast(t('bedEnded'), () => setTonight(app, { skip: false })); });
-  hold($('#bedhelp', box), 2000, () => startHelp(app));
+  wireBedCalls(app, box);
 }

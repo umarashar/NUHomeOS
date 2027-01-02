@@ -19,7 +19,7 @@ const S = {
   winOn: ['On', 'Hidup', 'Aktif'],
   winOff: ['Off', 'Tutup', 'Mati'],
   winNow: ['See It Now', 'Lihat Sekarang', 'Lihat Sekarang'],
-  offline: ['Offline. Will send later', 'Luar talian. Akan dihantar nanti', 'Offline. Akan dikirim nanti'],
+  offline: ['Offline', 'Luar talian', 'Offline'],
   syncing: ['Sending…', 'Menghantar…', 'Mengirim…'],
   sample: ['Sample data. Nothing is shared.', 'Data contoh. Tiada dikongsi.', 'Data contoh. Tidak dibagikan.'],
   saveFailed: ['That could not be saved.', 'Tidak dapat disimpan.', 'Tidak bisa disimpan.'],
@@ -301,6 +301,8 @@ const S = {
   log_task_edit: ['Changed Task', 'Ubah Tugasan', 'Mengubah Tugas'],
   log_note_edit: ['Changed Note', 'Ubah Nota', 'Mengubah Catatan'],
   loading: ['Loading…', 'Memuatkan…', 'Memuat…'],
+  loadFailed: ['Could not load. Close the app and open it again.', 'Tidak dapat dimuatkan. Tutup aplikasi dan buka semula.', 'Tidak bisa dimuat. Tutup aplikasi lalu buka lagi.'],
+  salExport: ['Export Salary Records', 'Eksport Rekod Gaji', 'Ekspor Catatan Gaji'],
 
   activityLog: ['Activity Log', 'Log Aktiviti', 'Log Aktivitas'],
   usage: ['Usage', 'Penggunaan', 'Pemakaian'],
@@ -490,6 +492,7 @@ const S = {
   tapToAdd: ['Tap to Add Something', 'Tekan untuk Tambah', 'Ketuk untuk Menambah'],
   toBuyCount: ['{n} to Buy', '{n} Perlu Dibeli', '{n} Perlu Dibeli'],
   allDone: ['All Done', 'Semua Siap', 'Semua Selesai'],
+  freeList: ['Nothing today: {names}', 'Tiada hari ini: {names}', 'Tidak ada hari ini: {names}'],
   freeToday: ['Nothing Today', 'Tiada Hari Ini', 'Tidak Ada Hari Ini'],
   vDay: ['Day', 'Hari', 'Hari'],
   vDays: ['{n} Days', '{n} Hari', '{n} Hari'],
@@ -533,7 +536,8 @@ const S = {
   doneOf: ['{done} of {total}', '{done} daripada {total}', '{done} dari {total}'],
 
   // reaching a grown-up from the family screen
-  ping: ['Ping', 'Panggil', 'Panggil'],
+  ping: ['Call', 'Panggil', 'Panggil'],
+  callName: ['Hold to Call {name}', 'Tahan: Panggil {name}', 'Tahan: Panggil {name}'],
   pingWho: ['Who Do You Need?', 'Nak Panggil Siapa?', 'Mau Panggil Siapa?'],
   iAm: ['I’m', 'Saya', 'Saya'],
   someone: ['Someone', 'Seseorang', 'Seseorang'],

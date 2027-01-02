@@ -265,9 +265,26 @@ export function paintCalendar(app, box) {
   box.dataset.shown = '1'; box.lastCal = html; box.lastKey = key;
   const tl = $('.tlscroll', box);
   if (tl) {
-    const from = picked === S.today ? Math.max(0, Math.min(Math.floor(L.minuteOfDay(new Date()) / 60) - 2, 15)) : 8;
-    tl.scrollTop = top ?? Math.max(0, (tl.scrollHeight / 24) * from - 12); // the hour's own label stays whole
-    markHidden(tl);
+    let from = picked === S.today ? Math.max(0, Math.min(Math.floor(L.minuteOfDay(new Date()) / 60) - 2, 15)) : 8;
+    // on the big screen, squeeze the hours so that what is still to come today fits without scrolling
+    let span = 0;
+    if (wall() && picked === S.today) {
+      const now = L.minuteOfDay(new Date()), left = L.eventsOn(S.events, S.today).filter(mine).map((e) => L.eventHours(e, S.today)).filter((x) => x && x.to > now);
+      if (left.length) {
+        from = Math.floor(Math.min(now, ...left.map((x) => x.from)) / 60);
+        span = Math.ceil(Math.max(...left.map((x) => x.to)) / 60) - from;
+      }
+    }
+    const place = () => {
+      if (span && span * (tl.scrollHeight / 24) > tl.clientHeight) {
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        tl.firstElementChild.style.setProperty('--hr', Math.max(1.9 * rem, (tl.clientHeight - 16) / span) + 'px');
+      }
+      tl.scrollTop = top ?? Math.max(0, (tl.scrollHeight / 24) * from - 12); // the hour's own label stays whole
+      markHidden(tl);
+    };
+    place();
+    if (span) place(); // the "earlier" marker that just appeared takes some of the height
     tl.onscroll = () => markHidden(tl);
   }
 
@@ -297,7 +314,7 @@ export const pickedDay = (app) => picked || app.S.today;
 
 // Common things are one tap, so the screen's keyboard is rarely needed.
 const PRESETS = ['ev_dinner', 'ev_appointment', 'ev_birthday', 'ev_work', 'ev_travel', 'ev_party', 'ev_school'];
-const TIMES = ['', '12:00', '18:00', '19:00', '20:00', '21:00'];
+const TIMES = ['', '09:00', '12:00', '16:00', '18:00', '19:00', '20:00'];
 
 const LENGTHS = [0, 30, 60, 90, 120, 180, 240];
 const lengthName = (min) => (!min ? t('notSure') : min < 60 ? t('minutes', { n: min }) : t('hours', { n: String(min / 60).replace('.5', '½').replace(/^0½/, '½') }));

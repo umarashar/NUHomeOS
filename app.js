@@ -362,6 +362,10 @@ function tidy(what, data) {
   return data;
 }
 
+// So an empty list is never shown as "nothing there" before it has arrived, or when it could not.
+const MAIN = ['events', 'tasks', 'done', 'shopping', 'notes', 'meals'];
+const got = new Set(), failed = new Set();
+const emptyText = (names, otherwise) => t(names.some((n) => failed.has(n)) ? 'loadFailed' : names.every((n) => got.has(n)) ? otherwise : 'loading');
 function startData() {
   const key = [S.user, S.me.role, S.me.money, S.today, S.inboxLimit].join('|');
   if (key === dataKey) return;
@@ -369,10 +373,11 @@ function startData() {
   dataKey = key;
   const listen = (name, spec, after) => {
     unsubs.push(store.watch(spec, (data, meta) => {
+      got.add(name); failed.delete(name);
       S[name] = tidy(name, data); S.meta[name] = meta;
       after?.(data, meta);
       schedule();
-    }, (err) => console.error(name, err)));
+    }, (err) => { console.error(name, err); if (MAIN.includes(name)) { failed.add(name); schedule(); } }));
   };
   listen('members', { col: 'members' }, (list) => {
     tellReminders();
@@ -405,8 +410,8 @@ function startData() {
   else if (photosWanted || isPeek()) listenPhotos();
   listen('kidsCfg', { col: 'settings', id: 'kids' });
   listen('colourCfg', { col: 'settings', id: 'colours' });
-  // the helper has no use for Home Info, so her phone does not fetch it
-  if (S.me.role === 'helper') S.homeInfo = null;
+  // Home Info is for parents: other phones and the family screen never fetch it
+  if (!isParent()) S.homeInfo = null;
   else listen('homeInfo', { col: 'settings', id: 'info' });
   listen('pushCfg', { col: 'settings', id: 'push' }, (cfg) => {
     refreshTimes(ctx);
@@ -608,23 +613,23 @@ function buildShell() {
     <header class="top">
       <div><p class="muted small" id="date"></p><h1 id="title"></h1></div>
       <div class="topright"><span class="pill" id="status" hidden></span>
-      <button class="bell" data-act="homeInfo" id="homebtn" ${S.me.role === 'helper' ? 'hidden' : ''} aria-label="${t('homeInfo')}">${svg('wifi')}</button>
+      <button class="bell" data-act="homeInfo" id="homebtn" ${isParent() ? '' : 'hidden'} aria-label="${t('homeInfo')}">${svg('wifi')}</button>
       <button class="bell" data-act="tab" data-id="inbox" id="bell" aria-label="${t('inbox')}"></button>
       <button class="avatar" data-act="settings" id="avatar" aria-label="${t('settings')}"></button></div>
     </header>
     <main>
       <section id="scr-today">
-        <div id="people"></div>
         <div id="alerts"></div>
         <div id="weather"></div>
         <div id="prayers"></div>
-        <div id="notes"></div>
-        <div id="countdowns"></div>
         <div id="schedule"></div>
         <div id="dinnertoday"></div>
         <div class="sectionhead"><h2 id="taskhead">${t('tasks')}</h2><div class="seg" id="filter"></div></div>
         <div id="house"></div>
         <div id="tasks"></div>
+        <div id="notes"></div>
+        <div id="countdowns"></div>
+        <div id="people"></div>
         <div id="funrow"></div>
       </section>
       <section id="scr-shopping">
@@ -816,10 +821,10 @@ function renderToday() {
     }
     alerts += countAlert();
   }
-  $('#alerts').innerHTML = alerts + lowAlert();
+  $('#alerts').innerHTML = (failed.size ? alertCard(t('loadFailed'), '', '', '') : '') + alerts + lowAlert();
   $('#prayers').innerHTML = strip(ctx);
   renderSchedule();
-  $('#dinnertoday').innerHTML = mealOn(ctx, S.today, 'dinner') ? dinnerCard(ctx, false) : '';
+  $('#dinnertoday').innerHTML = got.has('meals') && (mealOn(ctx, S.today, 'dinner') || L.minuteOfDay(new Date()) < 21 * 60 + 30) ? dinnerCard(ctx, false) : '';
   // from five in the afternoon tonight's dinner comes before the schedule
   const evening = L.minuteOfDay(new Date()) >= 17 * 60;
   if (evening !== ($('#dinnertoday').nextElementSibling?.id === 'schedule')) {
@@ -865,7 +870,8 @@ function renderToday() {
   };
   const visible = due.filter(show);
   // the count is of the tasks listed under it, so it agrees with whichever tab is on
-  $('#house').innerHTML = visible.length ? houseCard(visible.filter((r) => r.done).length, visible.length) : '';
+  // progress shows once there is some: "0 of 5" only repeats the list below it
+  $('#house').innerHTML = visible.some((r) => r.done) ? houseCard(visible.filter((r) => r.done).length, visible.length) : '';
   const upcoming = routinesTab ? [] : later.filter(show);
   const stepRow = (kid, m) => `<li class="pillrow ${shade(ctx, kid)} ${m.done ? 'done' : ''}"><span class="pic">${esc(m.pic)}</span>
     <button class="check" data-act="toggleStar" data-id="${esc(kid.slice(4) + '|' + m.id)}" aria-pressed="${m.done}" aria-label="${esc(m.name)}"></button>
@@ -886,7 +892,7 @@ function renderToday() {
   $('#taskhead').innerHTML = who ? `<button type="button" class="backhead" data-act="filterBack" aria-label="${esc(t('everyone'))}"><span aria-hidden="true">‹</span>${esc(L.shortName(nameOf(who)))}</button>` : t('tasks');
   $('#filter').hidden = !!who;
   $('#house').hidden = !!who || routinesTab;
-  $('#tasks').innerHTML = (today || `<p class="card muted">${t('noTasks')}</p>`) +
+  $('#tasks').innerHTML = (today || `<p class="card muted">${emptyText(['tasks', 'done'], 'noTasks')}</p>`) +
     (upcoming.length ? `<h3>${t('comingUp')}</h3><ul class="pills">${upcoming.slice(0, 10).map((r) => row(r, true)).join('')}</ul>` : '');
   $('#funrow').innerHTML = `<div class="tiles row">
     <button class="tile" data-act="kids"><span class="pic">⭐</span><span>${t('stars')}</span></button>
@@ -902,7 +908,7 @@ function renderSchedule() {
   const rows = holidayRows(S.today) + today.map((e) => eventRow(ctx, e, S.today)).join('');
   const when = later && (later.day === L.addDays(S.today, 1) ? t('tomorrow') : fmtDate(later.day, { weekday: 'long', day: 'numeric', month: 'short' }));
   $('#schedule').innerHTML = `<div class="sectionhead"><h2>${t('schedule')}</h2><button class="link" data-act="calendar">${t('calendar')}</button></div>
-    ${rows || `<p class="card muted">${t('nothingToday')}</p>`}${later ? `<h3>${esc(rows ? when : t('nextOn', { day: when }))}</h3>${eventRow(ctx, later.e, later.day)}` : ''}`;
+    ${rows || `<p class="card muted">${emptyText(['events'], 'nothingToday')}</p>`}${later ? `<h3>${esc(rows ? when : t('nextOn', { day: when }))}</h3>${eventRow(ctx, later.e, later.day)}` : ''}`;
 }
 const thankId = (taskId) => taskId + '_' + S.today + '_' + S.user;
 
@@ -928,7 +934,7 @@ function renderShopping() {
   $('#staples').innerHTML = `<h3>${t('usuals')}</h3><div role="group" aria-label="${t('usuals')}">${usualTiles(!S.shopping.some((i) => i.staple))}</div>`;
   const need = items.filter((i) => !i.gone && i.status === 'need');
   $('#shopgo').innerHTML = need.length ? `<button class="btn primary wide" data-act="goShopping">${lineIcon('Groceries')}${t('goShopping')}</button>` : '';
-  $('#need').innerHTML = need.length ? byAisle(need).map(([c, group]) => `<h3 class="aisle">${aisleIcon(c)}${t(c)}</h3><ul class="pills">${group.map(itemRow).join('')}</ul>`).join('') : `<p class="card muted">${t('listEmpty')}</p>`;
+  $('#need').innerHTML = need.length ? byAisle(need).map(([c, group]) => `<h3 class="aisle">${aisleIcon(c)}${t(c)}</h3><ul class="pills">${group.map(itemRow).join('')}</ul>`).join('') : `<p class="card muted">${emptyText(['shopping'], 'listEmpty')}</p>`;
   const got = items.filter((i) => !i.gone && i.status === 'bought');
   $('#boughtlist').innerHTML = got.length ? `<div class="sectionhead"><h3>${t('bought')}</h3><button class="link" data-act="clearBought">${t('clearBought')}</button></div><ul class="pills">${got.map(itemRow).join('')}</ul>` : '';
 }
@@ -1610,7 +1616,7 @@ const handlers = {
   filterBack: () => { S.filter = null; schedule(); },
   filter: (id) => { S.filter = S.filter === id && id !== 'mine' && id !== 'routines' ? null : id; schedule(); },
   close: () => closeSheet(),
-  homeInfo: () => { if (S.me.role !== 'helper') openHome(ctx); },
+  homeInfo: () => { if (isParent()) openHome(ctx); },
   settings: () => { versionShown = false; openGroups.clear(); settingsSheet(); },
   turn: () => turnScreen(),
   addNote: () => noteSheet(),

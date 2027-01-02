@@ -62,6 +62,21 @@ export function hold(btn, ms, done) {
 /* ---------- on the family screen ---------- */
 let me = '', to = '';
 export function resetPing() { to = ''; }
+function sendPing(app, target, key) {
+  if (app.isPeek()) return app.onlyLooking();
+  const pic = PINGS.find(([k]) => k === key)[1];
+  app.deliver([{ to: target.id, title: `${PING} ${whoAmI(app).name}`.slice(0, 80), body: pic + ' ' + tIn(target.lang, key) }]);
+  app.toast(t('pingSent', { name: target.name }));
+}
+
+// Along the bottom of the bedtime screen: one held button for each grown-up, then help.
+export const bedCalls = (app) => `<div class="bedfoot">${grownUps(app).map((p) => `<button class="btn holdbtn" data-call="${esc(p.id)}">${initial(app, p.id)}<span>${esc(t('callName', { name: shortName(p.name) }))}</span></button>`).join('')}<button class="btn holdbtn sosbtn" id="bedhelp"><i class="em">🆘</i>${t('helpHold')}</button></div>`;
+export function wireBedCalls(app, box) {
+  box.querySelectorAll('[data-call]').forEach((b) => {
+    hold(b, 1200, () => sendPing(app, grownUps(app).find((p) => p.id === b.dataset.call), 'ping_come'));
+  });
+  hold($('#bedhelp', box), 2000, () => startHelp(app));
+}
 const callers = (app) => app.S.kidsCfg?.kids?.map((k) => ({ id: 'kid:' + k.id, name: k.name })) || [];
 function whoAmI(app) {
   const all = callers(app);
@@ -73,20 +88,18 @@ export function pingPage(app, box) {
   const target = people.find((p) => p.id === to);
   box.innerHTML = target ? `<div class="wallhead"><button class="btn round" id="pback" aria-label="${t('back')}">‹</button>${initial(app, target.id, 'mid')}<h1>${esc(t('tellThem', { name: target.name }))}</h1></div>
     <div class="pinggrid">${PINGS.map(([k, pic], i) => `<button class="pingmsg p-${['blue', 'green', 'peach', 'teal', 'rose', 'lavender'][i]}" data-say="${k}"><span class="pic">${pic}</span><span>${t(k)}</span></button>`).join('')}</div>`
-    // small children can only reach the lower part: help goes above, and everything they tap sits below it
+    // small children can only reach the lower part: everything they tap, help included, sits at the bottom
     : `<div class="wallhead"><h1>${t('pingWho')}</h1></div>
-    <button class="helpbtn" id="help"><span class="pic">🆘</span><span><b>${t('helpHold')}</b><small>${esc(t('helpAll', { names: people.map((p) => shortName(p.name)).join(', ') }))}</small></span></button>
     ${app.canTell() ? '' : `<p class="card alert">${t('pingNoPush')}</p>`}
     ${kids.length ? `<div class="iam"><span>${t('iAm')}</span>${kids.map((k) => `<button class="chip ${shade(app, k.id)} ${self.id === k.id ? 'on' : ''}" data-me="${esc(k.id)}" aria-pressed="${self.id === k.id}">${initial(app, k.id)}${esc(k.name)}</button>`).join('')}</div>` : ''}
-    <div class="pingwho">${people.map((p) => `<button class="pingcard ${shade(app, p.id)}" data-to="${esc(p.id)}">${initial(app, p.id, 'huge')}<b>${esc(shortName(p.name))}</b><span><i class="em">👋</i>${t('pingTap')}</span></button>`).join('')}</div>`;
+    <div class="pingwho">${people.map((p) => `<button class="pingcard ${shade(app, p.id)}" data-to="${esc(p.id)}">${initial(app, p.id, 'huge')}<b>${esc(shortName(p.name))}</b><span><i class="em">👋</i>${t('pingTap')}</span></button>`).join('')}</div>
+    <button class="helpbtn" id="help"><span class="pic">🆘</span><span><b>${t('helpHold')}</b><small>${esc(t('helpAll', { names: people.map((p) => shortName(p.name)).join(', ') }))}</small></span></button>`;
   box.querySelectorAll('[data-me]').forEach((b) => { b.onclick = () => { me = me === b.dataset.me ? '' : b.dataset.me; app.repaint(); }; });
   box.querySelectorAll('[data-to]').forEach((b) => { b.onclick = () => { to = b.dataset.to; app.repaint(); }; });
   box.querySelectorAll('[data-say]').forEach((b) => {
     b.onclick = () => {
-      if (app.isPeek()) return app.onlyLooking();
-      const [key, pic] = PINGS.find(([k]) => k === b.dataset.say);
-      app.deliver([{ to: target.id, title: `${PING} ${self.name}`.slice(0, 80), body: pic + ' ' + tIn(target.lang, key) }]);
-      app.toast(t('pingSent', { name: target.name }));
+      sendPing(app, target, b.dataset.say);
+      if (app.isPeek()) return;
       to = '';
       app.repaint();
     };

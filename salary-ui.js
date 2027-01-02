@@ -82,6 +82,7 @@ export function salaryView(app) {
     const more = admin() ? `<details class="salmore"><summary>${t('salMore')}</summary><div class="stack">
         <button class="btn wide" id="saladd"><i class="em">＋</i>${t('salAdd')}</button>
         <button class="btn wide" id="salpast"><i class="em">🗓️</i>${t('salPast')}</button>
+        ${list().length ? `<button class="btn wide" type="button" id="salcsv">${t('salExport')}</button>` : ''}
         <button class="link" type="button" id="salcfg">${t('salDetails')}</button>
         ${app.S.loanDenied || !who() ? '' : `<button class="link" type="button" id="loanset">${t('loanDetails')}</button>`}</div></details>` : '';
     box.innerHTML = `<div class="stack">
@@ -90,12 +91,26 @@ export function salaryView(app) {
       ${now}
       ${(admin() ? [debt, body, pdf, more] : [pdf, debt, body]).join('')}</div>`;
     $('#salpdf', box).onclick = pdfSheet;
+    if ($('#salcsv', box)) $('#salcsv', box).onclick = exportCSV;
     wireLoan(app, box, owed(), () => loanSheet(app, who(), loan(), P.validSalaries(list())));
     box.querySelectorAll('[data-all]').forEach((b) => { b.onclick = () => { all_ = !all_; app.repaint(); }; });
     if ($('#salquick', box)) $('#salquick', box).onclick = () => quickSheet(due);
     if (admin()) { $('#saladd', box).onclick = addSheet; $('#salpast', box).onclick = pastSheet; $('#salcfg', box).onclick = cfgSheet; }
     box.querySelectorAll('[data-helper]').forEach((b) => { b.onclick = () => { picked = b.dataset.helper; all_ = false; app.repaint(); }; });
     box.querySelectorAll('[data-entry]').forEach((b) => { b.onclick = () => entrySheet(b.dataset.entry); });
+  }
+
+  function exportCSV() {
+    const name = app.S.members.find((m) => m.id === who())?.name || 'salary';
+    save(new File(['\ufeff' + P.salaryCSV(list(), cfg()?.holder)], `salary-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${app.S.today}.csv`, { type: 'text/csv' }));
+  }
+  function save(file) {
+    if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
+    else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
   }
 
   function entrySheet(id) {
@@ -387,14 +402,7 @@ export function salaryView(app) {
       <p class="muted small">${t('salZoom')}</p><div class="pdfview">${pages.join('')}</div>`);
     const shown = $('.pdfview', s);
     shown.onclick = () => shown.classList.toggle('big');
-    $('#savefile', s).onclick = () => {
-      if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
-      else {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(file); a.download = file.name; a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      }
-    };
+    $('#savefile', s).onclick = () => save(file);
   }
 
   return paint;

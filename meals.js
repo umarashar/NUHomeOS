@@ -289,7 +289,7 @@ export function recipeSheet(app, r, done = () => {}) {
 // Tonight's dinner as the big card on a quiet Home, or the small one beside an event.
 export function dinnerCard(app, big) {
   const m = mealOn(app, app.S.today, 'dinner');
-  if (!m) return big ? `<button class="next big p-peach" data-act="planDinner"><span class="pic">🍽️</span><span class="words"><small>${t('tonightDinner')}</small><b>${t('planDinner')}</b><span class="when">${t('tapToChoose')}</span></span></button>` : '';
+  if (!m) return `<button class="next ${big ? 'big' : ''} p-peach" data-act="planDinner"><span class="pic">🍽️</span><span class="words"><small>${t('tonightDinner')}</small><b>${t('planDinner')}</b><span class="when">${t('tapToChoose')}</span></span></button>`;
   const left = M.stillToBuy(m.id, app.S.shopping);
   return `<button class="next ${big ? 'big' : ''} p-peach" data-act="meal" data-id="${esc(m.id)}">${artOf(app, m)}<span class="words"><small>${t('tonightDinner')}</small><b>${say(m.name)}</b><span class="when">${left.length ? `<span>${t(left.length === 1 ? 'oneToBuy' : 'nToBuy', { n: left.length })}</span>` : m.cook ? cookLine(app, m) : ''}</span></span></button>`;
 }

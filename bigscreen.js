@@ -113,28 +113,32 @@ function home(app) {
   const need = S.shopping.filter((i) => !i.gone && i.status === 'need').length;
   const { due } = L.tasksForToday(S.tasks, S.done, S.today);
   const routineOf = (id) => (id.startsWith('kid:') ? routineRows(app, id.slice(4)) : { part: '', now: [], anytime: [] });
+  const free = [];
   // one list for each person: the routine for this time of day, then everything for any time
   const column = (id, name, head) => {
     const rows = due.filter((r) => r.task.who === id), routine = routineOf(id);
-    const row = (act, key, pic, title, done, late) => `<button class="ptask ${done ? 'done' : ''}" data-act="${act}" data-id="${esc(key)}" aria-pressed="${done}"><span class="pic">${pic}</span><span class="title">${say(title)}${late ? `<small class="late">${t('overdue')}</small>` : ''}</span><span class="tick">${done ? '✓' : ''}</span></button>`;
+    const row = (act, key, pic, title, done, late) => `<button class="ptask ${done ? 'done' : ''}" data-act="${act}" data-id="${esc(key)}" aria-pressed="${done}"><span class="pic">${pic}</span><span class="title">${esc(title)}${late ? `<small class="late">${t('overdue')}</small>` : ''}</span><span class="tick">${done ? '✓' : ''}</span></button>`;
     const step = (m) => row('toggleStar', id.slice(4) + '|' + m.id, esc(m.pic), m.name, m.done);
     const first = routine.now.map(step).join('');
     const any = routine.anytime.map(step).join('') + rows.map((r) => row('toggleTask', r.task.id, taskPic(r.task.title), r.task.title, r.done, r.overdue)).join('');
     const all = [...routine.now, ...routine.anytime, ...rows];
+    if (!all.length) { free.push(L.shortName(name)); return ''; } // nothing today: no empty column
     const label = (text) => `<h3 class="pwhen">${esc(text)}</h3>`;
     return `<section class="person ${id ? shade(app, id) : 'p-none'}" aria-label="${esc(name)}"><h2>${head}<span>${esc(L.shortName(name))}</span></h2><div class="ptasks" data-keep>${first ? label(t('pd_' + routine.part)) + first : ''}${any ? (first ? label(t('anytime')) : '') + any : ''}
-      ${all.some((x) => !x.done) ? '' : `<p class="calm">${all.length ? '<i class="em">🎉</i>' + t('allDone') : t('freeToday')}</p>`}</div></section>`;
+      ${all.some((x) => !x.done) ? '' : `<p class="calm"><i class="em">🎉</i>${t('allDone')}</p>`}</div></section>`;
   };
   // people who left the house's list can still have tasks: those show under "Anyone"
   const people = app.people(), known = new Set(people.map((p) => p.id));
   const loose = due.some((r) => !known.has(r.task.who));
   if (loose) for (const r of due) if (!known.has(r.task.who)) r.task = { ...r.task, who: '' };
   const notes = [...S.notes].sort((a, b) => b.at - a.at);
+  const columns = [...people.map((p) => column(p.id, p.name, initial(app, p.id, 'mid'))), loose ? column('', t('anyone'), '<span class="ini p-none mid">👥</span>') : ''].filter(Boolean);
   return `<header class="walltop"><h1 class="clock">${bigClock(clock)}</h1><div><p class="date">${esc(app.fmtDate(S.today, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
       ${weatherChip()}${holiday || tomorrow ? `<span class="pillbox"><i class="em">🌴</i>${esc((holiday ? '' : t('tomorrow') + ': ') + (holiday || tomorrow).name)}</span>` : ''}${needsTouch() ? `<span class="pillbox plain"><i class="em">🔈</i>${t('touchSound')}</span>` : ''}</div>${strip(app, 'wallprayers')}</header>
     <div class="nexts">${cards[0] || `<button class="next big p-none" data-act="newEvent"><span class="pic">🌴</span><span class="words"><b>${t('nothingPlanned')}</b><span class="when">${t('tapToAdd')}</span></span></button>`}
       ${cards[1] || `<button class="next p-none" data-act="page" data-id="shopping"><span class="pic">🛒</span><span class="words"><small>${t('shopping')}</small><b>${esc(need ? t('toBuyCount', { n: need }) : t('listEmpty'))}</b></span></button>`}</div>
-    <div class="persons ${people.length + Number(loose) > 6 ? 'many' : ''} n${people.length + Number(loose)}" style="--n:${people.length + Number(loose)}">${people.map((p) => column(p.id, p.name, initial(app, p.id, 'mid'))).join('')}${loose ? column('', t('anyone'), '<span class="ini p-none mid">👥</span>') : ''}</div>
+    ${free.length ? `<p class="freeline">${esc(t('freeList', { names: free.join(', ') }))}</p>` : ''}
+    <div class="persons ${columns.length > 6 ? 'many' : ''} n${columns.length}" style="--n:${columns.length || 1}">${columns.join('')}</div>
     <footer class="wallfoot"><button class="notecard p-sand" data-act="${notes.length ? 'wallNotes' : 'addNote'}"><span class="pic">📌</span><span class="words"><small>${t('notes')}${notes.length > 1 ? ` (${notes.length})` : ''}</small><b>${say(notes[0]?.text || t('noNotes'))}</b></span></button>
       ${countdownRow(app)}<button class="footbtn" data-act="addNote"><span class="pic">📝</span>${t('addNote')}</button><button class="footbtn" data-act="addTask"><span class="pic">✅</span>${t('addTask')}</button><button class="footbtn" data-act="newEvent"><span class="pic">📅</span>${t('addEvent')}</button></footer>`;
 }

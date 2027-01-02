@@ -93,13 +93,13 @@ div.main { cursor: default; }
 .late { color: var(--danger); }
 .check { width: 48px; height: 48px; flex: none; border: 0; background: none; position: relative; }
 .check::before { content: ""; position: absolute; inset: 8px; background: var(--field); border-radius: 50%; }
-.check[aria-pressed="false"]::before { box-shadow: inset 0 0 0 2px rgb(128 128 136 / 0.5); }
+.check[aria-pressed="false"]::before { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 58%, transparent); }
 .check[aria-pressed="true"]::before { background: #3c734f; }
 .check[aria-pressed="true"]::after { content: ""; position: absolute; left: 20px; top: 16px; width: 7px; height: 13px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
 .check:disabled { opacity: 0.35; }
 .iconbtn { min-width: 44px; height: 44px; flex: none; background: none; border: 0; font-size: 1.4rem; color: var(--muted); }
 .amt { font-variant-numeric: tabular-nums; white-space: nowrap; padding-right: 8px; }
-.amt.plus { color: var(--link); font-weight: 700; }
+.amt.plus { color: color-mix(in srgb, var(--link) 82%, var(--ink)); font-weight: 700; }
 .tag { display: inline-block; font-size: 0.7rem; font-weight: 600; background: var(--bg); border-radius: 6px; padding: 1px 6px; margin: 2px 4px 0 0; }
 .tag.warn { background: var(--warn-soft); color: var(--warn); }
 
@@ -348,7 +348,7 @@ html.tv .ini.huge { width: 7.2rem; height: 7.2rem; font-size: 3.4rem; }
 .footrow { display: flex; }
 .sidefoot button { width: 2.15rem; height: 2.6rem; padding: 0; border: 0; border-radius: 50%; background: none; display: grid; place-items: center; }
 .sidefoot svg, .turnicon { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.side .pill { font-size: 0.55rem; padding: 0.2rem 0.35rem; text-align: center; }
+.side .pill { font-size: 0.9rem; padding: 0.2rem 0.35rem; text-align: center; }
 .wallmain { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .wallmain .banner { flex: none; width: 100%; max-width: none; padding: 0.1rem; font-size: 0.65rem; }
 #page { flex: 1; min-height: 0; padding: 1.1rem 1.2rem; display: flex; flex-direction: column; gap: 0.8rem; }
@@ -376,7 +376,7 @@ html.tv .ini.huge { width: 7.2rem; height: 7.2rem; font-size: 3.4rem; }
 .person { min-width: 0; min-height: 0; background: var(--pc); border-radius: 1.5rem; padding: 0.7rem 0.6rem 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .person h2 { flex: none; display: flex; align-items: center; gap: 0.5rem; font-size: 1.05rem; }
 .many .ptask { gap: 0.3rem; padding: 0.35rem 0.4rem; }
-.many .ptask .title { font-size: 0.74rem; }
+.many .ptask .title { font-size: 0.95rem; }
 html.tv .many .ptask .tick { width: 1.25rem; height: 1.25rem; }
 .many .person h2 { gap: 0.35rem; font-size: 0.92rem; }
 html.tv .many .person .ini { width: 1.7rem; height: 1.7rem; font-size: 0.85rem; }
@@ -386,10 +386,10 @@ html.tv .many .person .ini { width: 1.7rem; height: 1.7rem; font-size: 0.85rem; 
 .pwhen { margin: 0.3rem 0 0; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
 .ptask { flex: none; width: 100%; min-height: 2.75rem; border: 0; border-radius: 1.1rem; background: var(--field); padding: 0.35rem 0.5rem; display: flex; align-items: center; gap: 0.45rem; text-align: left; }
 .ptask .pic { flex: none; font-size: 1.3rem; line-height: 1; }
-.ptask .title { flex: 1; min-width: 0; font-size: 0.82rem; line-height: 1.22; overflow-wrap: break-word; }
+.ptask .title { flex: 1; min-width: 0; font-size: 1.15rem; line-height: 1.22; overflow-wrap: break-word; }
 .ptask .title small { display: block; font-size: 0.7rem; }
 .ptask .tick, .buy .tick { flex: none; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--pc); display: grid; place-items: center; font-weight: 800; font-size: 0.9rem; }
-.ptask:not(.done) .tick, .buy:not(.got) .tick, .mission:not(.on) .tick { box-shadow: inset 0 0 0 0.12rem rgb(128 128 136 / 0.55); }
+.ptask:not(.done) .tick, .buy:not(.got) .tick, .mission:not(.on) .tick { box-shadow: inset 0 0 0 0.12rem color-mix(in srgb, var(--ink) 58%, transparent); }
 .ptask.done { opacity: 0.6; }
 .ptask.done .title { text-decoration: line-through; }
 .ptask.done .tick { background: #3c734f; color: #fff; }
@@ -516,7 +516,7 @@ html.tv.turned .confetti span { animation-name: fallturned; }
 @keyframes fallturned { to { transform: translateY(125vw) rotate(360deg); } }
 
 /* ---------- notifications ---------- */
-.tabs button { position: relative; min-width: 0; font-size: 0.7rem; }
+.tabs button { position: relative; min-width: 0; font-size: 0.75rem; }
 .tabs .count { position: absolute; top: 3px; left: calc(50% + 5px); min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; background: #b3352f; color: #fff; font-size: 0.7rem; line-height: 18px; }
 .notice { border-radius: 24px; padding-right: 16px; }
 .notice .title { white-space: pre-line; overflow-wrap: anywhere; font-weight: 600; }
@@ -922,6 +922,8 @@ html.tv .bed h1 { font-size: 2.6rem; }
 .bedbtns { flex: none; display: flex; flex-direction: column; gap: 0.5rem; }
 .bedbtns .btn { min-width: 13rem; background: #34313f; color: #f3ecdf; }
 html.tv .sosbtn { background: #8f2b27; color: #fff; }
+.bedfoot { flex: none; display: flex; flex-wrap: wrap; gap: 0.7rem; }
+.bedfoot .btn { flex: 1 1 14rem; min-width: 0; min-height: 4.4rem; display: flex; align-items: center; justify-content: center; gap: 0.6rem; font-size: 1.2rem; background: #34313f; color: #f3ecdf; }
 .bedbar { flex: none; height: 0.9rem; border-radius: 0.45rem; background: #34313f; overflow: hidden; }
 .bedbar i { display: block; height: 100%; min-width: 0.9rem; border-radius: 0.45rem; background: #e3c88f; transition: width 1s linear; }
 .bedbar.soon i { background: #e8a487; }
@@ -1510,7 +1512,7 @@ body.locked #timerpill { display: none; }
   html.tv:not(.turned) .persons:is(.n5, .n6) .ptask { gap: 0.3rem; padding: 0.35rem 0.4rem; }
   html.tv:not(.turned) .persons:is(.n5, .n6) .ptask .pic { font-size: 1.05rem; }
   html.tv:not(.turned) .persons:is(.n5, .n6) .ptask .pic > .li { width: 1.05rem; height: 1.05rem; }
-  html.tv:not(.turned) .persons:is(.n5, .n6) .ptask .title { font-size: 0.76rem; }
+  html.tv:not(.turned) .persons:is(.n5, .n6) .ptask .title { font-size: 1.05rem; }
   html.tv:not(.turned) .persons:is(.n5, .n6) .ptask .tick { width: 1.15rem; height: 1.15rem; font-size: 0.75rem; }
 }
 
@@ -1739,3 +1741,9 @@ html.fabaway .fab { opacity: 0; translate: 0 16px; pointer-events: none; }
 #windowpage canvas.on + .words .how.gone { opacity: 0; }
 @media (max-height: 700px) { #windowpage .how { display: none; } #windowpage .words { padding-bottom: calc(env(safe-area-inset-bottom) + 18px); } }
 @media (prefers-reduced-motion: reduce) { #windowpage, #windowpage canvas, #windowpage .words { transition: none; } }
+
+/* the wall's line for whoever has nothing today */
+.freeline { flex: none; font-weight: 700; color: var(--muted); }
+/* a note's remove button is as wide as a finger */
+.note .iconbtn { min-width: 44px; min-height: 44px; }
+.note > :first-child { min-height: 44px; }

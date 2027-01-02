@@ -192,7 +192,8 @@ service cloud.firestore {
 
     // ---------- household settings, one document each ----------
     match /settings/{id} {
-      allow read: if isMember();
+      // Home Info (Wi-Fi, address, parking) is for parents only; the rest is for everyone at home
+      allow read: if isMember() && (id != 'info' || isParent());
       allow create, update: if (id == 'home' && lowCash())
         || (id == 'kids' && kidsSetup()) || (id == 'push' && sender())
         || (id == 'colours' && colours()) || (id == 'info' && homeInfo())
@@ -206,7 +207,7 @@ service cloud.firestore {
     function colours() {
       return isParent() && exactly(['people']) && request.resource.data.people is map && request.resource.data.people.size() <= 20;
     }
-    // Wi-Fi, address and parking: typed in by parents, seen by everyone at home
+    // Wi-Fi, address and parking: typed in and seen by parents
     function homeInfo() {
       let d = request.resource.data;
       return isParent()
