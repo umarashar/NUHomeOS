@@ -9,7 +9,7 @@ Versions 1 to 101 were written up on 2 January 2027 from the Git history. Early 
 ---
 
 ## v109 (2 Jan 2027)
-- Window page: the two soft toys sit closer, and the cat has an arm round the rabbit with its paw on the shoulder.
+- Window page: a new pose for the soft toys. The rabbit, now the smaller one, sits in the cat's lap with both its arms round her.
 
 ## v108 (2 Jan 2027)
 - Window page: removed the line of instructions under the button in See It Now. Dragging the sun and lifting an ear still work there.
