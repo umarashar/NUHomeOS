@@ -1,5 +1,5 @@
 // Keeps the app opening at once, signal or not: from the copy saved on the phone. A new version replaces it whole.
-const CACHE = 'homeos-v109';
+const CACHE = 'homeos-v110';
 const FILES = ['./', './index.html', './styles.css', './grain.png', './app.js', './boot.js', './timers.js', './weather.js', './countdown.js', './feed.js', './i18n.js', './logic.js', './actions.js',
   './store-firebase.js', './store-demo.js', './config.js', './firebase.js', './manifest.webmanifest',
   './ui.js', './salary.js', './salary-ui.js', './homeinfo.js', './qr.js', './statement.js', './loan.js', './loan-ui.js', './pdf.js', './pictures.js', './icons.js', './emoji-icons.js', './picker.js', './push.js', './shop.js', './kids.js', './bigscreen.js', './calendar.js', './swipe.js', './reminders.js', './usage.js', './version.js', './pull.js', './tabswipe.js', './daylight.js', './glow.js', './outbox.js', './holidays.js', './people.js', './ping.js', './solat.js', './prayers.js', './mealplan.js', './meals.js', './starters.js', './tonight.js', './saver.js', './film.js', './photos.js', './magic.js', './windowpage.js', './windowscene.js', './window-fabric.jpg', './nunito.woff2', './emoji.woff2',

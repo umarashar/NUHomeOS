@@ -8,6 +8,10 @@ Versions 1 to 101 were written up on 2 January 2027 from the Git history. Early 
 
 ---
 
+## v110 (2 Jan 2027)
+- Window page: the view is closer, and the two toys look at each other instead of straight out. Softer, darker folds where they touch give the picture depth.
+- Window page: the trail a finger leaves in the fur is wider and much easier to see.
+
 ## v109 (2 Jan 2027)
 - Window page: a new pose for the soft toys. The rabbit, now the smaller one, lies back in the cat's lap at an angle, with both its arms round her.
 - Window page: the stretchy effect is gone. Tap the toys and they snuggle up slowly; stroke them and the fur stays brushed for a few seconds. The rabbit's ears can still be lifted.
