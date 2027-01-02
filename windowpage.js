@@ -35,7 +35,7 @@ export function closeWindow() {
   setTimeout(() => { stop.abort(); box.remove(); }, 400);
 }
 
-// `play`: opened from Settings to show it off, so the sun can be moved by hand and a line says so
+// `play`: opened from Settings to show it off, so the sun can be moved by hand
 export async function openWindow({ play = false } = {}) {
   if (page) return;
   const box = document.createElement('div'), stop = new AbortController(), calm = reduceMotion();
@@ -43,7 +43,7 @@ export async function openWindow({ play = false } = {}) {
   box.id = 'windowpage';
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'NUHomeOS');
   box.innerHTML = `<canvas aria-hidden="true"></canvas><i class="fade"></i><div class="words"><div><h1></h1><p><span class="day"></span>, <span class="at"></span></p></div>
-    <div><button type="button"></button>${play ? '<p class="how"></p>' : ''}</div></div>`;
+    <div><button type="button"></button></div></div>`;
   const $ = (sel) => box.querySelector(sel);
   const now = new Date(), began = performance.now(), start = minuteOfDay(now) / 60 + now.getSeconds() / 3600;
   const hour = () => (start + (performance.now() - began) / 3600000) % 24;
@@ -61,7 +61,6 @@ export async function openWindow({ play = false } = {}) {
   words(hour());
   $('.day').textContent = new Intl.DateTimeFormat(locale(), { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(now);
   $('button').textContent = t('winOpen');
-  if (play) $('.how').textContent = t('winHow');
   const closeMine = () => { if (page === mine) closeWindow(); };
   $('button').onclick = () => {
     if (mine.leaving) return;
@@ -88,7 +87,6 @@ export async function openWindow({ play = false } = {}) {
       // the picture melts into the phone's bar above it: the same colour in both
       top: (rgb) => { if (page !== mine || mine.leaving) return; const c = '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join(''); box.style.setProperty('--wall', c); tintBar(c, true); },
       sharp: Math.min(devicePixelRatio || 1, kept >= 0.6 && kept <= 2 ? kept : 1.6),
-      touched: () => $('.how')?.classList.add('gone'),
       slower: (q) => remember('homeos-window-sharp', String(q)),
     });
     if (page !== mine) return;

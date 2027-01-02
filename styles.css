@@ -1718,10 +1718,7 @@ html.fabaway .fab { opacity: 0; translate: 0 16px; pointer-events: none; }
 #windowpage button { pointer-events: auto; min-height: 52px; padding: 0 26px; border: 0; border-radius: 26px; background: #123433; color: #fff6ef; font-weight: 600; transition: background 0.5s, color 0.5s; }
 #windowpage.dusk button { background: #ffeadd; color: #123433; }
 #windowpage button:focus-visible { outline: 3px solid #ee8068; outline-offset: 3px; }
-#windowpage .how { margin-top: 14px; color: #fff1e8; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55); transition: opacity 0.6s; opacity: 0; }
-#windowpage canvas.on ~ .words .how { opacity: 1; }
-#windowpage canvas.on ~ .words .how.gone { opacity: 0; }
-@media (max-height: 700px) { #windowpage .how { display: none; } #windowpage .words { padding-bottom: calc(env(safe-area-inset-bottom) + 18px); } }
+@media (max-height: 700px) { #windowpage .words { padding-bottom: calc(env(safe-area-inset-bottom) + 18px); } }
 @media (prefers-reduced-motion: reduce) { #windowpage, #windowpage canvas, #windowpage .words { transition: none; } }
 
 /* the wall's line for whoever has nothing today */

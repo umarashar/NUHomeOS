@@ -13,7 +13,6 @@ const S = {
   winAfternoon: ['Good Afternoon', 'Selamat Petang', 'Selamat Sore'],
   winEvening: ['Good Evening', 'Selamat Malam', 'Selamat Malam'],
   winOpen: ['Open NUHomeOS', 'Buka NUHomeOS', 'Buka NUHomeOS'],
-  winHow: ['Drag to move the sun, or lift an ear', 'Gerakkan matahari, atau angkat telinga', 'Gerakkan matahari, atau angkat telinga'],
   winPage: ['Window Page', 'Halaman Tingkap', 'Halaman Jendela'],
   winHint: ['Shown when you open the app after 5 minutes away. This choice is for this phone only.', 'Dipaparkan apabila anda membuka aplikasi selepas 5 minit. Pilihan ini untuk telefon ini sahaja.', 'Muncul saat Anda membuka aplikasi setelah 5 menit. Pilihan ini hanya untuk ponsel ini.'],
   winOn: ['On', 'Hidup', 'Aktif'],
