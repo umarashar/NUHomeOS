@@ -655,7 +655,7 @@ function buildShell() {
       </section>
     </main>
     <button class="fab" data-act="plus" aria-label="${t('plus')}">＋</button>
-    <nav class="tabs" id="tabs"></nav>`;
+    <nav class="tabs" id="tabs"><div class="tabrow"></div><div class="tablit" aria-hidden="true"></div></nav>`;
   $('#additem').addEventListener('submit', submitItem);
   // the amount box appears once there is something to give an amount to
   $('#additem').addEventListener('input', (e) => e.currentTarget.classList.toggle('typing', !!(e.currentTarget.item.value || e.currentTarget.qty.value)));
@@ -706,7 +706,12 @@ function render() {
   status();
   const tabs = ['today', 'shopping', 'calendar', 'meals', ...(canMoney() || S.me.role === 'helper' ? ['money'] : [])];
   const unread = S.tab === 'inbox' ? 0 : S.inbox.filter((x) => !x.seen).length;
-  $('#tabs').innerHTML = tabs.map((k) => `<button data-act="tab" data-id="${k}" class="${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''}>${svg(k)}<span>${t(k)}</span></button>`).join('');
+  // The bar is there twice: dark lettering, and over it the green highlight with the same lettering in white. Only the
+  // part under the highlight shows, so a word is always the right colour, even halfway through a swipe.
+  const row = $('#tabs .tabrow'), lit = $('#tabs .tablit'), inside = (k) => `${svg(k)}<span>${t(k)}</span>`;
+  row.innerHTML = tabs.map((k) => `<button data-act="tab" data-id="${k}" class="${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''}>${inside(k)}</button>`).join('');
+  const white = tabs.map((k) => `<span class="tabcopy">${inside(k)}</span>`).join('');
+  if (lit.drawn !== white) { lit.innerHTML = white; lit.drawn = white; }
   $('#homebtn').hidden = S.me.role === 'helper';
   $('#bell').innerHTML = svg('bell') + (unread ? `<b class="dot" role="img" aria-label="${unread}"></b>` : '');
   $('#bell').classList.toggle('on', S.tab === 'inbox');
